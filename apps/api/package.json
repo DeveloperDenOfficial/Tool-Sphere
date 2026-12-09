@@ -10,6 +10,7 @@
     "test": "vitest run",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
+    "prisma:seed": "tsx prisma/seed.ts",
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
   },
   "dependencies": {
@@ -21,6 +22,7 @@
     "@nestjs/swagger": "^11.0.0",
     "@prisma/client": "^6.5.0",
     "@toolsphere/contracts": "workspace:*",
+    "@toolsphere/tools": "workspace:*",
     "@toolsphere/types": "workspace:*",
     "@toolsphere/validation": "workspace:*",
     "argon2": "^0.45.2",

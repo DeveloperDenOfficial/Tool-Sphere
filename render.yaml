@@ -9,6 +9,7 @@ services:
       paths:
         - apps/api/**
         - packages/contracts/**
+        - packages/tools/**
         - packages/validation/**
         - packages/types/**
         - packages/config/**

@@ -257,6 +257,9 @@ importers:
       '@toolsphere/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@toolsphere/tools':
+        specifier: workspace:*
+        version: link:../../packages/tools
       '@toolsphere/types':
         specifier: workspace:*
         version: link:../../packages/types
