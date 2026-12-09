@@ -32,4 +32,4 @@ COPY --from=build --chown=node:node /app/apps/web/package.json ./apps/web/packag
 COPY --from=build --chown=node:node /app/packages ./packages
 
 EXPOSE 3000
-CMD ["pnpm", "--filter", "@toolsphere/web", "start"]
+CMD ["node", "apps/web/node_modules/next/dist/bin/next", "start", "apps/web"]
