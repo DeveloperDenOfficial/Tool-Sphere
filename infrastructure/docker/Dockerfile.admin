@@ -1,0 +1,30 @@
+# Production Dockerfile for apps/admin (Node 24 LTS)
+FROM node:24-alpine AS base
+RUN corepack enable && corepack prepare pnpm@12.21.0 --activate
+WORKDIR /app
+
+FROM base AS deps
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/admin/package.json ./apps/admin/
+COPY packages/config/package.json ./packages/config/
+COPY packages/types/package.json ./packages/types/
+COPY packages/contracts/package.json ./packages/contracts/
+COPY packages/tools/package.json ./packages/tools/
+COPY packages/ui/package.json ./packages/ui/
+RUN pnpm install --frozen-lockfile
+
+FROM deps AS build
+COPY . .
+RUN pnpm --filter @toolsphere/admin... build
+
+FROM node:24-alpine AS runner
+ENV NODE_ENV=production
+WORKDIR /app
+USER node
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/apps/admin/.next ./apps/admin/.next
+COPY --from=build --chown=node:node /app/apps/admin/package.json ./apps/admin/package.json
+COPY --from=build --chown=node:node /app/packages ./packages
+
+EXPOSE 3001
+CMD ["pnpm", "--filter", "@toolsphere/admin", "start"]

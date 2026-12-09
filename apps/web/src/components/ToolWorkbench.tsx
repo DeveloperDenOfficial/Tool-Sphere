@@ -1,0 +1,315 @@
+'use client';
+
+import {
+  base64Tool,
+  caseConverterTool,
+  colorConverterTool,
+  compressPdfTool,
+  cronExplainerTool,
+  hashGeneratorTool,
+  jsonFormatterTool,
+  jwtDecoderTool,
+  markdownPreviewTool,
+  mergePdfTool,
+  passwordGeneratorTool,
+  qrGeneratorTool,
+  regexTesterTool,
+  robotsSitemapValidatorTool,
+  slugGeneratorTool,
+  timestampConverterTool,
+  urlEncodeTool,
+  uuidGeneratorTool,
+  wordCounterTool,
+  type ToolMetadata,
+} from '@toolsphere/tools';
+import { Badge, Button, Notice } from '@toolsphere/ui';
+import React, { useState } from 'react';
+
+interface ToolWorkbenchProps {
+  readonly tool: ToolMetadata;
+}
+
+const SAMPLE_BY_SLUG: Record<string, string> = {
+  'json-formatter': '{"service":"toolsphere","browserFirst":true,"limits":{"freeMb":25,"proMb":100}}',
+  'base64-encode-decode': 'Tool Sphere Precision Workbench',
+  'url-encode-decode': 'https://toolsphere.app/?q=json formatter&tier=free',
+  'hash-generator': 'toolsphere.app',
+  'jwt-decoder': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyXzEiLCJwbGFuIjoiZnJlZSJ9.sig',
+  'regex-tester': 'Order #1042 shipped on 2026-12-09 for $49.00',
+  'timestamp-converter': '1765290000',
+  'cron-explainer': '*/15 * * * *',
+  'word-character-counter': 'Tool Sphere runs fast, private utilities directly in your browser.',
+  'case-converter': 'precisionWorkbenchTools',
+  'slug-generator': 'Precision Workbench Tools 2026!',
+  'markdown-live-preview': '# Tool Sphere\n\nFast **browser-first** utilities with `zero` redirects.',
+  'color-converter': '#E5461E',
+  'robots-sitemap-validator': 'User-agent: *\nDisallow: /admin\nSitemap: https://toolsphere.app/sitemap.xml',
+  'qr-code-generator': 'https://toolsphere.app',
+};
+
+export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
+  const isFileTool = tool.categorySlug === 'pdf-document' || tool.categorySlug === 'image-photography';
+  const [input, setInput] = useState(SAMPLE_BY_SLUG[tool.slug] ?? '');
+  const [files, setFiles] = useState<File[]>([]);
+  const [output, setOutput] = useState('');
+  const [downloadBlob, setDownloadBlob] = useState<{ blob: Blob; filename: string } | null>(null);
+  const [status, setStatus] = useState<'idle' | 'running' | 'complete' | 'error'>('idle');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const maxMb = tool.categorySlug === 'pdf-document' ? 25 : 15;
+
+  async function handleRun() {
+    setStatus('running');
+    setErrorMsg(null);
+    setDownloadBlob(null);
+    try {
+      if (isFileTool) {
+        if (files.length === 0) throw new Error('Select at least one file before running.');
+        const oversized = files.find((f) => f.size > maxMb * 1024 * 1024);
+        if (oversized) {
+          throw new Error(`"${oversized.name}" exceeds the ${maxMb} MB Free tier limit.`);
+        }
+        if (tool.canonicalId === 'pdf.merge') {
+          const buffers = await Promise.all(files.map(async (f) => new Uint8Array(await f.arrayBuffer())));
+          const res = await mergePdfTool.run({ files: buffers });
+          const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
+          setDownloadBlob({ blob, filename: 'merged.pdf' });
+          setOutput(`Merged ${files.length} files (${res.pageCount} pages, ${blob.size} bytes).`);
+        } else if (tool.canonicalId === 'pdf.compress') {
+          const buf = new Uint8Array(await files[0]!.arrayBuffer());
+          const res = await compressPdfTool.run({ file: buf });
+          const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
+          setDownloadBlob({ blob, filename: `compressed-${files[0]!.name}` });
+          setOutput(`Original: ${res.originalBytes} bytes\nCompressed: ${res.outputBytes} bytes`);
+        } else {
+          setOutput(`Ready: ${files.map((f) => `${f.name} (${f.size} bytes)`).join(', ')}`);
+        }
+        setStatus('complete');
+        return;
+      }
+
+      switch (tool.canonicalId) {
+        case 'dev.json-formatter': {
+          const res = await jsonFormatterTool.run({ raw: input, mode: 'format', indent: 2 });
+          setOutput(res.output);
+          break;
+        }
+        case 'dev.base64': {
+          const res = await base64Tool.run({ text: input, action: 'encode' });
+          setOutput(res.output);
+          break;
+        }
+        case 'dev.url-encode': {
+          const res = await urlEncodeTool.run({ text: input, action: 'encode' });
+          setOutput(res.output);
+          break;
+        }
+        case 'dev.hash-generator': {
+          const res = await hashGeneratorTool.run({ text: input, algorithm: 'SHA-256' });
+          setOutput(`SHA-256:\n${res.hex}`);
+          break;
+        }
+        case 'dev.jwt-decoder': {
+          const res = await jwtDecoderTool.run({ token: input });
+          setOutput(JSON.stringify(res, null, 2));
+          break;
+        }
+        case 'dev.regex-tester': {
+          const res = await regexTesterTool.run({ pattern: '\\d+', flags: 'g', text: input });
+          setOutput(JSON.stringify(res, null, 2));
+          break;
+        }
+        case 'dev.uuid-generator': {
+          const res = await uuidGeneratorTool.run({ count: 5 });
+          setOutput(res.uuids.join('\n'));
+          break;
+        }
+        case 'dev.timestamp-converter': {
+          const res = await timestampConverterTool.run({ value: input });
+          setOutput(JSON.stringify(res, null, 2));
+          break;
+        }
+        case 'dev.cron-explainer': {
+          const res = await cronExplainerTool.run({ expression: input });
+          setOutput(res.summary);
+          break;
+        }
+        case 'text.word-counter': {
+          const res = await wordCounterTool.run({ text: input });
+          setOutput(JSON.stringify(res, null, 2));
+          break;
+        }
+        case 'text.case-converter': {
+          const res = await caseConverterTool.run({ text: input, target: 'kebab' });
+          setOutput(res.output);
+          break;
+        }
+        case 'text.slug-generator': {
+          const res = await slugGeneratorTool.run({ text: input, separator: '-' });
+          setOutput(res.slug);
+          break;
+        }
+        case 'text.markdown-preview': {
+          const res = await markdownPreviewTool.run({ markdown: input });
+          setOutput(res.html);
+          break;
+        }
+        case 'calc.color-converter': {
+          const res = await colorConverterTool.run({ hex: input.trim() });
+          setOutput(JSON.stringify(res, null, 2));
+          break;
+        }
+        case 'seo.robots-sitemap-validator': {
+          const res = await robotsSitemapValidatorTool.run({ kind: 'robots', content: input });
+          setOutput(JSON.stringify(res, null, 2));
+          break;
+        }
+        case 'prod.password-generator': {
+          const res = await passwordGeneratorTool.run({ length: 24, symbols: true });
+          setOutput(res.password);
+          break;
+        }
+        case 'prod.qr-generator': {
+          const res = await qrGeneratorTool.run({ content: input || 'https://toolsphere.app', margin: 2 });
+          const blob = new Blob([res.svg], { type: 'image/svg+xml' });
+          setDownloadBlob({ blob, filename: 'qrcode.svg' });
+          setOutput(res.svg);
+          break;
+        }
+        default:
+          setOutput(JSON.stringify({ tool: tool.canonicalId, input }, null, 2));
+      }
+      setStatus('complete');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Execution failed.');
+      setStatus('error');
+    }
+  }
+
+  async function handleCopy() {
+    if (!output) return;
+    await navigator.clipboard.writeText(output);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }
+
+  function handleDownload() {
+    const blob = downloadBlob?.blob ?? new Blob([output], { type: 'text/plain;charset=utf-8' });
+    const filename = downloadBlob?.filename ?? `${tool.slug}-output.txt`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <div className="space-y-5 pb-16 sm:pb-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-hairline pb-3">
+        <div>
+          <div className="text-xs font-medium text-ink-muted">{tool.categorySlug}</div>
+          <h1 className="font-display text-2xl font-bold tracking-tight">{tool.name}</h1>
+          <p className="mt-1 text-sm text-ink-muted">{tool.shortDescription}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="teal">
+            {tool.executionMethod === 'SERVER' ? 'Server · SSRF-safe' : 'Browser-only · No upload'}
+          </Badge>
+          {isFileTool ? <Badge className="font-mono">Max {maxMb} MB · Free</Badge> : null}
+          <Button variant="primary" onClick={handleRun} disabled={status === 'running'} className="hidden sm:inline-flex">
+            {status === 'running' ? 'Running...' : `Run ${tool.name}`}
+          </Button>
+        </div>
+      </div>
+
+      {status === 'error' && errorMsg ? (
+        <Notice
+          tone="error"
+          title="Error"
+          action={
+            <Button size="sm" onClick={() => setStatus('idle')}>
+              Dismiss
+            </Button>
+          }
+        >
+          {errorMsg}
+        </Notice>
+      ) : null}
+
+      <div className="grid grid-cols-1 overflow-hidden rounded-md border border-hairline bg-surface lg:grid-cols-2">
+        <div className="flex min-h-[320px] flex-col gap-3 p-4">
+          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            <span>Input</span>
+            {!isFileTool ? (
+              <Button
+                size="sm"
+                onClick={() => setInput(SAMPLE_BY_SLUG[tool.slug] ?? '')}
+              >
+                Load sample
+              </Button>
+            ) : null}
+          </div>
+
+          {isFileTool ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-sm border border-dashed border-hairline bg-inset p-6 text-center">
+              <input
+                type="file"
+                multiple={tool.canonicalId === 'pdf.merge' || tool.canonicalId === 'pdf.images-to-pdf'}
+                accept={tool.categorySlug === 'pdf-document' ? 'application/pdf,image/*' : 'image/*'}
+                onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+                className="text-sm text-ink-muted"
+              />
+              <p className="text-xs text-ink-muted">
+                Processed locally in your browser. Free limit: {maxMb} MB per file.
+              </p>
+            </div>
+          ) : (
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              aria-label="Tool input"
+              placeholder="Paste input here..."
+              className="min-h-[260px] flex-1 resize-y rounded-sm border border-hairline bg-inset p-3 font-mono text-sm leading-relaxed text-ink-primary outline-none focus:border-signal"
+            />
+          )}
+        </div>
+
+        <div className="flex min-h-[320px] flex-col gap-3 border-t border-hairline p-4 lg:border-s lg:border-t-0">
+          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            <span>
+              Output {output ? `· ${new TextEncoder().encode(output).byteLength} bytes` : ''}
+            </span>
+            <div className="flex gap-2">
+              <Button size="sm" onClick={handleCopy} disabled={!output}>
+                {copied ? 'Copied' : 'Copy'}
+              </Button>
+              <Button size="sm" onClick={handleDownload} disabled={!output && !downloadBlob}>
+                Download
+              </Button>
+            </div>
+          </div>
+
+          <textarea
+            readOnly
+            value={output}
+            aria-label="Tool output"
+            placeholder="Run the tool to view structured output..."
+            className="min-h-[260px] flex-1 resize-y rounded-sm border border-hairline bg-inset p-3 font-mono text-sm leading-relaxed text-ink-primary outline-none"
+          />
+        </div>
+      </div>
+
+      {/* Mobile sticky action bar (§11.4) */}
+      <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-2 border-t border-hairline bg-canvas px-4 py-3 sm:hidden">
+        <Button variant="primary" onClick={handleRun} disabled={status === 'running'} className="flex-1">
+          {status === 'running' ? 'Running...' : 'Run Tool'}
+        </Button>
+        <Button onClick={handleCopy} disabled={!output}>
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
+      </div>
+    </div>
+  );
+}

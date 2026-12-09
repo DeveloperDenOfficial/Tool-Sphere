@@ -1,0 +1,82 @@
+import { UnauthorizedException } from '@nestjs/common';
+import { createHmac } from 'node:crypto';
+import { afterEach, describe, expect, it } from 'vitest';
+import { PaddlePaymentProvider } from '../billing/paddle-payment.provider.js';
+import {
+  generateTotpCode,
+  generateTotpSecret,
+  hashPassword,
+  verifyPassword,
+  verifyTotpCode,
+} from '../identity/crypto.utils.js';
+import { CronController } from '../internal/cron.controller.js';
+import { SsrfFetchService } from '../ssrf/ssrf-fetch.service.js';
+
+describe('Identity crypto & TOTP', () => {
+  it('hashes and verifies passwords with Argon2id', async () => {
+    const hash = await hashPassword('Correct-Horse-Battery-Staple-2026!');
+    expect(hash.startsWith('$argon2id$')).toBe(true);
+    expect(await verifyPassword(hash, 'Correct-Horse-Battery-Staple-2026!')).toBe(true);
+    expect(await verifyPassword(hash, 'wrong-password')).toBe(false);
+  });
+
+  it('generates and verifies RFC 6238 TOTP codes', () => {
+    const secret = generateTotpSecret();
+    const now = 1_765_000_000_000;
+    const code = generateTotpCode(secret, now);
+    expect(code).toMatch(/^\d{6}$/);
+    expect(verifyTotpCode(secret, code, now)).toBe(true);
+    expect(verifyTotpCode(secret, '000000', now)).toBe(false);
+  });
+});
+
+describe('PaddlePaymentProvider webhook verification', () => {
+  const prevSecret = process.env.PADDLE_WEBHOOK_SECRET;
+  afterEach(() => {
+    process.env.PADDLE_WEBHOOK_SECRET = prevSecret;
+  });
+
+  it('accepts valid HMAC-SHA256 signatures and rejects tampered/stale ones', () => {
+    process.env.PADDLE_WEBHOOK_SECRET = 'pdl_ntfset_test_secret_123456';
+    const provider = new PaddlePaymentProvider();
+    const rawBody = JSON.stringify({ event_id: 'evt_123', event_type: 'subscription.activated' });
+    const ts = Math.floor(Date.now() / 1000).toString();
+    const h1 = createHmac('sha256', process.env.PADDLE_WEBHOOK_SECRET)
+      .update(`${ts}:${rawBody}`, 'utf8')
+      .digest('hex');
+
+    expect(provider.verifyWebhookSignature(rawBody, `ts=${ts};h1=${h1}`)).toBe(true);
+    expect(provider.verifyWebhookSignature(`${rawBody} `, `ts=${ts};h1=${h1}`)).toBe(false);
+    expect(provider.verifyWebhookSignature(rawBody, `ts=1000000;h1=${h1}`)).toBe(false);
+  });
+});
+
+describe('CronController secret guard', () => {
+  const prevCron = process.env.CRON_SECRET;
+  afterEach(() => {
+    process.env.CRON_SECRET = prevCron;
+  });
+
+  it('rejects invalid CRON_SECRET and accepts valid secret + payload', async () => {
+    process.env.CRON_SECRET = '0123456789abcdef0123456789abcdef0123456789abcdef';
+    const controller = new CronController();
+
+    await expect(
+      controller.runMaintenance('wrong-secret', { tasks: ['cleanup_expired_guest_files'] }),
+    ).rejects.toThrow(UnauthorizedException);
+
+    const res = await controller.runMaintenance(process.env.CRON_SECRET, {
+      tasks: ['cleanup_expired_guest_files'],
+    });
+    expect(res.accepted).toBe(true);
+    expect(res.tasks).toEqual(['cleanup_expired_guest_files']);
+  });
+});
+
+describe('SsrfFetchService', () => {
+  it('blocks loopback and cloud metadata URLs before making network calls', async () => {
+    const service = new SsrfFetchService();
+    await expect(service.fetchPublicText('http://127.0.0.1/robots.txt')).rejects.toThrow();
+    await expect(service.fetchPublicText('http://169.254.169.254/latest/meta-data')).rejects.toThrow();
+  });
+});

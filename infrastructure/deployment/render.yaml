@@ -1,0 +1,50 @@
+services:
+  - type: web
+    name: toolsphere-api
+    runtime: docker
+    dockerfilePath: ./infrastructure/docker/Dockerfile.api
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      - key: PADDLE_WEBHOOK_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        sync: false
+
+  - type: web
+    name: toolsphere-web
+    runtime: docker
+    dockerfilePath: ./infrastructure/docker/Dockerfile.web
+    plan: free
+    envVars:
+      - key: NODE_ENV
+        value: production
+
+  - type: web
+    name: toolsphere-admin
+    runtime: docker
+    dockerfilePath: ./infrastructure/docker/Dockerfile.admin
+    plan: free
+    envVars:
+      - key: NODE_ENV
+        value: production

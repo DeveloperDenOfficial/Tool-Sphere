@@ -1,0 +1,9 @@
+name = "toolsphere-cron-worker"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[vars]
+API_MAINTENANCE_URL = "https://api.toolsphere.app/api/v1/internal/cron/maintenance"

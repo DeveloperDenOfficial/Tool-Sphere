@@ -1,0 +1,156 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import { LoginRequestSchema, RegisterRequestSchema, TotpVerifyRequestSchema } from '@toolsphere/contracts';
+import type { Request, Response } from 'express';
+import { z } from 'zod';
+import {
+  ADMIN_SESSION_COOKIE,
+  AuthGuard,
+  type AuthenticatedRequest,
+  WB_HINT_COOKIE,
+  WEB_SESSION_COOKIE,
+} from './auth.guard.js';
+import { IdentityService } from './identity.service.js';
+
+const AdminLoginSchema = LoginRequestSchema.extend({
+  totpCode: TotpVerifyRequestSchema.shape.code,
+});
+
+function setWebAuthCookies(
+  res: Response,
+  rawToken: string,
+  expiresAt: Date,
+  displayName: string,
+): void {
+  const isProd = process.env.NODE_ENV === 'production';
+  const domain = isProd ? (process.env.SESSION_COOKIE_DOMAIN ?? '.toolsphere.app') : undefined;
+
+  res.cookie(WEB_SESSION_COOKIE, rawToken, {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: 'lax',
+    path: '/',
+    expires: expiresAt,
+    ...(domain ? { domain } : {}),
+  });
+
+  res.cookie(WB_HINT_COOKIE, JSON.stringify({ displayName }), {
+    httpOnly: false,
+    secure: isProd,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 1000 * 60 * 60 * 24 * 30,
+    ...(domain ? { domain } : {}),
+  });
+}
+
+@Controller('auth')
+export class IdentityController {
+  constructor(private readonly identity: IdentityService) {}
+
+  @Post('register')
+  async register(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const parsed = RegisterRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten());
+    }
+
+    const result = await this.identity.register(parsed.data, {
+      ...(req.ip ? { ipAddress: req.ip } : {}),
+      ...(req.headers['user-agent'] ? { userAgent: req.headers['user-agent'] } : {}),
+    });
+
+    setWebAuthCookies(res, result.rawToken, result.expiresAt, result.user.displayName);
+    return { user: result.user };
+  }
+
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  async login(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const parsed = LoginRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten());
+    }
+
+    const result = await this.identity.login(parsed.data, {
+      ...(req.ip ? { ipAddress: req.ip } : {}),
+      ...(req.headers['user-agent'] ? { userAgent: req.headers['user-agent'] } : {}),
+    });
+
+    setWebAuthCookies(res, result.rawToken, result.expiresAt, result.user.displayName);
+    return { user: result.user };
+  }
+
+  @Post('admin/login')
+  @HttpCode(HttpStatus.OK)
+  async adminLogin(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const parsed = AdminLoginSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten());
+    }
+
+    const result = await this.identity.adminLogin(parsed.data, {
+      ...(req.ip ? { ipAddress: req.ip } : {}),
+      ...(req.headers['user-agent'] ? { userAgent: req.headers['user-agent'] } : {}),
+    });
+
+    const isProd = process.env.NODE_ENV === 'production';
+    res.cookie(ADMIN_SESSION_COOKIE, result.rawToken, {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: 'strict',
+      path: '/',
+      expires: result.expiresAt,
+    });
+
+    return { user: result.user };
+  }
+
+  @Post('logout')
+  @UseGuards(AuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async logout(@Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response) {
+    if (req.principal) {
+      await this.identity.logoutSession(req.principal.sessionId);
+    }
+    res.clearCookie(WEB_SESSION_COOKIE, { path: '/' });
+    return { ok: true };
+  }
+
+  @Post('logout-everywhere')
+  @UseGuards(AuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async logoutEverywhere(
+    @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (req.principal) {
+      await this.identity.logoutEverywhere(req.principal.userId);
+    }
+    res.clearCookie(WEB_SESSION_COOKIE, { path: '/' });
+    return { ok: true };
+  }
+
+  @Get('sessions')
+  @UseGuards(AuthGuard)
+  async sessions(@Req() req: AuthenticatedRequest) {
+    const sessions = await this.identity.listActiveSessions(req.principal!.userId);
+    return { sessions };
+  }
+
+  @Get('me')
+  @UseGuards(AuthGuard)
+  me(@Req() req: AuthenticatedRequest) {
+    return { user: req.principal };
+  }
+}

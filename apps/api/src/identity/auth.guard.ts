@@ -1,0 +1,154 @@
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+  SetMetadata,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import type { Request } from 'express';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { hashToken } from './crypto.utils.js';
+
+export const WEB_SESSION_COOKIE = 'ts_session';
+export const ADMIN_SESSION_COOKIE = '__Host-ts_admin_session';
+export const WB_HINT_COOKIE = 'ts_wb_hint';
+
+export interface AuthenticatedPrincipal {
+  readonly userId: string;
+  readonly sessionId: string;
+  readonly email: string;
+  readonly displayName: string;
+  readonly personalWorkspaceId: string;
+  readonly mfaVerified: boolean;
+}
+
+export interface AuthenticatedRequest extends Request {
+  principal?: AuthenticatedPrincipal;
+}
+
+export const REQUIRE_PERMISSIONS_KEY = 'require_permissions';
+export const RequirePermissions = (...permissions: string[]) =>
+  SetMetadata(REQUIRE_PERMISSIONS_KEY, permissions);
+
+@Injectable()
+export class AuthGuard implements CanActivate {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const rawToken = req.cookies?.[WEB_SESSION_COOKIE] as string | undefined;
+    if (!rawToken) {
+      throw new UnauthorizedException('Authentication required');
+    }
+
+    const session = await this.prisma.session.findUnique({
+      where: { tokenHash: hashToken(rawToken) },
+      include: {
+        user: {
+          include: {
+            ownedWorkspaces: { where: { type: 'PERSONAL' }, take: 1 },
+          },
+        },
+      },
+    });
+
+    if (
+      !session ||
+      session.revokedAt !== null ||
+      session.expiresAt <= new Date() ||
+      !session.user.isActive
+    ) {
+      throw new UnauthorizedException('Invalid or expired session');
+    }
+
+    const personalWorkspace = session.user.ownedWorkspaces[0];
+    if (!personalWorkspace) {
+      throw new UnauthorizedException('Personal workspace missing');
+    }
+
+    req.principal = {
+      userId: session.user.id,
+      sessionId: session.id,
+      email: session.user.email,
+      displayName: session.user.displayName,
+      personalWorkspaceId: personalWorkspace.id,
+      mfaVerified: session.mfaVerified,
+    };
+    return true;
+  }
+}
+
+@Injectable()
+export class AdminAuthGuard implements CanActivate {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly reflector: Reflector,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const rawToken = req.cookies?.[ADMIN_SESSION_COOKIE] as string | undefined;
+    if (!rawToken) {
+      throw new UnauthorizedException('Admin authentication required');
+    }
+
+    const session = await this.prisma.session.findUnique({
+      where: { tokenHash: hashToken(rawToken) },
+      include: {
+        user: {
+          include: {
+            ownedWorkspaces: { where: { type: 'PERSONAL' }, take: 1 },
+            adminUser: {
+              include: {
+                role: {
+                  include: { permissions: { include: { permission: true } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (
+      !session ||
+      session.revokedAt !== null ||
+      session.expiresAt <= new Date() ||
+      !session.user.isActive ||
+      !session.user.adminUser ||
+      !session.mfaVerified
+    ) {
+      throw new UnauthorizedException('Admin MFA session required');
+    }
+
+    const requiredPerms =
+      this.reflector.getAllAndOverride<string[]>(REQUIRE_PERMISSIONS_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? [];
+
+    if (requiredPerms.length > 0) {
+      const granted = new Set(
+        session.user.adminUser.role.permissions.map((rp) => rp.permission.code),
+      );
+      for (const perm of requiredPerms) {
+        if (!granted.has(perm)) {
+          throw new ForbiddenException(`Missing admin permission: ${perm}`);
+        }
+      }
+    }
+
+    const personalWorkspace = session.user.ownedWorkspaces[0];
+    req.principal = {
+      userId: session.user.id,
+      sessionId: session.id,
+      email: session.user.email,
+      displayName: session.user.displayName,
+      personalWorkspaceId: personalWorkspace?.id ?? '',
+      mfaVerified: session.mfaVerified,
+    };
+    return true;
+  }
+}
