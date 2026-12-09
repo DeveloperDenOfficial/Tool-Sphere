@@ -16,13 +16,28 @@ interface Principal {
 interface SessionItem {
   readonly id: string;
   readonly ipAddress: string | null;
-  readonly userAgent: string | null;
   readonly createdAt: string;
+}
+
+interface ExecutionItem {
+  readonly id: string;
+  readonly status: string;
+  readonly createdAt: string;
+  readonly tool: { readonly slug: string; readonly name: string; readonly executionMethod: string };
+}
+
+interface SavedItemRow {
+  readonly id: string;
+  readonly title: string;
+  readonly createdAt: string;
+  readonly tool: { readonly slug: string; readonly name: string };
 }
 
 export function DashboardClient() {
   const [user, setUser] = useState<Principal | null>(null);
   const [sessions, setSessions] = useState<SessionItem[]>([]);
+  const [executions, setExecutions] = useState<ExecutionItem[]>([]);
+  const [savedItems, setSavedItems] = useState<SavedItemRow[]>([]);
   const [loading, setLoading] = useState(true);
 
   async function loadAccount() {
@@ -36,10 +51,23 @@ export function DashboardClient() {
       const meData = (await meRes.json()) as { user: Principal };
       setUser(meData.user);
 
-      const sessRes = await fetch(`${API_URL}/auth/sessions`, { credentials: 'include' });
+      const [sessRes, execRes, savedRes] = await Promise.all([
+        fetch(`${API_URL}/auth/sessions`, { credentials: 'include' }),
+        fetch(`${API_URL}/workspace/executions`, { credentials: 'include' }),
+        fetch(`${API_URL}/workspace/saved-items`, { credentials: 'include' }),
+      ]);
+
       if (sessRes.ok) {
-        const sessData = (await sessRes.json()) as { sessions: SessionItem[] };
-        setSessions(sessData.sessions);
+        const d = (await sessRes.json()) as { sessions: SessionItem[] };
+        setSessions(d.sessions);
+      }
+      if (execRes.ok) {
+        const d = (await execRes.json()) as { executions: ExecutionItem[] };
+        setExecutions(d.executions);
+      }
+      if (savedRes.ok) {
+        const d = (await savedRes.json()) as { items: SavedItemRow[] };
+        setSavedItems(d.items);
       }
     } catch {
       setUser(null);
@@ -59,6 +87,8 @@ export function DashboardClient() {
     });
     setUser(null);
     setSessions([]);
+    setExecutions([]);
+    setSavedItems([]);
   }
 
   return (
@@ -104,6 +134,67 @@ export function DashboardClient() {
           Sign in to sync saved items, execution history, and active sessions across devices.
         </Notice>
       ) : null}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="overflow-x-auto rounded-md border border-hairline bg-surface">
+          <div className="border-b border-hairline px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Recent Executions
+          </div>
+          <table className="w-full border-collapse text-left text-sm">
+            <tbody>
+              {executions.length === 0 ? (
+                <tr>
+                  <td className="px-4 py-4 text-ink-muted">
+                    {loading ? 'Loading...' : 'No recorded runs yet.'}
+                  </td>
+                </tr>
+              ) : (
+                executions.map((ex) => (
+                  <tr key={ex.id} className="border-b border-hairline last:border-none">
+                    <td className="px-4 py-2.5 font-medium">
+                      <Link href={`/tools/${ex.tool.slug}`} className="hover:text-signal-text">
+                        {ex.tool.name}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <Badge tone="teal">{ex.status}</Badge>
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-xs text-ink-muted">{ex.createdAt}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="overflow-x-auto rounded-md border border-hairline bg-surface">
+          <div className="border-b border-hairline px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Saved Items
+          </div>
+          <table className="w-full border-collapse text-left text-sm">
+            <tbody>
+              {savedItems.length === 0 ? (
+                <tr>
+                  <td className="px-4 py-4 text-ink-muted">
+                    {loading ? 'Loading...' : 'No saved items yet.'}
+                  </td>
+                </tr>
+              ) : (
+                savedItems.map((item) => (
+                  <tr key={item.id} className="border-b border-hairline last:border-none">
+                    <td className="px-4 py-2.5 font-medium">{item.title}</td>
+                    <td className="px-4 py-2.5 text-xs text-ink-muted">
+                      <Link href={`/tools/${item.tool.slug}`} className="hover:text-signal-text">
+                        {item.tool.name}
+                      </Link>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
 
       <div className="overflow-x-auto rounded-md border border-hairline bg-surface">
         <table className="w-full border-collapse text-left text-sm">

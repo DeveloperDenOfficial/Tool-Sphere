@@ -56,7 +56,9 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
   const [status, setStatus] = useState<'idle' | 'running' | 'complete' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
 
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
   const maxMb = tool.categorySlug === 'pdf-document' ? 25 : 15;
 
   async function handleRun() {
@@ -181,6 +183,12 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
           setOutput(JSON.stringify({ tool: tool.canonicalId, input }, null, 2));
       }
       setStatus('complete');
+      void fetch(`${apiUrl}/workspace/executions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ toolSlug: tool.slug, status: 'COMPLETE' }),
+      }).catch(() => undefined);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Execution failed.');
       setStatus('error');
@@ -192,6 +200,24 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
     await navigator.clipboard.writeText(output);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
+  }
+
+  async function handleSave() {
+    if (!output) return;
+    const res = await fetch(`${apiUrl}/workspace/saved-items`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        toolSlug: tool.slug,
+        title: `${tool.name} (${new Date().toISOString().slice(0, 10)})`,
+        payload: { output: output.slice(0, 4000) },
+      }),
+    }).catch(() => null);
+    if (res?.ok) {
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 2000);
+    }
   }
 
   function handleDownload() {
@@ -284,6 +310,9 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
             <div className="flex gap-2">
               <Button size="sm" onClick={handleCopy} disabled={!output}>
                 {copied ? 'Copied' : 'Copy'}
+              </Button>
+              <Button size="sm" onClick={handleSave} disabled={!output}>
+                {savedNotice ? 'Saved' : 'Save'}
               </Button>
               <Button size="sm" onClick={handleDownload} disabled={!output && !downloadBlob}>
                 Download
