@@ -1,0 +1,31 @@
+# Production Dockerfile for apps/worker (Node 24 LTS)
+FROM node:24-alpine AS base
+RUN corepack enable && corepack prepare pnpm@12.21.0 --activate
+WORKDIR /app
+
+FROM base AS deps
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/worker/package.json ./apps/worker/
+COPY packages/config/package.json ./packages/config/
+COPY packages/types/package.json ./packages/types/
+COPY packages/validation/package.json ./packages/validation/
+COPY packages/contracts/package.json ./packages/contracts/
+RUN pnpm install --frozen-lockfile
+
+FROM deps AS build
+COPY . .
+RUN pnpm --filter @toolsphere/worker... build
+
+FROM node:24-alpine AS runner
+ENV NODE_ENV=production
+WORKDIR /app
+USER node
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/apps/worker/dist ./apps/worker/dist
+COPY --from=build --chown=node:node /app/apps/worker/package.json ./apps/worker/package.json
+COPY --from=build --chown=node:node /app/packages ./packages
+
+EXPOSE 4001
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:4001/health || exit 1
+CMD ["node", "apps/worker/dist/main.js"]

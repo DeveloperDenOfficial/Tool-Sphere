@@ -1,0 +1,110 @@
+services:
+  - type: web
+    name: toolsphere-api
+    runtime: docker
+    dockerfilePath: ./infrastructure/docker/Dockerfile.api
+    plan: free
+    healthCheckPath: /api/v1/health
+    buildFilter:
+      paths:
+        - apps/api/**
+        - packages/contracts/**
+        - packages/validation/**
+        - packages/types/**
+        - packages/config/**
+        - infrastructure/docker/Dockerfile.api
+        - package.json
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      - key: PADDLE_WEBHOOK_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        sync: false
+
+  - type: web
+    name: toolsphere-web
+    runtime: docker
+    dockerfilePath: ./infrastructure/docker/Dockerfile.web
+    plan: free
+    buildFilter:
+      paths:
+        - apps/web/**
+        - packages/ui/**
+        - packages/tools/**
+        - packages/contracts/**
+        - packages/types/**
+        - packages/config/**
+        - infrastructure/docker/Dockerfile.web
+        - package.json
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
+    envVars:
+      - key: NODE_ENV
+        value: production
+
+  - type: web
+    name: toolsphere-admin
+    runtime: docker
+    dockerfilePath: ./infrastructure/docker/Dockerfile.admin
+    plan: free
+    buildFilter:
+      paths:
+        - apps/admin/**
+        - packages/ui/**
+        - packages/tools/**
+        - packages/contracts/**
+        - packages/types/**
+        - packages/config/**
+        - infrastructure/docker/Dockerfile.admin
+        - package.json
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
+    envVars:
+      - key: NODE_ENV
+        value: production
+
+  - type: web
+    name: toolsphere-worker
+    runtime: docker
+    dockerfilePath: ./infrastructure/docker/Dockerfile.worker
+    plan: free
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - apps/worker/**
+        - packages/contracts/**
+        - packages/validation/**
+        - packages/types/**
+        - packages/config/**
+        - infrastructure/docker/Dockerfile.worker
+        - package.json
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4001
+      - key: DATABASE_URL
+        sync: false
