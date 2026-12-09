@@ -10,12 +10,14 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { SsrfModule } from './ssrf/ssrf.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { ToolRegistryModule } from './tool-registry/tool-registry.module.js';
+import { WorkspaceModule } from './workspace/workspace.module.js';
 
 @Module({
   imports: [
     PrismaModule,
     AuditModule,
     IdentityModule,
+    WorkspaceModule,
     ToolRegistryModule,
     StorageModule,
     SsrfModule,

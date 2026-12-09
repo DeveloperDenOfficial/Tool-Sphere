@@ -3,6 +3,7 @@
 import { Button, ThemeProvider, useTheme } from '@toolsphere/ui';
 import Link from 'next/link';
 import React from 'react';
+import { CookieConsent } from './CookieConsent';
 
 function ThemeToggle() {
   const { mode, setMode } = useTheme();
@@ -72,16 +73,29 @@ export function SiteShell({ children }: { readonly children: React.ReactNode }) 
         <footer className="border-t border-hairline bg-canvas py-6 text-xs text-ink-muted">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5">
             <span>Tool Sphere (toolsphere.app) — Precision Workbench Utilities</span>
-            <div className="flex gap-4">
+            <div className="flex flex-wrap gap-4">
               <Link href="/pricing" className="hover:text-ink-primary">
                 Pricing
               </Link>
-              <Link href="/auth" className="hover:text-ink-primary">
-                Account
+              <Link href="/legal/terms" className="hover:text-ink-primary">
+                Terms
+              </Link>
+              <Link href="/legal/privacy" className="hover:text-ink-primary">
+                Privacy
+              </Link>
+              <Link href="/legal/cookies" className="hover:text-ink-primary">
+                Cookies
+              </Link>
+              <Link href="/legal/acceptable-use" className="hover:text-ink-primary">
+                Acceptable Use
+              </Link>
+              <Link href="/legal/refunds" className="hover:text-ink-primary">
+                Refunds
               </Link>
             </div>
           </div>
         </footer>
+        <CookieConsent />
       </div>
     </ThemeProvider>
   );
