@@ -23,6 +23,9 @@ const jetbrains = JetBrains_Mono({
   display: 'swap',
 });
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://toolsphere.app';
+const isProdCanonical = siteUrl === 'https://toolsphere.app';
+
 export const metadata: Metadata = {
   title: {
     default: 'Tool Sphere — Precision Online Utilities',
@@ -30,7 +33,8 @@ export const metadata: Metadata = {
   },
   description:
     'Fast, private, browser-first developer, PDF, image, text, calculator, and SEO utilities.',
-  metadataBase: new URL('https://toolsphere.app'),
+  metadataBase: new URL(siteUrl),
+  ...(!isProdCanonical ? { robots: { index: false, follow: false } } : {}),
 };
 
 export default function RootLayout({ children }: { readonly children: React.ReactNode }) {

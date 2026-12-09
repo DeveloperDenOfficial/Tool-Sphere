@@ -2,6 +2,10 @@ import { LAUNCH_CATEGORIES, LAUNCH_TOOLS } from '@toolsphere/tools';
 import type { MetadataRoute } from 'next';
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://toolsphere.app';
+  if (siteUrl !== 'https://toolsphere.app') {
+    return [];
+  }
   const base = 'https://toolsphere.app';
   const now = new Date();
 
