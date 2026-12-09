@@ -33,7 +33,8 @@ function setWebAuthCookies(
   displayName: string,
 ): void {
   const isProd = process.env.NODE_ENV === 'production';
-  const domain = isProd ? (process.env.SESSION_COOKIE_DOMAIN ?? '.toolsphere.app') : undefined;
+  const configuredDomain = process.env.SESSION_COOKIE_DOMAIN?.trim();
+  const domain = isProd && configuredDomain ? configuredDomain : undefined;
 
   res.cookie(WEB_SESSION_COOKIE, rawToken, {
     httpOnly: true,

@@ -10,6 +10,13 @@ async function bootstrap(): Promise<void> {
 
   app.use(helmet());
   app.use(cookieParser());
+  app.enableCors({
+    origin: (process.env.CORS_ORIGINS ?? 'https://toolsphere.app,https://www.toolsphere.app,https://admin.toolsphere.app,http://localhost:3000,http://localhost:3001')
+      .split(',')
+      .map((o) => o.trim())
+      .filter(Boolean),
+    credentials: true,
+  });
   app.setGlobalPrefix('api/v1');
   app.enableShutdownHooks();
 
