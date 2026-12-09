@@ -5,9 +5,13 @@ WORKDIR /app
 
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json ./apps/api/
+COPY apps/web/package.json ./apps/web/
 COPY apps/admin/package.json ./apps/admin/
+COPY apps/worker/package.json ./apps/worker/
 COPY packages/config/package.json ./packages/config/
 COPY packages/types/package.json ./packages/types/
+COPY packages/validation/package.json ./packages/validation/
 COPY packages/contracts/package.json ./packages/contracts/
 COPY packages/tools/package.json ./packages/tools/
 COPY packages/ui/package.json ./packages/ui/
@@ -22,6 +26,7 @@ ENV NODE_ENV=production
 WORKDIR /app
 USER node
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/apps/admin/node_modules ./apps/admin/node_modules
 COPY --from=build --chown=node:node /app/apps/admin/.next ./apps/admin/.next
 COPY --from=build --chown=node:node /app/apps/admin/package.json ./apps/admin/package.json
 COPY --from=build --chown=node:node /app/packages ./packages
