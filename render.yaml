@@ -21,6 +21,8 @@ services:
         value: production
       - key: PORT
         value: 4000
+      - key: SESSION_COOKIE_DOMAIN
+        value: .toolsphere.app
       - key: DATABASE_URL
         sync: false
       - key: DIRECT_DATABASE_URL
@@ -62,6 +64,12 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: PORT
+        value: 3000
+      - key: NEXT_PUBLIC_API_URL
+        value: https://api.toolsphere.app/api/v1
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://toolsphere.app
 
   - type: web
     name: toolsphere-admin
@@ -83,6 +91,10 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: PORT
+        value: 3001
+      - key: NEXT_PUBLIC_API_URL
+        value: https://api.toolsphere.app/api/v1
 
   - type: web
     name: toolsphere-worker
