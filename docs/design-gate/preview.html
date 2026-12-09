@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tool Sphere — Design Gate (Precision Workbench)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root, [data-theme="light"] {
+      --bg-canvas: #F5F2EA;
+      --bg-surface: #FBFAF6;
+      --bg-inset: #EDE9DF;
+      --ink-primary: #14171C;
+      --ink-muted: #5B5F66;
+      --border-hairline: #DAD5C8;
+      --accent-signal: #CC3A16;
+      --accent-signal-raw: #E5461E;
+      --accent-signal-text: #B8330F;
+      --accent-teal: #0E5A5A;
+      --status-danger: #B42318;
+      --status-warn: #9A5B00;
+      --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+      --font-sans: 'Instrument Sans', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --r-sm: 4px;
+      --r-md: 6px;
+      --r-lg: 10px;
+    }
+
+    [data-theme="dark"] {
+      --bg-canvas: #0F1115;
+      --bg-surface: #171A20;
+      --bg-inset: #121419;
+      --ink-primary: #ECE8DF;
+      --ink-muted: #9CA0A8;
+      --border-hairline: #262A33;
+      --accent-signal: #FF6B45;
+      --accent-signal-raw: #FF6B45;
+      --accent-signal-text: #FF8364;
+      --accent-teal: #2FA6A6;
+      --status-danger: #F97066;
+      --status-warn: #FDB022;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .display { font-family: var(--font-display); letter-spacing: -0.02em; }
+
+    /* Top Bar */
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: var(--bg-canvas);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 0 20px; height: 56px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
+    .brand-mark {
+      width: 22px; height: 22px; border: 1.5px solid var(--ink-primary);
+      border-radius: var(--r-sm); display: grid; place-items: center;
+    }
+    .brand-mark::after {
+      content: ""; width: 8px; height: 8px; background: var(--accent-signal-raw); border-radius: 50%;
+    }
+
+    .nav-tabs { display: flex; gap: 4px; overflow-x: auto; }
+    .nav-tab {
+      background: transparent; border: 1px solid transparent; color: var(--ink-muted);
+      padding: 6px 10px; border-radius: var(--r-sm); font: inherit; font-size: 14px; font-weight: 500;
+      cursor: pointer; white-space: nowrap; transition: 140ms ease-out;
+    }
+    .nav-tab:hover { color: var(--ink-primary); }
+    .nav-tab.active {
+      color: var(--ink-primary); background: var(--bg-surface); border-color: var(--border-hairline);
+    }
+
+    .theme-switch {
+      display: flex; border: 1px solid var(--border-hairline); border-radius: var(--r-sm); overflow: hidden;
+    }
+    .theme-btn {
+      background: var(--bg-surface); border: none; color: var(--ink-muted);
+      padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer;
+    }
+    .theme-btn.active { background: var(--ink-primary); color: var(--bg-canvas); }
+
+    /* Main Layout */
+    .container { max-width: 1120px; margin: 0 auto; padding: 28px 20px 64px; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .section-head {
+      display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px;
+      padding-bottom: 12px; border-bottom: 1px solid var(--border-hairline); margin-bottom: 20px;
+    }
+    .muted { color: var(--ink-muted); font-size: 14px; }
+
+    /* Buttons & Badges */
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px; border-radius: var(--r-md); font: inherit; font-size: 14px; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--border-hairline); background: var(--bg-surface); color: var(--ink-primary);
+      transition: 140ms ease-out;
+    }
+    .btn-primary {
+      background: var(--accent-signal); border-color: var(--accent-signal); color: #FFFFFF;
+    }
+    [data-theme="dark"] .btn-primary { color: #0F1115; }
+    .badge {
+      display: inline-block; font-size: 12px; font-weight: 500; padding: 2px 7px;
+      border-radius: var(--r-sm); border: 1px solid var(--border-hairline); color: var(--ink-muted);
+    }
+    .badge-teal { border-color: var(--accent-teal); color: var(--accent-teal); }
+    .badge-signal { border-color: var(--accent-signal-text); color: var(--accent-signal-text); }
+
+    /* Search-First Home */
+    .cmd-bar {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--bg-surface); border: 1px solid var(--border-hairline);
+      border-radius: var(--r-md); padding: 12px 14px; margin-bottom: 28px;
+    }
+    .cmd-bar:focus-within { border-color: var(--accent-signal-raw); }
+    .cmd-bar input {
+      flex: 1; border: none; outline: none; background: transparent; color: var(--ink-primary);
+      font: inherit; font-size: 16px;
+    }
+    .kbd {
+      font-family: var(--font-mono); font-size: 12px; padding: 2px 6px;
+      border: 1px solid var(--border-hairline); border-radius: var(--r-sm); color: var(--ink-muted);
+    }
+
+    .index-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 28px; }
+    .cat-title {
+      font-family: var(--font-display); font-size: 15px; font-weight: 600;
+      padding-bottom: 8px; border-bottom: 1px solid var(--border-hairline); margin-bottom: 4px;
+      display: flex; justify-content: space-between;
+    }
+    .tool-row {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+      padding: 10px 4px; border-bottom: 1px solid var(--border-hairline); cursor: pointer;
+    }
+    .tool-row:hover { background: var(--bg-surface); }
+    .tool-row-name { font-weight: 600; font-size: 15px; }
+    .tool-row-desc { font-size: 13px; color: var(--ink-muted); }
+
+    /* Workbench */
+    .workbench {
+      display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--border-hairline);
+      border-radius: var(--r-md); background: var(--bg-surface); overflow: hidden;
+    }
+    .pane { padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 320px; }
+    .pane + .pane { border-left: 1px solid var(--border-hairline); }
+    .pane-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+    .code-area {
+      flex: 1; width: 100%; border: 1px solid var(--border-hairline); border-radius: var(--r-sm);
+      background: var(--bg-inset); color: var(--ink-primary); padding: 12px;
+      font-family: var(--font-mono); font-size: 13px; line-height: 1.55; resize: vertical;
+    }
+    @media (max-width: 820px) {
+      .workbench { grid-template-columns: 1fr; }
+      .pane + .pane { border-left: none; border-top: 1px solid var(--border-hairline); }
+    }
+
+    /* Tables */
+    .table-wrap { border: 1px solid var(--border-hairline); border-radius: var(--r-md); background: var(--bg-surface); overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+    th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-muted); padding: 10px 14px; border-bottom: 1px solid var(--border-hairline); }
+    td { padding: 11px 14px; border-bottom: 1px solid var(--border-hairline); }
+    tr:last-child td { border-bottom: none; }
+
+    /* Alerts / States */
+    .notice {
+      padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--border-hairline);
+      background: var(--bg-surface); font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .notice-error { border-color: var(--status-danger); color: var(--status-danger); }
+    .notice-limit { border-color: var(--status-warn); }
+    .progress-track { height: 4px; background: var(--bg-inset); border-radius: 2px; overflow: hidden; margin-top: 8px; }
+    .progress-fill { height: 100%; width: 64%; background: var(--accent-teal); }
+
+    /* Auth / Pricing */
+    .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+    .panel {
+      background: var(--bg-surface); border: 1px solid var(--border-hairline);
+      border-radius: var(--r-md); padding: 20px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="display">Tool Sphere</span>
+    </div>
+    <nav class="nav-tabs" aria-label="Design Gate Views">
+      <button class="nav-tab active" data-view="home">Home</button>
+      <button class="nav-tab" data-view="workbench">Tool Workbench</button>
+      <button class="nav-tab" data-view="category">Category</button>
+      <button class="nav-tab" data-view="dashboard">Dashboard</button>
+      <button class="nav-tab" data-view="pricing">Pricing</button>
+      <button class="nav-tab" data-view="auth">Auth</button>
+      <button class="nav-tab" data-view="admin">Admin</button>
+      <button class="nav-tab" data-view="states">States</button>
+    </nav>
+    <div class="theme-switch" role="group" aria-label="Theme">
+      <button class="theme-btn active" data-set-theme="light">Light</button>
+      <button class="theme-btn" data-set-theme="dark">Dark</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. SEARCH-FIRST HOME -->
+    <section id="view-home" class="view active">
+      <div class="section-head">
+        <div>
+          <h1 class="display" style="font-size: 28px;">Precision utilities, directly in your browser.</h1>
+          <p class="muted">32 core tools at launch. Zero redirects, private by default.</p>
+        </div>
+        <span class="badge badge-teal mono">32 LIVE TOOLS</span>
+      </div>
+      <div class="cmd-bar">
+        <span class="muted">Search</span>
+        <input type="text" placeholder="Search tools, formats, or tasks (e.g. json, compress pdf, jwt)..." aria-label="Search tools" />
+        <span class="kbd">/</span>
+      </div>
+      <div class="index-grid">
+        <div>
+          <div class="cat-title"><span>Developer &amp; Programming</span><span class="muted mono">10</span></div>
+          <div class="tool-row"><div><div class="tool-row-name">JSON Formatter &amp; Validator</div><div class="tool-row-desc">Format, minify, and locate syntax errors</div></div><span class="badge">Browser</span></div>
+          <div class="tool-row"><div><div class="tool-row-name">JWT Decoder</div><div class="tool-row-desc">Inspect header and payload claims locally</div></div><span class="badge">Browser</span></div>
+          <div class="tool-row"><div><div class="tool-row-name">Regex Tester</div><div class="tool-row-desc">Test patterns with live match groups</div></div><span class="badge">Browser</span></div>
+          <div class="tool-row"><div><div class="tool-row-name">Text Diff Checker</div><div class="tool-row-desc">Compare two text blocks line by line</div></div><span class="badge">Browser</span></div>
+        </div>
+        <div>
+          <div class="cat-title"><span>PDF &amp; Document</span><span class="muted mono">5</span></div>
+          <div class="tool-row"><div><div class="tool-row-name">Merge PDF</div><div class="tool-row-desc">Combine multiple PDFs without uploading</div></div><span class="badge">Browser</span></div>
+          <div class="tool-row"><div><div class="tool-row-name">Split PDF</div><div class="tool-row-desc">Extract page ranges into separate files</div></div><span class="badge">Browser</span></div>
+          <div class="tool-row"><div><div class="tool-row-name">Compress PDF</div><div class="tool-row-desc">Reduce file size up to 25 MB free</div></div><span class="badge">Browser</span></div>
+          <div class="tool-row"><div><div class="tool-row-name">Images to PDF</div><div class="tool-row-desc">Convert PNG/JPG pages into one PDF</div></div><span class="badge">Browser</span></div>
+        </div>
+        <div>
+          <div class="cat-title"><span>Image &amp; SEO Basics</span><span class="muted mono">9</span></div>
+          <div class="tool-row"><div><div class="tool-row-name">Compress Image</div><div class="tool-row-desc">Optimize JPEG, PNG, and WebP locally</div></div><span class="badge">Browser</span></div>
+          <div class="tool-row"><div><div class="tool-row-name">Strip EXIF Metadata</div><div class="tool-row-desc">Remove camera, GPS, and device tags</div></div><span class="badge">Browser</span></div>
+          <div class="tool-row"><div><div class="tool-row-name">robots.txt &amp; Sitemap Validator</div><div class="tool-row-desc">Verify crawl rules and XML syntax</div></div><span class="badge badge-signal">Server</span></div>
+          <div class="tool-row"><div><div class="tool-row-name">SERP Snippet Preview</div><div class="tool-row-desc">Check title and meta pixel truncation</div></div><span class="badge">Browser</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. TOOL WORKBENCH -->
+    <section id="view-workbench" class="view">
+      <div class="section-head">
+        <div>
+          <div class="muted">Developer / JSON Formatter</div>
+          <h1 class="display" style="font-size: 24px;">JSON Formatter &amp; Validator</h1>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <span class="badge badge-teal">Browser-only · No upload</span>
+          <span class="badge mono">Max 25 MB · Free</span>
+          <button class="btn btn-primary">Format JSON</button>
+        </div>
+      </div>
+      <div class="workbench">
+        <div class="pane">
+          <div class="pane-head"><span>INPUT</span><button class="btn" style="padding:4px 8px; font-size:12px;">Load sample</button></div>
+          <textarea class="code-area" aria-label="JSON Input">{"service":"toolsphere","phase":0,"browserFirst":true,"limits":{"freeMb":25,"proMb":100}}</textarea>
+        </div>
+        <div class="pane">
+          <div class="pane-head"><span>OUTPUT · <span class="mono">84 bytes · Valid</span></span><div style="display:flex; gap:6px;"><button class="btn" style="padding:4px 8px; font-size:12px;">Copy</button><button class="btn" style="padding:4px 8px; font-size:12px;">Download</button></div></div>
+          <textarea class="code-area" readonly aria-label="JSON Output">{
+  "service": "toolsphere",
+  "phase": 0,
+  "browserFirst": true,
+  "limits": {
+    "freeMb": 25,
+    "proMb": 100
+  }
+}</textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. CATEGORY -->
+    <section id="view-category" class="view">
+      <div class="section-head">
+        <div><h1 class="display" style="font-size: 24px;">Developer &amp; Programming</h1><p class="muted">10 live tools · Indexable (&ge; 5 tools rule satisfied)</p></div>
+        <div style="display:flex; gap:8px;"><span class="badge badge-teal">All</span><span class="badge">Browser</span><span class="badge">Free</span></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tool</th><th>Capability</th><th>Execution</th><th>Free Limit</th></tr></thead>
+          <tbody>
+            <tr><td><strong>JSON Formatter</strong></td><td>Format, minify, validate</td><td>Browser</td><td class="mono">25 MB</td></tr>
+            <tr><td><strong>JWT Decoder</strong></td><td>Header &amp; payload inspection</td><td>Browser</td><td class="mono">Unlimited</td></tr>
+            <tr><td><strong>Hash Generator</strong></td><td>MD5, SHA-1, SHA-256, SHA-512</td><td>Browser</td><td class="mono">25 MB</td></tr>
+            <tr><td><strong>Cron Explainer</strong></td><td>Human-readable schedule &amp; next runs</td><td>Browser</td><td class="mono">Unlimited</td></tr>
+            <tr><td><strong>Text Diff Checker</strong></td><td>Unified &amp; split line diff</td><td>Browser</td><td class="mono">10 MB</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. DASHBOARD -->
+    <section id="view-dashboard" class="view">
+      <div class="section-head">
+        <div><h1 class="display" style="font-size: 24px;">Personal Workspace</h1><p class="muted">Free Plan · <span class="mono">12 / 50</span> daily server runs used</p></div>
+        <button class="btn btn-primary">Upgrade to Pro</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Recent Run</th><th>Tool</th><th>Mode</th><th>Timestamp (UTC)</th><th>Action</th></tr></thead>
+          <tbody>
+            <tr><td><code>sitemap-check</code></td><td>Sitemap Validator</td><td>Server</td><td class="mono">2026-12-09 14:02</td><td><button class="btn" style="padding:4px 8px; font-size:12px;">Reopen</button></td></tr>
+            <tr><td><code>q4-report.pdf</code></td><td>Compress PDF</td><td>Browser</td><td class="mono">2026-12-09 13:45</td><td><button class="btn" style="padding:4px 8px; font-size:12px;">Reopen</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5. PRICING -->
+    <section id="view-pricing" class="view">
+      <div class="section-head">
+        <div><h1 class="display" style="font-size: 24px;">Simple, Transparent Plans</h1><p class="muted">Free tools stay free. Upgrade for higher limits and batch runs.</p></div>
+      </div>
+      <div class="two-col">
+        <div class="panel">
+          <h2 class="display">Free</h2>
+          <p class="mono" style="font-size:24px; margin:8px 0;">$0 <span class="muted">/ month</span></p>
+          <p class="muted" style="margin-bottom:14px;">All 32 launch tools, 25 MB PDF limit, 15 MB image limit, saved history &amp; favorites.</p>
+          <button class="btn">Current Plan</button>
+        </div>
+        <div class="panel" style="border-color: var(--accent-teal);">
+          <div style="display:flex; justify-content:space-between; align-items:center;"><h2 class="display">Pro</h2><span class="badge badge-teal">Paddle MoR</span></div>
+          <p class="mono" style="font-size:24px; margin:8px 0;">$9 <span class="muted">/ month</span></p>
+          <p class="muted" style="margin-bottom:14px;">100 MB PDF limit, 50 MB image limit, batch processing, unlimited history, priority server queue.</p>
+          <button class="btn btn-primary">Upgrade to Pro</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. AUTH -->
+    <section id="view-auth" class="view">
+      <div class="two-col">
+        <div class="panel">
+          <div class="muted" style="margin-bottom:6px;">Returning Visitor</div>
+          <h2 class="display" style="margin-bottom:12px;">Welcome back, Alex</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary">Continue as Alex</button>
+            <button class="btn">Switch Account</button>
+            <button class="btn">Remove</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h2 class="display" style="margin-bottom:12px;">Create Account</h2>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <input class="code-area" style="min-height:auto; font-family:var(--font-sans);" placeholder="Email address" aria-label="Email" />
+            <input class="code-area" style="min-height:auto; font-family:var(--font-sans);" type="password" placeholder="Password (min 12 chars)" aria-label="Password" />
+            <div class="notice"><span class="muted">Cloudflare Turnstile verification</span><span class="badge badge-teal">Verified</span></div>
+            <button class="btn btn-primary">Create Account</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. ADMIN -->
+    <section id="view-admin" class="view">
+      <div class="section-head">
+        <div><h1 class="display" style="font-size: 24px;">Admin · Tool Registry</h1><p class="muted">admin.toolsphere.app · Mandatory MFA Active</p></div>
+        <button class="btn btn-primary">New Registry Entry</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Canonical ID</th><th>Name</th><th>Exec Method</th><th>Status</th><th>Version</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">pdf.compress</td><td>Compress PDF</td><td>Browser (WASM)</td><td><span class="badge badge-teal">Live</span></td><td class="mono">1.0.0</td></tr>
+            <tr><td class="mono">seo.sitemap-validate</td><td>Sitemap Validator</td><td>Server (SSRF-safe)</td><td><span class="badge badge-teal">Live</span></td><td class="mono">1.0.0</td></tr>
+            <tr><td class="mono">cat.video</td><td>Video Tools</td><td>—</td><td><span class="badge">Noindex (&lt;5)</span></td><td class="mono">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 8. STATES -->
+    <section id="view-states" class="view">
+      <div class="section-head"><h1 class="display" style="font-size: 24px;">Required UI States</h1></div>
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="panel">
+          <strong>Loading State (Determinate)</strong>
+          <div class="muted">Compressing <code>quarterly-deck.pdf</code> (14.2 MB · 64%)</div>
+          <div class="progress-track"><div class="progress-fill"></div></div>
+        </div>
+        <div class="notice">
+          <div><strong>Empty State:</strong> Paste JSON or drop a <code>.json</code> file to format and validate.</div>
+          <button class="btn">Load sample JSON</button>
+        </div>
+        <div class="notice notice-error">
+          <div><strong>Error State:</strong> Invalid JSON at line 14, column 3 (unexpected token <code>}</code>).</div>
+          <button class="btn">Jump to line 14</button>
+        </div>
+        <div class="notice notice-limit">
+          <div><strong>Inline Limit State:</strong> Selected file is <span class="mono">38 MB</span>. Free tier supports up to <span class="mono">25 MB</span>.</div>
+          <button class="btn btn-primary">Upgrade to Pro (100 MB)</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('view-' + btn.dataset.view).classList.add('active');
+      });
+    });
+    document.querySelectorAll('[data-set-theme]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-set-theme]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.documentElement.setAttribute('data-theme', btn.dataset.setTheme);
+      });
+    });
+  </script>
+</body>
+</html>

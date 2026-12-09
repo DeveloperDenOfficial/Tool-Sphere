@@ -1,0 +1,66 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "meta": {
+    "name": "Tool Sphere — Precision Workbench",
+    "version": "0.1.0",
+    "modes": ["light", "dark", "system"]
+  },
+  "color": {
+    "light": {
+      "bg-canvas": "#F5F2EA",
+      "bg-surface": "#FBFAF6",
+      "bg-inset": "#EDE9DF",
+      "ink-primary": "#14171C",
+      "ink-muted": "#5B5F66",
+      "border-hairline": "#DAD5C8",
+      "accent-signal": "#E5461E",
+      "accent-signal-btn": "#CC3A16",
+      "accent-signal-text": "#B8330F",
+      "accent-teal": "#0E5A5A",
+      "status-danger": "#B42318",
+      "status-warn": "#9A5B00"
+    },
+    "dark": {
+      "bg-canvas": "#0F1115",
+      "bg-surface": "#171A20",
+      "bg-inset": "#121419",
+      "ink-primary": "#ECE8DF",
+      "ink-muted": "#9CA0A8",
+      "border-hairline": "#262A33",
+      "accent-signal": "#FF6B45",
+      "accent-signal-text": "#FF8364",
+      "accent-teal": "#2FA6A6",
+      "status-danger": "#F97066",
+      "status-warn": "#FDB022"
+    }
+  },
+  "typography": {
+    "font-display": "'Bricolage Grotesque', system-ui, sans-serif",
+    "font-sans": "'Instrument Sans', system-ui, sans-serif",
+    "font-mono": "'JetBrains Mono', ui-monospace, monospace",
+    "scale-ratio": 1.2,
+    "base-size-px": 16,
+    "line-height-body": 1.5,
+    "numeric-variant": "tabular-nums"
+  },
+  "radius": {
+    "sm": "4px",
+    "md": "6px",
+    "lg": "10px"
+  },
+  "spacing": {
+    "unit": "4px"
+  },
+  "motion": {
+    "duration-fast": "120ms",
+    "duration-base": "180ms",
+    "easing": "cubic-bezier(0.2, 0, 0, 1)"
+  },
+  "zIndex": {
+    "base": 0,
+    "sticky": 20,
+    "dropdown": 40,
+    "modal": 60,
+    "toast": 80
+  }
+}

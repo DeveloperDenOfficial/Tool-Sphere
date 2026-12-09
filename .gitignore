@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build & Cache
+.next/
+dist/
+build/
+out/
+.turbo/
+storybook-static/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Logs & OS
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Testing & Coverage
+coverage/
+playwright-report/
+test-results/
