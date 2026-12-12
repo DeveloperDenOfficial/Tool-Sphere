@@ -51,6 +51,43 @@ import {
 } from '@toolsphere/tools';
 import { Badge, Button, Notice } from '@toolsphere/ui';
 import React, { useEffect, useRef, useState } from 'react';
+import { CodeEditor, type CodeLanguage } from './workbench/CodeEditor';
+import { BeforeAfterCompare, InteractiveRegionSelector } from './workbench/ImageVisualWorkspace';
+import { deepCompressPdf, PdfPageSelector } from './workbench/PdfVisualWorkspace';
+import { StructuredToolForm } from './workbench/StructuredToolForms';
+
+const STRUCTURED_FORM_IDS = new Set([
+  'calc.percentage',
+  'calc.loan-emi',
+  'calc.unit-converter',
+  'dev.text-diff',
+  'seo.serp-preview',
+  'seo.meta-tag-generator',
+  'seo.utm-builder',
+]);
+
+function getCodeLanguage(canonicalId: string): CodeLanguage | null {
+  switch (canonicalId) {
+    case 'dev.json-formatter':
+    case 'dev.jwt-decoder':
+    case 'dev.csv-json':
+    case 'dev.yaml-json':
+      return 'json';
+    case 'dev.sql-formatter':
+      return 'sql';
+    case 'dev.xml-formatter':
+      return 'xml';
+    case 'dev.html-markdown':
+      return 'html';
+    case 'text.markdown-preview':
+      return 'markdown';
+    case 'dev.regex-tester':
+    case 'ai.code-explainer':
+      return 'plain';
+    default:
+      return null;
+  }
+}
 
 const RECENT_STORAGE_KEY = 'ts-recent-tool-slugs';
 
@@ -154,7 +191,11 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
 
   // Per-tool configurable options
   const [splitPages, setSplitPages] = useState('1');
+  const [splitSelectedIndices, setSplitSelectedIndices] = useState<number[]>([0]);
   const [rotateDeg, setRotateDeg] = useState<'0' | '90' | '180' | '270'>('90');
+  const [pdfPageOrder, setPdfPageOrder] = useState<number[]>([]);
+  const [pdfCompressMode, setPdfCompressMode] = useState<'deep' | 'structural'>('deep');
+  const [pdfCompressQuality, setPdfCompressQuality] = useState(0.72);
   const [watermarkText, setWatermarkText] = useState('CONFIDENTIAL');
   const [imageMime, setImageMime] = useState<'image/webp' | 'image/jpeg' | 'image/png'>('image/webp');
   const [imageQuality, setImageQuality] = useState(0.8);
@@ -267,9 +308,9 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
           setOutput(`Merged ${files.length} PDFs (${res.pageCount} total pages, ${formatBytes(blob.size)}).`);
         } else if (tool.canonicalId === 'pdf.split') {
           const buf = new Uint8Array(await files[0]!.arrayBuffer());
-          const pageIndices = parsePageRanges(splitPages);
+          const pageIndices = splitSelectedIndices.length > 0 ? splitSelectedIndices : parsePageRanges(splitPages);
           if (pageIndices.length === 0) {
-            throw new Error('Enter valid 1-based page numbers or ranges (e.g. 1-2, 4).');
+            throw new Error('Select at least one page thumbnail or enter 1-based page numbers (e.g. 1-2, 4).');
           }
           const res = await splitPdfTool.run({ file: buf, pageIndices });
           const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
@@ -277,17 +318,26 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
           setSizeStats({ beforeBytes: files[0]!.size, afterBytes: blob.size });
           setOutput(`Extracted ${res.pageCount} page(s) into split-${files[0]!.name} (${formatBytes(blob.size)}).`);
         } else if (tool.canonicalId === 'pdf.compress') {
-          const buf = new Uint8Array(await files[0]!.arrayBuffer());
-          const res = await compressPdfTool.run({ file: buf });
-          const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
-          setDownloadBlob({ blob, filename: `compressed-${files[0]!.name}` });
-          setSizeStats({ beforeBytes: res.originalBytes, afterBytes: res.outputBytes });
-          setOutput(`Original: ${formatBytes(res.originalBytes)}\nCompressed: ${formatBytes(res.outputBytes)}`);
+          if (pdfCompressMode === 'deep') {
+            const compressedBytes = await deepCompressPdf(files[0]!, pdfCompressQuality);
+            const blob = new Blob([new Uint8Array(compressedBytes)], { type: 'application/pdf' });
+            setDownloadBlob({ blob, filename: `compressed-${files[0]!.name}` });
+            setSizeStats({ beforeBytes: files[0]!.size, afterBytes: blob.size });
+            setOutput(`Deep Compressed (${Math.round(pdfCompressQuality * 100)}% quality)\nOriginal: ${formatBytes(files[0]!.size)}\nCompressed: ${formatBytes(blob.size)}`);
+          } else {
+            const buf = new Uint8Array(await files[0]!.arrayBuffer());
+            const res = await compressPdfTool.run({ file: buf });
+            const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
+            setDownloadBlob({ blob, filename: `compressed-${files[0]!.name}` });
+            setSizeStats({ beforeBytes: res.originalBytes, afterBytes: res.outputBytes });
+            setOutput(`Original: ${formatBytes(res.originalBytes)}\nCompressed: ${formatBytes(res.outputBytes)}`);
+          }
         } else if (tool.canonicalId === 'pdf.rotate-reorder') {
           const buf = new Uint8Array(await files[0]!.arrayBuffer());
+          const order = pdfPageOrder.length > 0 ? pdfPageOrder : Array.from({ length: 100 }, (_, i) => i);
           const res = await rotateReorderPdfTool.run({
             file: buf,
-            order: Array.from({ length: 100 }, (_, i) => i),
+            order,
             rotateDegrees: rotateDeg,
           });
           const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
@@ -882,14 +932,60 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
                   ))}
                 </div>
 
-                {/* Per-tool options */}
+                {/* Per-tool visual & advanced options */}
+                {(tool.canonicalId === 'pdf.split' || tool.canonicalId === 'pdf.rotate-reorder') && files[0] ? (
+                  <PdfPageSelector
+                    file={files[0]}
+                    mode={tool.canonicalId === 'pdf.split' ? 'split' : 'rotate-reorder'}
+                    selectedIndices={splitSelectedIndices}
+                    onSelectedIndicesChange={(indices) => {
+                      setSplitSelectedIndices(indices);
+                      setSplitPages(indices.map((i) => i + 1).join(', '));
+                    }}
+                    pageOrder={pdfPageOrder}
+                    onPageOrderChange={setPdfPageOrder}
+                    rotateDeg={rotateDeg}
+                  />
+                ) : null}
+                {tool.canonicalId === 'pdf.compress' ? (
+                  <div className="grid grid-cols-1 gap-2 text-xs font-medium text-ink-muted sm:grid-cols-2">
+                    <label>
+                      Compression Engine
+                      <select
+                        value={pdfCompressMode}
+                        onChange={(e) => setPdfCompressMode(e.target.value as 'deep' | 'structural')}
+                        className="mt-1 w-full rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink-primary"
+                      >
+                        <option value="deep">Deep Image Compression (60–85% smaller)</option>
+                        <option value="structural">Lossless Structural Only</option>
+                      </select>
+                    </label>
+                    {pdfCompressMode === 'deep' ? (
+                      <label>
+                        Image Quality ({Math.round(pdfCompressQuality * 100)}%)
+                        <input
+                          type="range"
+                          min="0.35"
+                          max="0.9"
+                          step="0.05"
+                          value={pdfCompressQuality}
+                          onChange={(e) => setPdfCompressQuality(Number(e.target.value))}
+                          className="mt-2 w-full"
+                        />
+                      </label>
+                    ) : null}
+                  </div>
+                ) : null}
                 {tool.canonicalId === 'pdf.split' ? (
                   <label className="block text-xs font-medium text-ink-muted">
-                    Pages to extract (1-based, e.g. 1-2, 4)
+                    Or type page ranges (1-based, e.g. 1-2, 4)
                     <input
                       type="text"
                       value={splitPages}
-                      onChange={(e) => setSplitPages(e.target.value)}
+                      onChange={(e) => {
+                        setSplitPages(e.target.value);
+                        setSplitSelectedIndices(parsePageRanges(e.target.value));
+                      }}
                       className="mt-1 w-full rounded-md border border-hairline bg-surface px-3 py-1.5 font-mono text-xs text-ink-primary"
                     />
                   </label>
@@ -908,6 +1004,19 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
                       <option value="0">0° (no rotation)</option>
                     </select>
                   </label>
+                ) : null}
+                {(tool.canonicalId === 'image.crop' || tool.canonicalId === 'image.blur-redact') && files[0] ? (
+                  <InteractiveRegionSelector
+                    file={files[0]}
+                    mode={tool.canonicalId === 'image.crop' ? 'crop' : 'blur'}
+                    region={{ x: cropX, y: cropY, width: resizeW, height: resizeH }}
+                    onChange={(r) => {
+                      setCropX(r.x);
+                      setCropY(r.y);
+                      setResizeW(r.width);
+                      setResizeH(r.height);
+                    }}
+                  />
                 ) : null}
                 {(tool.canonicalId === 'pdf.watermark' || tool.canonicalId === 'image.watermark') ? (
                   <label className="block text-xs font-medium text-ink-muted">
@@ -1025,13 +1134,25 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
                     </Button>
                   </div>
                 ) : null}
-                <textarea
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  aria-label="Tool input"
-                  placeholder="Paste input here..."
-                  className="min-h-[260px] flex-1 resize-y rounded-sm border border-hairline bg-inset p-3 font-mono text-sm leading-relaxed text-ink-primary outline-none focus:border-signal"
-                />
+                {STRUCTURED_FORM_IDS.has(tool.canonicalId) ? (
+                  <StructuredToolForm canonicalId={tool.canonicalId} input={input} onChange={setInput} />
+                ) : getCodeLanguage(tool.canonicalId) ? (
+                  <CodeEditor
+                    value={input}
+                    onChange={setInput}
+                    language={getCodeLanguage(tool.canonicalId)!}
+                    placeholder="Paste code or structured text here..."
+                    ariaLabel="Tool input"
+                  />
+                ) : (
+                  <textarea
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    aria-label="Tool input"
+                    placeholder="Paste input here..."
+                    className="min-h-[260px] flex-1 resize-y rounded-sm border border-hairline bg-inset p-3 font-mono text-sm leading-relaxed text-ink-primary outline-none focus:border-signal"
+                  />
+                )}
               </div>
             )}
           </div>
@@ -1054,11 +1175,29 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
               </div>
             </div>
 
-            {previewUrl ? (
+            {previewUrl && files[0] ? (
+              <BeforeAfterCompare originalFile={files[0]} processedUrl={previewUrl} summary={output} />
+            ) : previewUrl ? (
               <div className="flex flex-col items-center gap-2 rounded-lg border border-hairline bg-inset p-3">
                 <img src={previewUrl} alt="Processed output preview" className="max-h-56 rounded-md object-contain" />
                 <span className="font-mono text-xs text-ink-muted">{output}</span>
               </div>
+            ) : tool.canonicalId === 'prod.qr-generator' && output.startsWith('<svg') ? (
+              <div className="flex flex-col items-center gap-3 rounded-lg border border-hairline bg-inset p-4">
+                <div
+                  className="rounded-lg bg-white p-3 shadow-sm [&>svg]:h-44 [&>svg]:w-44"
+                  dangerouslySetInnerHTML={{ __html: output }}
+                />
+                <span className="font-mono text-xs text-ink-muted">SVG ready · click Download for qrcode.svg</span>
+              </div>
+            ) : getCodeLanguage(tool.canonicalId) ? (
+              <CodeEditor
+                value={output}
+                readOnly
+                language={getCodeLanguage(tool.canonicalId)!}
+                placeholder="Run the tool to view structured output..."
+                ariaLabel="Tool output"
+              />
             ) : (
               <textarea
                 readOnly
