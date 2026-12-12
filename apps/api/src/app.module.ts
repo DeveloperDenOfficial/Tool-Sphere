@@ -12,6 +12,7 @@ import { CronController } from './internal/cron.controller.js';
 import { LedgerModule } from './ledger/ledger.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { QueueModule } from './queue/queue.module.js';
+import { SeoModule } from './seo/seo.module.js';
 import { SsrfModule } from './ssrf/ssrf.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { ToolRegistryModule } from './tool-registry/tool-registry.module.js';
@@ -33,6 +34,7 @@ import { WorkspaceModule } from './workspace/workspace.module.js';
     LedgerModule,
     BillingModule,
     AiModule,
+    SeoModule,
   ],
   controllers: [HealthController, CronController],
 })

@@ -665,15 +665,143 @@ model DeliveryLog {
 }
 
 model SeoAuditRun {
-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  liveTools        Int      @map("live_tools")
-  activeCategories Int      @map("active_categories")
-  issueCount       Int      @map("issue_count")
-  issuesJson       Json     @map("issues_json")
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  auditType        String    @default("FULL_SITE") @map("audit_type") @db.VarChar(48)
+  status           String    @default("COMPLETED") @db.VarChar(24)
+  liveTools        Int       @map("live_tools")
+  activeCategories Int       @map("active_categories")
+  issueCount       Int       @map("issue_count")
+  summaryJson      Json?     @map("summary_json")
+  issuesJson       Json      @map("issues_json")
+  triggeredByAdmin String?   @map("triggered_by_admin") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  completedAt      DateTime? @map("completed_at") @db.Timestamptz()
 
   @@index([createdAt(sort: Desc)])
   @@map("seo_audit_runs")
+}
+
+model SeoRouteConfig {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  routePattern    String   @unique @map("route_pattern") @db.VarChar(255)
+  title           String?  @db.VarChar(160)
+  description     String?  @db.VarChar(320)
+  canonicalUrl    String?  @map("canonical_url") @db.VarChar(500)
+  robotsDirective String   @default("index, follow") @map("robots_directive") @db.VarChar(64)
+  ogTitle         String?  @map("og_title") @db.VarChar(160)
+  ogDescription   String?  @map("og_description") @db.VarChar(320)
+  ogImageUrl      String?  @map("og_image_url") @db.Text
+  schemaTemplate  String?  @map("schema_template") @db.VarChar(48)
+  schemaJson      Json?    @map("schema_json")
+  targetKeyword   String?  @map("target_keyword") @db.VarChar(160)
+  seoStatus       String   @default("PUBLISHED") @map("seo_status") @db.VarChar(24)
+  isIndexable     Boolean  @default(true) @map("is_indexable")
+  updatedByAdmin  String?  @map("updated_by_admin") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("seo_route_configs")
+}
+
+model SeoKeyword {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  keyword         String    @db.VarChar(200)
+  isPrimary       Boolean   @default(false) @map("is_primary")
+  targetRoute     String    @default("/") @map("target_route") @db.VarChar(255)
+  groupName       String?   @map("group_name") @db.VarChar(100)
+  searchVolume    Int?      @map("search_volume")
+  competition     String?   @db.VarChar(32)
+  currentPosition Float?    @map("current_position")
+  providerSource  String?   @map("provider_source") @db.VarChar(48)
+  lastSyncedAt    DateTime? @map("last_synced_at") @db.Timestamptz()
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@unique([keyword, targetRoute])
+  @@index([targetRoute])
+  @@map("seo_keywords")
+}
+
+model SeoIntegration {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider       String    @unique @db.VarChar(48)
+  displayName    String    @map("display_name") @db.VarChar(100)
+  isConnected    Boolean   @default(false) @map("is_connected")
+  propertyKey    String?   @map("property_key") @db.VarChar(255)
+  scopesJson     Json?     @map("scopes_json")
+  status         String    @default("DISCONNECTED") @db.VarChar(32)
+  lastSyncAt     DateTime? @map("last_sync_at") @db.Timestamptz()
+  lastSyncError  String?   @map("last_sync_error") @db.Text
+  configJson     Json?     @map("config_json")
+  updatedByAdmin String?   @map("updated_by_admin") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("seo_integrations")
+}
+
+model SeoMetricSnapshot {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider       String   @db.VarChar(48)
+  propertyKey    String   @map("property_key") @db.VarChar(255)
+  metricDate     DateTime @map("metric_date") @db.Date
+  dimensionType  String   @map("dimension_type") @db.VarChar(48)
+  dimensionValue String   @map("dimension_value") @db.VarChar(500)
+  clicks         Int?
+  impressions    Int?
+  ctr            Float?
+  avgPosition    Float?   @map("avg_position")
+  sessions       Int?
+  users          Int?
+  metricsJson    Json?    @map("metrics_json")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@unique([provider, propertyKey, metricDate, dimensionType, dimensionValue])
+  @@index([provider, metricDate])
+  @@map("seo_metric_snapshots")
+}
+
+model SeoEntityOverride {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entityType        String   @map("entity_type") @db.VarChar(24) // TOOL | CATEGORY
+  entityId          String   @map("entity_id") @db.VarChar(128)
+  isIndexable       Boolean  @default(false) @map("is_indexable")
+  customTitle       String?  @map("custom_title") @db.VarChar(160)
+  customDescription String?  @map("custom_description") @db.VarChar(320)
+  reason            String?  @db.VarChar(300)
+  updatedByAdmin    String?  @map("updated_by_admin") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@unique([entityType, entityId])
+  @@index([entityType, isIndexable])
+  @@map("seo_entity_overrides")
+}
+
+model SeoRevision {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  revisionType     String   @map("revision_type") @db.VarChar(32) // FULL_SNAPSHOT | ROUTE | REDIRECT | ROBOTS | LLMS
+  snapshotJson     Json     @map("snapshot_json")
+  isLastKnownGood  Boolean  @default(false) @map("is_last_known_good")
+  note             String?  @db.VarChar(300)
+  publishedByAdmin String?  @map("published_by_admin") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([isLastKnownGood, createdAt(sort: Desc)])
+  @@map("seo_revisions")
+}
+
+model SeoTechnicalConfig {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key              String   @unique @db.VarChar(48)
+  robotsExtra      String   @default("") @map("robots_extra") @db.Text
+  llmsTxt          String   @default("") @map("llms_txt") @db.Text
+  publishingPaused Boolean  @default(false) @map("publishing_paused")
+  updatedByAdmin   String?  @map("updated_by_admin") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("seo_technical_configs")
 }
 
 model AiKnowledgeItem {

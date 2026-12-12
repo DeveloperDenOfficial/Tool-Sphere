@@ -1,5 +1,5 @@
-import { AdminSeoClient } from '@/components/AdminSeoClient';
+import { SeoOverviewClient } from '@/components/seo/SeoOverviewClient';
 
-export default function AdminSeoPage() {
-  return <AdminSeoClient />;
+export default function AdminSeoOverviewPage() {
+  return <SeoOverviewClient />;
 }
