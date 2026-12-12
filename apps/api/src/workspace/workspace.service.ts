@@ -170,6 +170,9 @@ export class WorkspaceService {
     if (!tool) {
       throw new NotFoundException(`Tool '${params.toolSlug}' not found`);
     }
+    if (tool.status !== 'LIVE') {
+      throw new ForbiddenException(`Tool '${params.toolSlug}' is currently disabled.`);
+    }
 
     return this.prisma.runInTenantContext(params.workspaceId, (tx) =>
       tx.toolExecution.create({
@@ -205,6 +208,9 @@ export class WorkspaceService {
     const tool = await this.prisma.tool.findUnique({ where: { slug: params.toolSlug } });
     if (!tool) {
       throw new NotFoundException(`Tool '${params.toolSlug}' not found`);
+    }
+    if (tool.status !== 'LIVE') {
+      throw new ForbiddenException(`Tool '${params.toolSlug}' is currently disabled.`);
     }
 
     return this.prisma.runInTenantContext(params.workspaceId, (tx) =>

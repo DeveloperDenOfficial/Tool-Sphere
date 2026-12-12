@@ -1,9 +1,16 @@
-import { ConflictException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { getAiToolBySlug } from '@toolsphere/tools';
 import { createHash, randomUUID } from 'node:crypto';
 import { SystemSettingsService } from '../admin/system-settings.service.js';
 import { LedgerService } from '../ledger/ledger.service.js';
+import { ToolRegistryService } from '../tool-registry/tool-registry.service.js';
 import { AiProvider } from './ai.provider.js';
 
 export interface AiRunResult {
@@ -21,6 +28,7 @@ export class AiOrchestratorService {
     private readonly aiProvider: AiProvider,
     private readonly ledger: LedgerService,
     private readonly settings?: SystemSettingsService,
+    @Optional() private readonly toolRegistry?: ToolRegistryService,
   ) {}
 
   private computeRequestHash(workspaceId: string | undefined, toolSlug: string, prompt: string): string {
@@ -45,6 +53,9 @@ export class AiOrchestratorService {
     const spec = getAiToolBySlug(params.toolSlug);
     if (!spec) {
       throw new NotFoundException(`AI tool '${params.toolSlug}' not found`);
+    }
+    if (this.toolRegistry) {
+      await this.toolRegistry.assertToolLive(spec.slug);
     }
 
     const opKey = params.idempotencyKey ?? randomUUID();

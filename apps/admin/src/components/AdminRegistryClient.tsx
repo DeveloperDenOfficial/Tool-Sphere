@@ -16,6 +16,8 @@ interface ToolRow {
   readonly accessTier: 'FREE' | 'PRO';
   readonly status: 'DRAFT' | 'LIVE' | 'DISABLED';
   readonly version: string;
+  readonly tags?: readonly string[];
+  readonly synonyms?: readonly string[];
   readonly categories: ReadonlyArray<{ category: { slug: string; name: string } }>;
 }
 
@@ -32,9 +34,16 @@ interface CategoryRow {
 export function AdminRegistryClient() {
   const [tab, setTab] = useState<'tools' | 'categories'>('tools');
   const [tools, setTools] = useState<ToolRow[]>([]);
+  const [totalTools, setTotalTools] = useState(0);
+  const [toolPage, setToolPage] = useState(1);
   const [categories, setCategories] = useState<CategoryRow[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'LIVE' | 'DRAFT' | 'DISABLED'>('ALL');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [creatingCat, setCreatingCat] = useState(false);
+  const [newCatSlug, setNewCatSlug] = useState('');
+  const [newCatName, setNewCatName] = useState('');
+  const [newCatDesc, setNewCatDesc] = useState('');
   const [editing, setEditing] = useState<{
     id: string;
     canonicalId: string;
@@ -42,6 +51,8 @@ export function AdminRegistryClient() {
     shortDescription: string;
     accessTier: 'FREE' | 'PRO';
     status: 'DRAFT' | 'LIVE' | 'DISABLED';
+    tagsCsv: string;
+    synonymsCsv: string;
   } | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -53,11 +64,19 @@ export function AdminRegistryClient() {
     setError(null);
     setUnauth(false);
     try {
+      const qs = new URLSearchParams({
+        page: String(toolPage),
+        pageSize: String(ADMIN_MAX_PAGE_SIZE),
+        ...(search.trim() ? { q: search.trim() } : {}),
+        ...(statusFilter !== 'ALL' ? { status: statusFilter } : {}),
+        ...(categoryFilter ? { category: categoryFilter } : {}),
+      });
       const [tRes, cRes] = await Promise.all([
-        adminFetch<{ tools: ToolRow[] }>('/admin/tools'),
+        adminFetch<{ tools: ToolRow[]; total?: number }>(`/admin/tools?${qs.toString()}`),
         adminFetch<{ categories: CategoryRow[] }>('/admin/categories'),
       ]);
       setTools(tRes.tools);
+      setTotalTools(tRes.total ?? tRes.tools.length);
       setCategories(cRes.categories);
     } catch (err) {
       if ((err as { status?: number }).status === 401 || (err as { status?: number }).status === 403) {
@@ -68,7 +87,7 @@ export function AdminRegistryClient() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [toolPage, search, statusFilter, categoryFilter]);
 
   useEffect(() => {
     void load();
@@ -95,6 +114,8 @@ export function AdminRegistryClient() {
       shortDescription?: string;
       status?: 'DRAFT' | 'LIVE' | 'DISABLED';
       accessTier?: 'FREE' | 'PRO';
+      tags?: string[];
+      synonyms?: string[];
     },
   ): Promise<boolean> {
     try {
@@ -113,6 +134,11 @@ export function AdminRegistryClient() {
     if (!editing) return;
     setSavingEdit(true);
     try {
+      const splitCsv = (raw: string) =>
+        raw
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
       const ok = await updateTool(editing.id, {
         name: editing.name,
         ...(editing.shortDescription.trim().length >= 5
@@ -120,10 +146,37 @@ export function AdminRegistryClient() {
           : {}),
         accessTier: editing.accessTier,
         status: editing.status,
+        tags: splitCsv(editing.tagsCsv),
+        synonyms: splitCsv(editing.synonymsCsv),
       });
       if (ok) {
         setEditing(null);
       }
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function handleCreateCategory(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingEdit(true);
+    try {
+      await adminFetch('/admin/categories', {
+        method: 'POST',
+        body: JSON.stringify({
+          slug: newCatSlug.trim().toLowerCase(),
+          name: newCatName.trim(),
+          description: newCatDesc.trim(),
+        }),
+      });
+      pushAdminToast('success', 'Category created.');
+      setNewCatSlug('');
+      setNewCatName('');
+      setNewCatDesc('');
+      setCreatingCat(false);
+      await load();
+    } catch (err) {
+      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to create category.');
     } finally {
       setSavingEdit(false);
     }
@@ -147,13 +200,6 @@ export function AdminRegistryClient() {
     );
   }
 
-  const filteredTools = tools.filter((t) => {
-    if (statusFilter !== 'ALL' && t.status !== statusFilter) return false;
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return t.name.toLowerCase().includes(q) || t.canonicalId.toLowerCase().includes(q);
-  });
-  const toolPager = usePagination(filteredTools, ADMIN_MAX_PAGE_SIZE);
   const catPager = usePagination(categories, ADMIN_MAX_PAGE_SIZE);
 
   return (
@@ -161,7 +207,7 @@ export function AdminRegistryClient() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant={tab === 'tools' ? 'primary' : 'secondary'} onClick={() => setTab('tools')}>
-            Tools ({tools.length})
+            Tools ({totalTools})
           </Button>
           <Button size="sm" variant={tab === 'categories' ? 'primary' : 'secondary'} onClick={() => setTab('categories')}>
             Categories ({categories.length})
@@ -174,7 +220,10 @@ export function AdminRegistryClient() {
               <button
                 key={st}
                 type="button"
-                onClick={() => setStatusFilter(st)}
+                onClick={() => {
+                  setToolPage(1);
+                  setStatusFilter(st);
+                }}
                 className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
                   statusFilter === st
                     ? 'bg-[#2563EB] text-white'
@@ -184,16 +233,72 @@ export function AdminRegistryClient() {
                 {st}
               </button>
             ))}
+            <select
+              value={categoryFilter}
+              onChange={(e) => {
+                setToolPage(1);
+                setCategoryFilter(e.target.value);
+              }}
+              aria-label="Filter by category"
+              className="rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs outline-none focus:border-[#2563EB]"
+            >
+              <option value="">All Categories</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.slug}>{c.name}</option>
+              ))}
+            </select>
             <input
               type="search"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setToolPage(1);
+                setSearch(e.target.value);
+              }}
               placeholder="Filter tools..."
               className="rounded-md border border-hairline bg-surface px-3 py-1.5 text-sm outline-none focus:border-[#2563EB]"
             />
           </div>
-        ) : null}
+        ) : (
+          <Button size="sm" variant="primary" onClick={() => setCreatingCat((v) => !v)}>
+            {creatingCat ? 'Close Form' : '+ New Category'}
+          </Button>
+        )}
       </div>
+
+      {tab === 'categories' && creatingCat ? (
+        <form onSubmit={handleCreateCategory} className="grid grid-cols-1 gap-3 rounded-xl border border-hairline bg-surface p-4 sm:grid-cols-3">
+          <input
+            type="text"
+            required
+            pattern="[a-z0-9-]+"
+            placeholder="slug (e.g. audio-tools)"
+            value={newCatSlug}
+            onChange={(e) => setNewCatSlug(e.target.value)}
+            className="rounded-md border border-hairline bg-inset px-3 py-1.5 font-mono text-xs outline-none focus:border-[#2563EB]"
+          />
+          <input
+            type="text"
+            required
+            placeholder="Category Name"
+            value={newCatName}
+            onChange={(e) => setNewCatName(e.target.value)}
+            className="rounded-md border border-hairline bg-inset px-3 py-1.5 text-xs outline-none focus:border-[#2563EB]"
+          />
+          <div className="flex gap-2">
+            <input
+              type="text"
+              required
+              placeholder="Short description"
+              value={newCatDesc}
+              onChange={(e) => setNewCatDesc(e.target.value)}
+              className="min-w-0 flex-1 rounded-md border border-hairline bg-inset px-3 py-1.5 text-xs outline-none focus:border-[#2563EB]"
+            />
+            <Button size="sm" variant="primary" type="submit" disabled={savingEdit}>
+              Create
+            </Button>
+          </div>
+        </form>
+      ) : null}
 
       {error ? <Notice tone="error" title="Error">{error}</Notice> : null}
 
@@ -212,7 +317,7 @@ export function AdminRegistryClient() {
               </tr>
             </thead>
             <tbody>
-              {toolPager.pageItems.map((tool) => (
+              {tools.map((tool) => (
                 <tr key={tool.id} className="border-b border-hairline last:border-none hover:bg-inset">
                   <td className="px-4 py-2.5">
                     <div className="font-semibold">{tool.name}</div>
@@ -239,6 +344,8 @@ export function AdminRegistryClient() {
                           shortDescription: tool.shortDescription ?? '',
                           accessTier: tool.accessTier,
                           status: tool.status,
+                          tagsCsv: (tool.tags ?? []).join(', '),
+                          synonymsCsv: (tool.synonyms ?? []).join(', '),
                         })
                       }
                     >
@@ -250,11 +357,11 @@ export function AdminRegistryClient() {
             </tbody>
           </table>
           <PaginationBar
-            page={toolPager.page}
-            pageSize={toolPager.pageSize}
-            totalCount={toolPager.totalCount}
+            page={toolPage}
+            pageSize={ADMIN_MAX_PAGE_SIZE}
+            totalCount={totalTools}
             loading={loading}
-            onPageChange={toolPager.setPage}
+            onPageChange={setToolPage}
           />
         </div>
       ) : (
@@ -379,6 +486,28 @@ export function AdminRegistryClient() {
                   </select>
                 </label>
               </div>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-ink-muted">Search Tags (comma-separated)</span>
+                <input
+                  type="text"
+                  value={editing.tagsCsv}
+                  onChange={(e) => setEditing({ ...editing, tagsCsv: e.target.value })}
+                  placeholder="pdf, compress, optimize"
+                  className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#2563EB]"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-ink-muted">Synonyms (comma-separated)</span>
+                <input
+                  type="text"
+                  value={editing.synonymsCsv}
+                  onChange={(e) => setEditing({ ...editing, synonymsCsv: e.target.value })}
+                  placeholder="shrink pdf, reduce size"
+                  className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#2563EB]"
+                />
+              </label>
             </div>
 
             <div className="flex justify-end gap-2 border-t border-hairline pt-4">

@@ -26,6 +26,17 @@ const UpdateToolSchema = z.object({
   shortDescription: z.string().trim().min(5).max(300).optional(),
   accessTier: z.enum(['FREE', 'PRO']).optional(),
   status: z.enum(['DRAFT', 'LIVE', 'DISABLED']).optional(),
+  tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+  synonyms: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
+});
+
+const CreateCategorySchema = z.object({
+  slug: z.string().trim().min(2).max(60).regex(/^[a-z0-9-]+$/),
+  name: z.string().trim().min(2).max(80),
+  description: z.string().trim().min(4).max(300),
+  sortOrder: z.number().int().min(0).max(999).default(50),
+  minToolsToShow: z.number().int().min(1).max(50).default(1),
+  isActive: z.boolean().default(true),
 });
 
 const UpdateCategorySchema = z.object({
@@ -102,9 +113,22 @@ export class AdminController {
 
   @Get('tools')
   @RequirePermissions('view')
-  async listTools() {
-    const tools = await this.admin.listTools();
-    return { tools };
+  async listTools(
+    @Query('page') pageRaw?: string,
+    @Query('pageSize') pageSizeRaw?: string,
+    @Query('q') q?: string,
+    @Query('status') status?: string,
+    @Query('category') category?: string,
+  ) {
+    const page = pageRaw ? Number.parseInt(pageRaw, 10) : undefined;
+    const pageSize = pageSizeRaw ? Number.parseInt(pageSizeRaw, 10) : undefined;
+    return this.admin.listTools({
+      ...(page && Number.isFinite(page) ? { page } : {}),
+      ...(pageSize && Number.isFinite(pageSize) ? { pageSize } : {}),
+      ...(q ? { q } : {}),
+      ...(status ? { status } : {}),
+      ...(category ? { category } : {}),
+    });
   }
 
   @Patch('tools/:id')
@@ -125,6 +149,15 @@ export class AdminController {
   async listCategories() {
     const categories = await this.admin.listCategories();
     return { categories };
+  }
+
+  @Post('categories')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'TOOL_MANAGER')
+  @RequirePermissions('create')
+  createCategory(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = CreateCategorySchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.createCategory(parsed.data, req.principal!.userId, req.ip);
   }
 
   @Patch('categories/:id')

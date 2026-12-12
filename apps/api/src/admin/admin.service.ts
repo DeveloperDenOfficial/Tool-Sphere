@@ -82,15 +82,54 @@ export class AdminService {
     };
   }
 
-  async listTools() {
-    return this.prisma.tool.findMany({
-      orderBy: [{ status: 'asc' }, { name: 'asc' }],
-      include: {
-        categories: {
-          include: { category: { select: { slug: true, name: true } } },
+  async listTools(params?: {
+    page?: number;
+    pageSize?: number;
+    q?: string;
+    status?: string;
+    category?: string;
+  }) {
+    const q = params?.q?.trim();
+    const statusFilter =
+      params?.status === 'LIVE' || params?.status === 'DRAFT' || params?.status === 'DISABLED'
+        ? params.status
+        : undefined;
+    const categorySlug = params?.category?.trim() || undefined;
+    const where: Prisma.ToolWhereInput = {
+      ...(statusFilter ? { status: statusFilter } : {}),
+      ...(categorySlug
+        ? { categories: { some: { category: { slug: categorySlug } } } }
+        : {}),
+      ...(q
+        ? {
+            OR: [
+              { name: { contains: q, mode: 'insensitive' } },
+              { slug: { contains: q, mode: 'insensitive' } },
+              { canonicalId: { contains: q, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+
+    const page = params?.page ? Math.max(1, params.page) : 1;
+    const pageSize = params?.pageSize ? Math.min(Math.max(1, params.pageSize), 100) : 200;
+
+    const [tools, total] = await Promise.all([
+      this.prisma.tool.findMany({
+        where,
+        orderBy: [{ status: 'asc' }, { name: 'asc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: {
+          categories: {
+            include: { category: { select: { slug: true, name: true } } },
+          },
         },
-      },
-    });
+      }),
+      this.prisma.tool.count({ where }),
+    ]);
+
+    return { tools, total, page, pageSize };
   }
 
   async updateTool(
@@ -100,6 +139,8 @@ export class AdminService {
       shortDescription?: string;
       accessTier?: 'FREE' | 'PRO';
       status?: 'DRAFT' | 'LIVE' | 'DISABLED';
+      tags?: string[];
+      synonyms?: string[];
     },
     actorId: string,
     ipAddress?: string,
@@ -124,6 +165,34 @@ export class AdminService {
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       include: { _count: { select: { tools: true } } },
     });
+  }
+
+  async createCategory(
+    data: {
+      slug: string;
+      name: string;
+      description: string;
+      sortOrder: number;
+      minToolsToShow: number;
+      isActive: boolean;
+    },
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    const existing = await this.prisma.category.findUnique({ where: { slug: data.slug } });
+    if (existing) {
+      throw new ConflictException(`Category '${data.slug}' already exists.`);
+    }
+    const created = await this.prisma.category.create({ data });
+    await this.audit.record({
+      actorId,
+      action: 'admin.category_created',
+      entityType: 'category',
+      entityId: created.id,
+      metadata: { slug: created.slug, name: created.name } as Prisma.InputJsonValue,
+      ipAddress: ipAddress ?? null,
+    });
+    return created;
   }
 
   async updateCategory(

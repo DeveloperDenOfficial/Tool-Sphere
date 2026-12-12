@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { ExecutionMethod } from '@toolsphere/types';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -59,7 +59,7 @@ export class ToolRegistryService {
         ...(params.executionMethod ? { executionMethod: params.executionMethod } : {}),
         ...(params.categorySlug
           ? { categories: { some: { category: { slug: params.categorySlug, isActive: true } } } }
-          : {}),
+          : { categories: { some: { category: { isActive: true } } } }),
         ...(term
           ? {
               OR: [
@@ -84,7 +84,11 @@ export class ToolRegistryService {
 
   async getToolBySlug(slug: string) {
     const tool = await this.prisma.tool.findFirst({
-      where: { slug, status: 'LIVE' },
+      where: {
+        slug,
+        status: 'LIVE',
+        categories: { some: { category: { isActive: true } } },
+      },
       include: {
         categories: {
           include: { category: { select: { slug: true, name: true } } },
@@ -96,5 +100,42 @@ export class ToolRegistryService {
       throw new NotFoundException(`Tool '${slug}' not found`);
     }
     return tool;
+  }
+
+  async assertToolLive(slug: string): Promise<void> {
+    const tool = await this.prisma.tool.findUnique({
+      where: { slug },
+      select: {
+        status: true,
+        categories: { select: { category: { select: { isActive: true } } } },
+      },
+    });
+    if (!tool) {
+      throw new NotFoundException(`Tool '${slug}' not found`);
+    }
+    const hasActiveCategory =
+      tool.categories.length === 0 || tool.categories.some((c) => c.category.isActive);
+    if (tool.status !== 'LIVE' || !hasActiveCategory) {
+      throw new ForbiddenException(`Tool '${slug}' is currently disabled or unavailable.`);
+    }
+  }
+
+  async assertCategoryOrToolLive(opts: {
+    readonly toolSlug?: string | undefined;
+    readonly categorySlug: string;
+  }): Promise<void> {
+    if (opts.toolSlug) {
+      await this.assertToolLive(opts.toolSlug);
+      return;
+    }
+    const liveCount = await this.prisma.tool.count({
+      where: {
+        status: 'LIVE',
+        categories: { some: { category: { slug: opts.categorySlug, isActive: true } } },
+      },
+    });
+    if (liveCount === 0) {
+      throw new ForbiddenException(`No live tools are currently enabled in '${opts.categorySlug}'.`);
+    }
   }
 }
