@@ -1,7 +1,6 @@
 'use client';
 
 import type { CategorySeed } from '@toolsphere/tools';
-import Link from 'next/link';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_HOMEPAGE_HERO, type HomepageHeroConfig } from '@/lib/homepageHero';
 import { StudioLiveSvg } from './LiveToolSvg';
@@ -73,7 +72,6 @@ export function StudioDeck({
 
   if (count === 0 || !heroConfig.visible) return null;
 
-  const activeCategory = deckItems[activeIndex] ?? deckItems[0]!;
   const step = (delta: number) => setActiveIndex((prev) => (prev + delta + count) % count);
   const alignLeft = heroConfig.textAlign === 'left' || heroConfig.layout === 'left';
 
@@ -112,12 +110,6 @@ export function StudioDeck({
         <p className={`${alignLeft ? 'max-w-2xl' : 'mx-auto max-w-xl'} text-sm leading-relaxed text-ink-muted sm:text-base`}>
           {heroConfig.subheading}
         </p>
-
-        {heroConfig.categoryInstruction ? (
-          <p className="pt-0.5 text-xs font-medium text-ink-muted sm:text-sm">
-            {heroConfig.categoryInstruction}
-          </p>
-        ) : null}
       </div>
 
       {/* MOBILE FIRST (< md): Native touch horizontal snap-scroll carousel */}
@@ -269,22 +261,6 @@ export function StudioDeck({
         </button>
       </div>
       ) : null}
-
-      {/* Active Category / Admin-Configured CTA */}
-      <div className={`relative mt-5 flex flex-col gap-3 ${alignLeft ? 'mx-auto max-w-5xl items-start' : 'items-center'}`}>
-        <Link
-          href={heroConfig.ctaHref || `/category/${activeCategory.slug}`}
-          className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#4F46E5] px-6 py-2.5 font-display text-sm font-bold text-white shadow-[0_10px_26px_rgba(79,70,229,0.28)] transition-all hover:bg-[#4338CA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2"
-        >
-          <span>{heroConfig.ctaText || `Explore ${activeCategory.name}`}</span>
-          <span aria-hidden="true">→</span>
-        </Link>
-        {heroConfig.tagline ? (
-          <div className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-ink-muted">
-            {heroConfig.tagline}
-          </div>
-        ) : null}
-      </div>
     </section>
   );
 }

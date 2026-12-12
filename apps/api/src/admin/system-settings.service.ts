@@ -1,0 +1,237 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { z } from 'zod';
+import { AuditService } from '../audit/audit.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+const VARS_CMS_SLUG = '__system_variables__';
+const VAULT_CMS_SLUG = '__api_keys_vault__';
+
+export const VAULT_KEY_DEFS = [
+  { key: 'GEMINI_API_KEY', group: 'AI Providers', label: 'Gemini API Key', envFallback: true },
+  { key: 'PADDLE_API_KEY', group: 'Billing (Paddle)', label: 'Paddle API Key', envFallback: true },
+  { key: 'PADDLE_WEBHOOK_SECRET', group: 'Billing (Paddle)', label: 'Paddle Webhook Secret', envFallback: true },
+  { key: 'TURNSTILE_SECRET_KEY', group: 'Security', label: 'Cloudflare Turnstile Secret', envFallback: true },
+  { key: 'R2_ENDPOINT', group: 'Object Storage (R2)', label: 'R2 Endpoint URL', envFallback: true },
+  { key: 'R2_BUCKET', group: 'Object Storage (R2)', label: 'R2 Bucket Name', envFallback: true },
+  { key: 'R2_ACCESS_KEY_ID', group: 'Object Storage (R2)', label: 'R2 Access Key ID', envFallback: true },
+  { key: 'R2_SECRET_ACCESS_KEY', group: 'Object Storage (R2)', label: 'R2 Secret Access Key', envFallback: true },
+  { key: 'RESEND_API_KEY', group: 'Email', label: 'Resend API Key', envFallback: true },
+] as const;
+
+export const ALLOWED_VAULT_KEYS = new Set<string>(VAULT_KEY_DEFS.map((d) => d.key));
+
+export const PlatformVariablesSchema = z.object({
+  siteName: z.string().trim().min(2).max(60),
+  supportEmail: z.string().trim().email().max(120),
+  maintenanceMode: z.boolean(),
+  maintenanceMessage: z.string().trim().max(240),
+  allowRegistrations: z.boolean(),
+  announcementEnabled: z.boolean(),
+  announcementText: z.string().trim().max(200),
+  freeMaxUploadMb: z.number().int().min(1).max(200),
+  proMaxUploadMb: z.number().int().min(1).max(1000),
+  defaultFreeDailyRuns: z.number().int().min(1).max(10000),
+  enableAiTools: z.boolean(),
+  enablePdfTools: z.boolean(),
+  enableImageTools: z.boolean(),
+  enablePricingPage: z.boolean(),
+});
+
+export type PlatformVariables = z.infer<typeof PlatformVariablesSchema>;
+
+export const DEFAULT_PLATFORM_VARIABLES: PlatformVariables = {
+  siteName: 'Tool Sphere',
+  supportEmail: 'support@toolsphere.app',
+  maintenanceMode: false,
+  maintenanceMessage: 'We are performing brief maintenance. Back shortly.',
+  allowRegistrations: true,
+  announcementEnabled: false,
+  announcementText: '',
+  freeMaxUploadMb: 25,
+  proMaxUploadMb: 100,
+  defaultFreeDailyRuns: 50,
+  enableAiTools: true,
+  enablePdfTools: true,
+  enableImageTools: true,
+  enablePricingPage: true,
+};
+
+interface EncryptedEntry {
+  iv: string;
+  tag: string;
+  data: string;
+  tail: string;
+  updatedAt: string;
+}
+
+@Injectable()
+export class SystemSettingsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  private getEncryptionKey(): Buffer | null {
+    const raw = process.env.SETTINGS_ENCRYPTION_KEY ?? process.env.TOTP_ENCRYPTION_KEY;
+    if (!raw || raw.trim().length < 16) return null;
+    return createHash('sha256').update(raw.trim()).digest();
+  }
+
+  private encryptSecret(value: string, key: Buffer): EncryptedEntry {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', key, iv);
+    const enc = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    const tail = value.length > 4 ? value.slice(-4) : '****';
+    return {
+      iv: iv.toString('base64'),
+      tag: tag.toString('base64'),
+      data: enc.toString('base64'),
+      tail,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  async getVariables(): Promise<PlatformVariables> {
+    const row = await this.prisma.cmsPage.findUnique({
+      where: { slug: VARS_CMS_SLUG },
+      select: { bodyMd: true },
+    });
+    if (!row?.bodyMd) return DEFAULT_PLATFORM_VARIABLES;
+    try {
+      const parsed = PlatformVariablesSchema.safeParse(JSON.parse(row.bodyMd));
+      return parsed.success ? parsed.data : DEFAULT_PLATFORM_VARIABLES;
+    } catch {
+      return DEFAULT_PLATFORM_VARIABLES;
+    }
+  }
+
+  async updateVariables(input: PlatformVariables, actorId: string, ipAddress?: string) {
+    const saved = await this.prisma.cmsPage.upsert({
+      where: { slug: VARS_CMS_SLUG },
+      create: {
+        slug: VARS_CMS_SLUG,
+        title: 'Platform Variables',
+        bodyMd: JSON.stringify(input),
+        status: 'PUBLISHED',
+      },
+      update: {
+        bodyMd: JSON.stringify(input),
+        status: 'PUBLISHED',
+      },
+    });
+
+    await this.audit.record({
+      actorId,
+      action: 'settings.variables.updated',
+      entityType: 'cms_page',
+      entityId: saved.id,
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+
+    return input;
+  }
+
+  private async loadVaultMap(): Promise<Record<string, EncryptedEntry>> {
+    const row = await this.prisma.cmsPage.findUnique({
+      where: { slug: VAULT_CMS_SLUG },
+      select: { bodyMd: true },
+    });
+    if (!row?.bodyMd) return {};
+    try {
+      return JSON.parse(row.bodyMd) as Record<string, EncryptedEntry>;
+    } catch {
+      return {};
+    }
+  }
+
+  async listVaultKeys() {
+    const encryptionReady = Boolean(this.getEncryptionKey());
+    const stored = await this.loadVaultMap();
+
+    const keys = VAULT_KEY_DEFS.map((def) => {
+      const entry = stored[def.key];
+      const envVal = process.env[def.key];
+      const hasEnv = Boolean(envVal && envVal.trim().length > 0);
+      return {
+        key: def.key,
+        group: def.group,
+        label: def.label,
+        source: entry ? 'vault' : hasEnv ? 'env' : 'unset',
+        configured: Boolean(entry || hasEnv),
+        masked: entry ? `••••••••${entry.tail}` : hasEnv ? 'Configured via env' : null,
+        updatedAt: entry?.updatedAt ?? null,
+      };
+    });
+
+    return { encryptionReady, keys };
+  }
+
+  async setVaultKey(keyName: string, rawValue: string | null, actorId: string, ipAddress?: string) {
+    if (!ALLOWED_VAULT_KEYS.has(keyName)) {
+      throw new BadRequestException(`Unsupported vault key: ${keyName}`);
+    }
+    const stored = await this.loadVaultMap();
+
+    if (rawValue === null || rawValue.trim() === '') {
+      delete stored[keyName];
+    } else {
+      const masterKey = this.getEncryptionKey();
+      if (!masterKey) {
+        throw new BadRequestException(
+          'Set SETTINGS_ENCRYPTION_KEY (or TOTP_ENCRYPTION_KEY) in the API environment to encrypt vault secrets.',
+        );
+      }
+      stored[keyName] = this.encryptSecret(rawValue.trim(), masterKey);
+    }
+
+    const saved = await this.prisma.cmsPage.upsert({
+      where: { slug: VAULT_CMS_SLUG },
+      create: {
+        slug: VAULT_CMS_SLUG,
+        title: 'Encrypted API Keys Vault',
+        bodyMd: JSON.stringify(stored),
+        status: 'PUBLISHED',
+      },
+      update: {
+        bodyMd: JSON.stringify(stored),
+        status: 'PUBLISHED',
+      },
+    });
+
+    await this.audit.record({
+      actorId,
+      action: rawValue ? 'settings.vault_key.updated' : 'settings.vault_key.cleared',
+      entityType: 'vault_key',
+      entityId: keyName,
+      metadata: { cmsPageId: saved.id },
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+
+    return this.listVaultKeys();
+  }
+
+  async getDecryptedSecret(keyName: string): Promise<string | null> {
+    const stored = await this.loadVaultMap();
+    const entry = stored[keyName];
+    if (!entry) return process.env[keyName]?.trim() || null;
+    const masterKey = this.getEncryptionKey();
+    if (!masterKey) return process.env[keyName]?.trim() || null;
+    try {
+      const decipher = createDecipheriv(
+        'aes-256-gcm',
+        masterKey,
+        Buffer.from(entry.iv, 'base64'),
+      );
+      decipher.setAuthTag(Buffer.from(entry.tag, 'base64'));
+      const dec = Buffer.concat([
+        decipher.update(Buffer.from(entry.data, 'base64')),
+        decipher.final(),
+      ]);
+      return dec.toString('utf8');
+    } catch {
+      return process.env[keyName]?.trim() || null;
+    }
+  }
+}

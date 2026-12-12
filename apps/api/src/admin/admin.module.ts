@@ -6,13 +6,17 @@ import {
   PublicHomepageHeroController,
 } from './homepage-hero.controller.js';
 import { HomepageHeroService } from './homepage-hero.service.js';
+import { SystemSettingsController } from './system-settings.controller.js';
+import { SystemSettingsService } from './system-settings.service.js';
 
 @Module({
   controllers: [
     AdminController,
     AdminHomepageHeroController,
     PublicHomepageHeroController,
+    SystemSettingsController,
   ],
-  providers: [AdminService, HomepageHeroService],
+  providers: [AdminService, HomepageHeroService, SystemSettingsService],
+  exports: [SystemSettingsService],
 })
 export class AdminModule {}

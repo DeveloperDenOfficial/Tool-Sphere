@@ -26,7 +26,7 @@ interface NavAlertSummary {
 interface NavItem {
   readonly href: string;
   readonly label: string;
-  readonly section: 'Platform' | 'Content & Billing' | 'Operations';
+  readonly section: 'Platform' | 'Content & Billing' | 'Operations' | 'System Settings';
   readonly badgeKey?: 'openTickets';
   readonly icon: React.ReactNode;
 }
@@ -137,9 +137,36 @@ const NAV_ITEMS: readonly NavItem[] = [
       </svg>
     ),
   },
+  {
+    href: '/settings/api-keys',
+    label: 'API Keys Vault',
+    section: 'System Settings',
+    icon: (
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="7.5" cy="15.5" r="5.5" />
+        <path d="m21 2-9.6 9.6" />
+        <path d="m15.5 7.5 3 3L22 7l-3-3" />
+      </svg>
+    ),
+  },
+  {
+    href: '/settings/variables',
+    label: 'Variables & Flags',
+    section: 'System Settings',
+    icon: (
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <line x1="4" x2="20" y1="6" y2="6" />
+        <circle cx="9" cy="6" r="2" fill="currentColor" />
+        <line x1="4" x2="20" y1="12" y2="12" />
+        <circle cx="15" cy="12" r="2" fill="currentColor" />
+        <line x1="4" x2="20" y1="18" y2="18" />
+        <circle cx="11" cy="18" r="2" fill="currentColor" />
+      </svg>
+    ),
+  },
 ];
 
-const SECTIONS: readonly NavItem['section'][] = ['Platform', 'Content & Billing', 'Operations'];
+const SECTIONS: readonly NavItem['section'][] = ['Platform', 'Content & Billing', 'Operations', 'System Settings'];
 
 function ThemeSegmented() {
   const { mode, setMode } = useTheme();

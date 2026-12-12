@@ -10,15 +10,11 @@ import { pushAdminToast } from './AdminToastHost';
 interface HomepageHeroConfig {
   headline: string;
   subheading: string;
-  categoryInstruction: string;
-  tagline: string;
   visible: boolean;
   layout: 'centered' | 'left';
   textAlign: 'center' | 'left';
   showCategoryCards: boolean;
   showRecentTools: boolean;
-  ctaText: string;
-  ctaHref: string;
 }
 
 interface AdminHeroResponse {
@@ -28,19 +24,6 @@ interface AdminHeroResponse {
   defaults: HomepageHeroConfig;
   updatedAt: string | null;
 }
-
-const DESTINATION_OPTIONS = [
-  { label: 'All Tools (/tools)', value: '/tools' },
-  { label: 'PDF Tools (/category/pdf-document)', value: '/category/pdf-document' },
-  { label: 'Image Tools (/category/image-photography)', value: '/category/image-photography' },
-  { label: 'Developer Tools (/category/developer-programming)', value: '/category/developer-programming' },
-  { label: 'Writing Tools (/category/writing-text-publishing)', value: '/category/writing-text-publishing' },
-  { label: 'AI Tools (/category/ai-ml-automation)', value: '/category/ai-ml-automation' },
-  { label: 'SEO Tools (/category/seo-search)', value: '/category/seo-search' },
-  { label: 'Calculators (/category/math-science-engineering)', value: '/category/math-science-engineering' },
-  { label: 'Productivity (/category/personal-productivity)', value: '/category/personal-productivity' },
-  { label: 'Pricing (/pricing)', value: '/pricing' },
-] as const;
 
 export function AdminHomepageHeroClient() {
   const [form, setForm] = useState<HomepageHeroConfig | null>(null);
@@ -191,7 +174,6 @@ export function AdminHomepageHeroClient() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        {/* Form Controls */}
         <section className="space-y-4 rounded-2xl border border-hairline bg-surface p-5 xl:col-span-7">
           <h2 className="font-display text-base font-bold text-ink-primary">Hero Copy &amp; Layout Controls</h2>
 
@@ -216,58 +198,6 @@ export function AdminHomepageHeroClient() {
               className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#2563EB]"
             />
           </label>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-ink-muted">Category Instruction</span>
-              <input
-                type="text"
-                maxLength={180}
-                value={form.categoryInstruction}
-                onChange={(e) => update('categoryInstruction', e.target.value)}
-                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#2563EB]"
-              />
-            </label>
-
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-ink-muted">Brand Tagline</span>
-              <input
-                type="text"
-                maxLength={80}
-                value={form.tagline}
-                onChange={(e) => update('tagline', e.target.value)}
-                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#2563EB]"
-              />
-            </label>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-ink-muted">CTA Button Text</span>
-              <input
-                type="text"
-                maxLength={40}
-                value={form.ctaText}
-                onChange={(e) => update('ctaText', e.target.value)}
-                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#2563EB]"
-              />
-            </label>
-
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-ink-muted">CTA Destination (Internal Only)</span>
-              <select
-                value={form.ctaHref}
-                onChange={(e) => update('ctaHref', e.target.value)}
-                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#2563EB]"
-              >
-                {DESTINATION_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="block space-y-1">
@@ -311,7 +241,6 @@ export function AdminHomepageHeroClient() {
           </div>
         </section>
 
-        {/* Live Draft Preview */}
         <section className="space-y-3 xl:col-span-5">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-bold text-ink-primary">Live Draft Preview</h2>
@@ -324,31 +253,16 @@ export function AdminHomepageHeroClient() {
                 Hero section is currently hidden on the live homepage.
               </div>
             ) : (
-              <div className={`space-y-3 ${form.textAlign === 'left' ? 'text-left' : 'text-center'}`}>
+              <div className={`space-y-4 ${form.textAlign === 'left' || form.layout === 'left' ? 'text-left' : 'text-center'}`}>
                 <h3 className="font-display text-2xl font-extrabold leading-tight tracking-tight text-ink-primary">
                   {form.headline || 'Every tool you need. One place.'}
                 </h3>
-                <p className="text-xs leading-relaxed text-ink-muted">
-                  {form.subheading}
-                </p>
-                {form.categoryInstruction ? (
-                  <p className="text-[11px] font-medium text-ink-muted/90">{form.categoryInstruction}</p>
-                ) : null}
+                <p className="text-xs leading-relaxed text-ink-muted">{form.subheading}</p>
                 {form.showCategoryCards ? (
-                  <div className="grid grid-cols-3 gap-2 py-2">
-                    <div className="h-14 rounded-xl bg-gradient-to-br from-[#DC2626] to-[#EA580C]" />
-                    <div className="h-14 rounded-xl bg-gradient-to-br from-[#0F172A] to-[#1D4ED8]" />
-                    <div className="h-14 rounded-xl bg-gradient-to-br from-[#4F46E5] to-[#9333EA]" />
-                  </div>
-                ) : null}
-                <div className={`pt-1 ${form.textAlign === 'left' ? 'text-left' : 'text-center'}`}>
-                  <span className="inline-flex items-center rounded-full bg-[#4F46E5] px-4 py-1.5 text-xs font-bold text-white">
-                    {form.ctaText} →
-                  </span>
-                </div>
-                {form.tagline ? (
-                  <div className="pt-1 font-mono text-[10px] tracking-widest text-ink-muted uppercase">
-                    {form.tagline}
+                  <div className="grid grid-cols-3 gap-2 pt-2">
+                    <div className="h-16 rounded-xl bg-gradient-to-br from-[#DC2626] to-[#EA580C]" />
+                    <div className="h-16 rounded-xl bg-gradient-to-br from-[#0F172A] to-[#1D4ED8]" />
+                    <div className="h-16 rounded-xl bg-gradient-to-br from-[#4F46E5] to-[#9333EA]" />
                   </div>
                 ) : null}
               </div>

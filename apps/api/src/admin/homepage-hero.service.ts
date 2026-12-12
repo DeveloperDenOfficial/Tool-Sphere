@@ -8,23 +8,16 @@ export const HOMEPAGE_HERO_CMS_SLUG = '__homepage_hero__';
 export const HomepageHeroConfigSchema = z.object({
   headline: z.string().trim().min(3).max(120),
   subheading: z.string().trim().min(5).max(320),
-  categoryInstruction: z.string().trim().min(3).max(180),
-  tagline: z.string().trim().max(80),
   visible: z.boolean(),
   layout: z.enum(['centered', 'left']),
   textAlign: z.enum(['center', 'left']),
   showCategoryCards: z.boolean(),
   showRecentTools: z.boolean(),
-  ctaText: z.string().trim().min(1).max(40),
-  ctaHref: z
-    .string()
-    .trim()
-    .min(1)
-    .max(200)
-    .refine(
-      (v) => v.startsWith('/') && !v.startsWith('//') && !v.includes('javascript:'),
-      'CTA destination must be a safe internal path starting with /',
-    ),
+  // Optional legacy fields accepted for backward compatibility without throwing 400
+  categoryInstruction: z.string().trim().max(180).optional(),
+  tagline: z.string().trim().max(80).optional(),
+  ctaText: z.string().trim().max(40).optional(),
+  ctaHref: z.string().trim().max(200).optional(),
 });
 
 export type HomepageHeroConfig = z.infer<typeof HomepageHeroConfigSchema>;
@@ -33,15 +26,11 @@ export const DEFAULT_HOMEPAGE_HERO: HomepageHeroConfig = {
   headline: 'Every tool you need. One place.',
   subheading:
     'Discover simple, powerful tools for everyday tasks. From PDFs and images to developer utilities and productivity tools — find what you need and get things done.',
-  categoryInstruction: 'Explore a category below to discover the tools you need.',
-  tagline: 'Discover • Use • Achieve',
   visible: true,
   layout: 'centered',
   textAlign: 'center',
   showCategoryCards: true,
   showRecentTools: true,
-  ctaText: 'Explore Tools',
-  ctaHref: '/tools',
 };
 
 interface StoredHeroPayload {
@@ -57,6 +46,18 @@ export class HomepageHeroService {
     private readonly audit: AuditService,
   ) {}
 
+  private normalize(input: HomepageHeroConfig): HomepageHeroConfig {
+    return {
+      headline: input.headline,
+      subheading: input.subheading,
+      visible: input.visible,
+      layout: input.layout,
+      textAlign: input.textAlign,
+      showCategoryCards: input.showCategoryCards,
+      showRecentTools: input.showRecentTools,
+    };
+  }
+
   private parseStored(bodyMd: string | null | undefined): StoredHeroPayload {
     if (!bodyMd) {
       return {
@@ -71,9 +72,9 @@ export class HomepageHeroService {
       const published = HomepageHeroConfigSchema.safeParse(raw.published);
       const prev = HomepageHeroConfigSchema.safeParse(raw.previousPublished);
       return {
-        draft: draft.success ? draft.data : DEFAULT_HOMEPAGE_HERO,
-        published: published.success ? published.data : DEFAULT_HOMEPAGE_HERO,
-        previousPublished: prev.success ? prev.data : null,
+        draft: draft.success ? this.normalize(draft.data) : DEFAULT_HOMEPAGE_HERO,
+        published: published.success ? this.normalize(published.data) : DEFAULT_HOMEPAGE_HERO,
+        previousPublished: prev.success ? this.normalize(prev.data) : null,
       };
     } catch {
       return {
@@ -115,7 +116,7 @@ export class HomepageHeroService {
         body: JSON.stringify({ path: '/' }),
       });
     } catch {
-      // Non-fatal: web ISR fallback (revalidate: 30s) still updates automatically
+      // Non-fatal: ISR fallback refreshes automatically every 30s
     }
   }
 
@@ -150,7 +151,7 @@ export class HomepageHeroService {
       select: { bodyMd: true },
     });
     const current = this.parseStored(row?.bodyMd);
-    const next: StoredHeroPayload = { ...current, draft: input };
+    const next: StoredHeroPayload = { ...current, draft: this.normalize(input) };
     const saved = await this.upsertPayload(next, 'DRAFT');
 
     await this.audit.record({

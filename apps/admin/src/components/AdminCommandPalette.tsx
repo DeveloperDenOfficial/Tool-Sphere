@@ -20,6 +20,8 @@ const ITEMS: readonly PaletteItem[] = [
   { label: 'Support Queue', group: 'Operations', href: '/support', keywords: 'tickets help messages open' },
   { label: 'Monitoring & Health', group: 'Operations', href: '/monitoring', keywords: 'health api db r2 latency probes alerts' },
   { label: 'Audit Logs', group: 'Operations', href: '/audit', keywords: 'security logs immutable events' },
+  { label: 'API Keys Vault', group: 'System Settings', href: '/settings/api-keys', keywords: 'secrets env gemini paddle turnstile r2 resend vault' },
+  { label: 'Variables & Feature Flags', group: 'System Settings', href: '/settings/variables', keywords: 'settings maintenance announcement limits flags' },
   { label: 'Profile & MFA', group: 'Account', href: '/profile', keywords: 'account mfa totp recovery codes security' },
   { label: 'Admin Sign In', group: 'Account', href: '/login', keywords: 'login auth mfa' },
 ];
