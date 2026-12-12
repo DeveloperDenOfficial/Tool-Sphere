@@ -1,6 +1,6 @@
 import { PLAN_FILE_LIMITS } from '@toolsphere/types';
 import { z } from 'zod';
-import type { ToolDefinition } from '../contract.js';
+import { defineTool, type ToolDefinition } from '../contract.js';
 
 export function assertImageWithinLimits(params: {
   readonly byteLength: number;
@@ -174,10 +174,115 @@ export const stripExifTool: ToolDefinition = {
   },
 };
 
-export const IMAGE_TOOLS: readonly ToolDefinition[] = [
+export const watermarkImageTool = defineTool({
+  canonicalId: 'image.watermark',
+  slug: 'watermark-image',
+  name: 'Watermark Image',
+  shortDescription: 'Overlay a customizable text watermark onto images locally.',
+  categorySlug: 'image-photography',
+  classification: 'BUILT_IN',
+  executionMethod: 'BROWSER',
+  accessTier: 'FREE',
+  version: '1.0.0',
+  tags: ['image', 'watermark', 'copyright'],
+  synonyms: ['add watermark to photo'],
+  inputSchema: z.object({
+    file: BlobSchema,
+    text: z.string().min(1).max(60),
+    mime: z.enum(['image/webp', 'image/jpeg', 'image/png']).default('image/png'),
+  }),
+  outputSchema: z.object({ file: BlobSchema, width: z.number(), height: z.number() }),
+  async run({ file, text, mime }) {
+    if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function') {
+      throw new Error('Browser Canvas APIs are required for client-side image watermarking.');
+    }
+    const bitmap = await createImageBitmap(file);
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Unable to acquire 2D canvas context.');
+    ctx.drawImage(bitmap, 0, 0);
+    ctx.font = `bold ${Math.max(18, Math.round(bitmap.width / 22))}px sans-serif`;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.fillText(text, 24, bitmap.height - 28);
+    bitmap.close();
+    const outBlob = await canvas.convertToBlob({ type: mime, quality: 0.92 });
+    return { file: outBlob, width: canvas.width, height: canvas.height };
+  },
+});
+
+export const blurRedactImageTool = defineTool({
+  canonicalId: 'image.blur-redact',
+  slug: 'blur-redact-image',
+  name: 'Blur & Redact Image',
+  shortDescription: 'Blur or redact sensitive rectangular regions in screenshots locally.',
+  categorySlug: 'image-photography',
+  classification: 'BUILT_IN',
+  executionMethod: 'BROWSER',
+  accessTier: 'FREE',
+  version: '1.0.0',
+  tags: ['image', 'blur', 'redact', 'privacy'],
+  synonyms: ['pixelate image', 'hide sensitive info'],
+  inputSchema: z.object({
+    file: BlobSchema,
+    x: z.number().int().nonnegative(),
+    y: z.number().int().nonnegative(),
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+    mime: z.enum(['image/webp', 'image/jpeg', 'image/png']).default('image/png'),
+  }),
+  outputSchema: z.object({ file: BlobSchema, width: z.number(), height: z.number() }),
+  async run({ file, x, y, width, height, mime }) {
+    if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function') {
+      throw new Error('Browser Canvas APIs are required for client-side image redaction.');
+    }
+    const bitmap = await createImageBitmap(file);
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Unable to acquire 2D canvas context.');
+    ctx.drawImage(bitmap, 0, 0);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, width, height);
+    ctx.clip();
+    ctx.filter = 'blur(12px)';
+    ctx.drawImage(bitmap, 0, 0);
+    ctx.restore();
+    bitmap.close();
+    const outBlob = await canvas.convertToBlob({ type: mime, quality: 0.92 });
+    return { file: outBlob, width: canvas.width, height: canvas.height };
+  },
+});
+
+export const svgToPngTool = defineTool({
+  canonicalId: 'image.svg-to-png',
+  slug: 'svg-to-png-converter',
+  name: 'SVG → PNG / WebP Converter',
+  shortDescription: 'Rasterize vector SVG artwork into crisp PNG or WebP images locally.',
+  categorySlug: 'image-photography',
+  classification: 'BUILT_IN',
+  executionMethod: 'BROWSER',
+  accessTier: 'FREE',
+  version: '1.0.0',
+  tags: ['svg', 'png', 'webp', 'rasterize'],
+  synonyms: ['svg to png'],
+  inputSchema: z.object({
+    file: BlobSchema,
+    targetMime: z.enum(['image/png', 'image/webp']).default('image/png'),
+  }),
+  outputSchema: z.object({ file: BlobSchema, width: z.number(), height: z.number() }),
+  async run({ file, targetMime }) {
+    const res = await renderCanvasBlob(file, targetMime, 0.95);
+    return { file: res.blob, width: res.width, height: res.height };
+  },
+});
+
+export const IMAGE_TOOLS = [
   compressImageTool,
   resizeImageTool,
   convertImageTool,
   cropImageTool,
   stripExifTool,
+  watermarkImageTool,
+  blurRedactImageTool,
+  svgToPngTool,
 ];

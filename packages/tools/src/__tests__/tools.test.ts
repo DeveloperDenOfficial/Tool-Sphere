@@ -4,15 +4,19 @@ import {
   assertImageWithinLimits,
   base64Tool,
   caseConverterTool,
+  chmodCalculatorTool,
   colorConverterTool,
   compressPdfTool,
   cronExplainerTool,
+  csvJsonTool,
   hashGeneratorTool,
+  htmlMarkdownTool,
   jsonFormatterTool,
   jwtDecoderTool,
   LAUNCH_TOOLS,
   loanEmiCalculatorTool,
   mergePdfTool,
+  pageNumbersPdfTool,
   passwordGeneratorTool,
   percentageCalculatorTool,
   qrGeneratorTool,
@@ -22,22 +26,27 @@ import {
   serpPreviewTool,
   slugGeneratorTool,
   splitPdfTool,
+  sqlFormatterTool,
+  stripPdfMetadataTool,
   textDiffTool,
   timestampConverterTool,
   unitConverterTool,
   urlEncodeTool,
   utmBuilderTool,
   uuidGeneratorTool,
+  watermarkPdfTool,
   wordCounterTool,
+  xmlFormatterTool,
+  yamlJsonTool,
 } from '../index.js';
 
 describe('Launch Tool Catalog integrity', () => {
-  it('registers all 34 launch tools with unique canonicalIds and slugs', () => {
-    expect(LAUNCH_TOOLS.length).toBe(34);
+  it('registers all 46 Phase 1+2B/2C tools with unique canonicalIds and slugs', () => {
+    expect(LAUNCH_TOOLS.length).toBe(46);
     const ids = new Set(LAUNCH_TOOLS.map((t) => t.canonicalId));
     const slugs = new Set(LAUNCH_TOOLS.map((t) => t.slug));
-    expect(ids.size).toBe(34);
-    expect(slugs.size).toBe(34);
+    expect(ids.size).toBe(46);
+    expect(slugs.size).toBe(46);
   });
 });
 
@@ -167,5 +176,47 @@ describe('PDF & Image tools', () => {
     expect(() =>
       assertImageWithinLimits({ byteLength: 20 * 1024 * 1024, width: 1000, height: 1000, tier: 'PRO' }),
     ).not.toThrow();
+  });
+
+  it('watermarks, numbers, and strips metadata from real PDFs', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([300, 400]);
+    doc.setTitle('Confidential Draft');
+    doc.setAuthor('Alice');
+    const bytes = await doc.save();
+
+    const wm = await watermarkPdfTool.run({ file: bytes, text: 'DRAFT', opacity: 0.25 });
+    expect(wm.pageCount).toBe(1);
+
+    const num = await pageNumbersPdfTool.run({ file: bytes });
+    expect(num.pageCount).toBe(1);
+
+    const cleaned = await stripPdfMetadataTool.run({ file: bytes });
+    expect(cleaned.previousTitle).toBe('Confidential Draft');
+    expect(cleaned.previousAuthor).toBe('Alice');
+  });
+});
+
+describe('Batch 2B Data & Developer Converters', () => {
+  it('runs CSV/JSON, YAML/JSON, XML, SQL, HTML->MD, and chmod tools', async () => {
+    const csv = await csvJsonTool.run({ raw: 'name,role\nAlice,Admin', direction: 'csv-to-json' });
+    expect(csv.rowCount).toBe(1);
+    expect(csv.output).toContain('"Alice"');
+
+    const yaml = await yamlJsonTool.run({ raw: '{"port":4000,"ssl":true}', direction: 'json-to-yaml' });
+    expect(yaml.output).toContain('port: 4000');
+
+    const xml = await xmlFormatterTool.run({ xml: '<urlset><url><loc>https://toolsphere.app</loc></url></urlset>' });
+    expect(xml.balanced).toBe(true);
+
+    const sql = await sqlFormatterTool.run({ sql: 'select id, name from users where active = true' });
+    expect(sql.output).toContain('SELECT');
+
+    const md = await htmlMarkdownTool.run({ html: '<h1>Title</h1><p>Hello <strong>World</strong></p>' });
+    expect(md.markdown).toContain('# Title');
+    expect(md.markdown).toContain('**World**');
+
+    const chmod = await chmodCalculatorTool.run({ octal: '755' });
+    expect(chmod.symbolic).toBe('rwxr-xr-x');
   });
 });

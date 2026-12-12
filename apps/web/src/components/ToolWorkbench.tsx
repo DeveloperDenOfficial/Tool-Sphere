@@ -3,23 +3,32 @@
 import {
   base64Tool,
   caseConverterTool,
+  chmodCalculatorTool,
   colorConverterTool,
   compressPdfTool,
   cronExplainerTool,
+  csvJsonTool,
   hashGeneratorTool,
+  htmlMarkdownTool,
   jsonFormatterTool,
   jwtDecoderTool,
   markdownPreviewTool,
   mergePdfTool,
+  pageNumbersPdfTool,
   passwordGeneratorTool,
   qrGeneratorTool,
   regexTesterTool,
   robotsSitemapValidatorTool,
   slugGeneratorTool,
+  sqlFormatterTool,
+  stripPdfMetadataTool,
   timestampConverterTool,
   urlEncodeTool,
   uuidGeneratorTool,
+  watermarkPdfTool,
   wordCounterTool,
+  xmlFormatterTool,
+  yamlJsonTool,
   type ToolMetadata,
 } from '@toolsphere/tools';
 import { Badge, Button, Notice } from '@toolsphere/ui';
@@ -45,6 +54,12 @@ const SAMPLE_BY_SLUG: Record<string, string> = {
   'color-converter': '#E5461E',
   'robots-sitemap-validator': 'User-agent: *\nDisallow: /admin\nSitemap: https://toolsphere.app/sitemap.xml',
   'qr-code-generator': 'https://toolsphere.app',
+  'csv-json-converter': 'name,role,tier\nAlice,Admin,Pro\nBob,Member,Free',
+  'yaml-json-converter': '{"service":"toolsphere","port":4000,"ssl":true}',
+  'xml-formatter': '<urlset><url><loc>https://toolsphere.app/</loc></url></urlset>',
+  'sql-formatter': 'select id, email, created_at from users where is_active = true order by created_at desc limit 25',
+  'html-markdown-converter': '<h1>Tool Sphere</h1><p>Fast <strong>browser-first</strong> utilities.</p>',
+  'chmod-calculator': '755',
 };
 
 export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
@@ -84,6 +99,24 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
           const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
           setDownloadBlob({ blob, filename: `compressed-${files[0]!.name}` });
           setOutput(`Original: ${res.originalBytes} bytes\nCompressed: ${res.outputBytes} bytes`);
+        } else if (tool.canonicalId === 'pdf.watermark') {
+          const buf = new Uint8Array(await files[0]!.arrayBuffer());
+          const res = await watermarkPdfTool.run({ file: buf, text: 'CONFIDENTIAL', opacity: 0.25 });
+          const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
+          setDownloadBlob({ blob, filename: `watermarked-${files[0]!.name}` });
+          setOutput(`Added watermark across ${res.pageCount} pages (${blob.size} bytes).`);
+        } else if (tool.canonicalId === 'pdf.page-numbers') {
+          const buf = new Uint8Array(await files[0]!.arrayBuffer());
+          const res = await pageNumbersPdfTool.run({ file: buf });
+          const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
+          setDownloadBlob({ blob, filename: `numbered-${files[0]!.name}` });
+          setOutput(`Numbered ${res.pageCount} pages (${blob.size} bytes).`);
+        } else if (tool.canonicalId === 'pdf.metadata') {
+          const buf = new Uint8Array(await files[0]!.arrayBuffer());
+          const res = await stripPdfMetadataTool.run({ file: buf });
+          const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
+          setDownloadBlob({ blob, filename: `clean-${files[0]!.name}` });
+          setOutput(`Stripped metadata (previous title: ${res.previousTitle ?? 'none'}, author: ${res.previousAuthor ?? 'none'}).`);
         } else {
           setOutput(`Ready: ${files.map((f) => `${f.name} (${f.size} bytes)`).join(', ')}`);
         }
@@ -177,6 +210,36 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
           const blob = new Blob([res.svg], { type: 'image/svg+xml' });
           setDownloadBlob({ blob, filename: 'qrcode.svg' });
           setOutput(res.svg);
+          break;
+        }
+        case 'dev.csv-json': {
+          const res = await csvJsonTool.run({ raw: input, direction: 'csv-to-json' });
+          setOutput(res.output);
+          break;
+        }
+        case 'dev.yaml-json': {
+          const res = await yamlJsonTool.run({ raw: input, direction: 'json-to-yaml' });
+          setOutput(res.output);
+          break;
+        }
+        case 'dev.xml-formatter': {
+          const res = await xmlFormatterTool.run({ xml: input });
+          setOutput(res.output);
+          break;
+        }
+        case 'dev.sql-formatter': {
+          const res = await sqlFormatterTool.run({ sql: input });
+          setOutput(res.output);
+          break;
+        }
+        case 'dev.html-markdown': {
+          const res = await htmlMarkdownTool.run({ html: input });
+          setOutput(res.markdown);
+          break;
+        }
+        case 'dev.chmod-calculator': {
+          const res = await chmodCalculatorTool.run({ octal: input.trim() });
+          setOutput(JSON.stringify(res, null, 2));
           break;
         }
         default:
@@ -279,7 +342,14 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
           </div>
 
           {isFileTool ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-sm border border-dashed border-hairline bg-inset p-6 text-center">
+            <div
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                setFiles(Array.from(e.dataTransfer.files ?? []));
+              }}
+              className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-hairline bg-inset p-6 text-center transition-colors hover:border-signal"
+            >
               <input
                 type="file"
                 multiple={tool.canonicalId === 'pdf.merge' || tool.canonicalId === 'pdf.images-to-pdf'}
@@ -288,7 +358,9 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
                 className="text-sm text-ink-muted"
               />
               <p className="text-xs text-ink-muted">
-                Processed locally in your browser. Free limit: {maxMb} MB per file.
+                {files.length > 0
+                  ? `${files.length} file(s) ready (${files.map((f) => f.name).join(', ')})`
+                  : `Drag & drop or choose file(s). Processed locally in your browser · Free limit: ${maxMb} MB.`}
               </p>
             </div>
           ) : (

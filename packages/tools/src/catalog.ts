@@ -1,6 +1,7 @@
 import { CATEGORY_MIN_LIVE_TOOLS } from '@toolsphere/types';
 import type { CategorySeed, ToolMetadata } from './contract.js';
 import { CALCULATOR_TOOLS } from './tools/calculators.js';
+import { CONVERTER_TOOLS } from './tools/converters.js';
 import { DEVELOPER_TOOLS } from './tools/developer.js';
 import { IMAGE_TOOLS } from './tools/image.js';
 import { PDF_TOOLS } from './tools/pdf.js';
@@ -64,6 +65,7 @@ export const LAUNCH_TOOLS: readonly ToolMetadata[] = [
   ...PDF_TOOLS,
   ...IMAGE_TOOLS,
   ...DEVELOPER_TOOLS,
+  ...CONVERTER_TOOLS,
   ...TEXT_TOOLS,
   ...CALCULATOR_TOOLS,
   ...SEO_TOOLS,

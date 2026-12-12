@@ -1,4 +1,4 @@
-import { degrees, PDFDocument } from 'pdf-lib';
+import { degrees, PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import { z } from 'zod';
 import { defineTool, type ToolDefinition } from '../contract.js';
 
@@ -149,10 +149,116 @@ export const imagesToPdfTool: ToolDefinition = {
   },
 };
 
+export const watermarkPdfTool = defineTool({
+  canonicalId: 'pdf.watermark',
+  slug: 'watermark-pdf',
+  name: 'Add Watermark to PDF',
+  shortDescription: 'Stamp a diagonal text watermark across every page locally.',
+  categorySlug: 'pdf-document',
+  classification: 'BUILT_IN',
+  executionMethod: 'BROWSER',
+  accessTier: 'FREE',
+  version: '1.0.0',
+  tags: ['pdf', 'watermark', 'stamp'],
+  synonyms: ['pdf stamp'],
+  inputSchema: z.object({
+    file: BytesSchema,
+    text: z.string().min(1).max(60),
+    opacity: z.number().min(0.05).max(0.8).default(0.22),
+  }),
+  outputSchema: z.object({ pdf: BytesSchema, pageCount: z.number().int().positive() }),
+  async run({ file, text, opacity }) {
+    const doc = await PDFDocument.load(file);
+    const font = await doc.embedFont(StandardFonts.HelveticaBold);
+    for (const page of doc.getPages()) {
+      const { width, height } = page.getSize();
+      page.drawText(text, {
+        x: width * 0.2,
+        y: height * 0.45,
+        size: Math.min(48, Math.max(18, width / 12)),
+        font,
+        color: rgb(0.35, 0.35, 0.35),
+        opacity,
+        rotate: degrees(35),
+      });
+    }
+    return { pdf: await doc.save(), pageCount: doc.getPageCount() };
+  },
+});
+
+export const pageNumbersPdfTool = defineTool({
+  canonicalId: 'pdf.page-numbers',
+  slug: 'add-pdf-page-numbers',
+  name: 'Add PDF Page Numbers',
+  shortDescription: 'Insert clean "Page X of Y" footers onto every PDF page locally.',
+  categorySlug: 'pdf-document',
+  classification: 'BUILT_IN',
+  executionMethod: 'BROWSER',
+  accessTier: 'FREE',
+  version: '1.0.0',
+  tags: ['pdf', 'page-numbers', 'footer'],
+  synonyms: ['number pdf pages'],
+  inputSchema: z.object({ file: BytesSchema }),
+  outputSchema: z.object({ pdf: BytesSchema, pageCount: z.number().int().positive() }),
+  async run({ file }) {
+    const doc = await PDFDocument.load(file);
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const pages = doc.getPages();
+    const total = pages.length;
+    pages.forEach((page, i) => {
+      const { width } = page.getSize();
+      const label = `Page ${i + 1} of ${total}`;
+      page.drawText(label, {
+        x: width / 2 - font.widthOfTextAtSize(label, 10) / 2,
+        y: 20,
+        size: 10,
+        font,
+        color: rgb(0.25, 0.25, 0.25),
+      });
+    });
+    return { pdf: await doc.save(), pageCount: total };
+  },
+});
+
+export const stripPdfMetadataTool = defineTool({
+  canonicalId: 'pdf.metadata',
+  slug: 'strip-pdf-metadata',
+  name: 'Inspect & Strip PDF Metadata',
+  shortDescription: 'Remove author, creator, producer, and title metadata from PDF files.',
+  categorySlug: 'pdf-document',
+  classification: 'BUILT_IN',
+  executionMethod: 'BROWSER',
+  accessTier: 'FREE',
+  version: '1.0.0',
+  tags: ['pdf', 'metadata', 'privacy', 'sanitize'],
+  synonyms: ['clean pdf metadata'],
+  inputSchema: z.object({ file: BytesSchema }),
+  outputSchema: z.object({
+    pdf: BytesSchema,
+    previousTitle: z.string().nullable(),
+    previousAuthor: z.string().nullable(),
+  }),
+  async run({ file }) {
+    const doc = await PDFDocument.load(file);
+    const previousTitle = doc.getTitle() ?? null;
+    const previousAuthor = doc.getAuthor() ?? null;
+    doc.setTitle('');
+    doc.setAuthor('');
+    doc.setSubject('');
+    doc.setKeywords([]);
+    doc.setProducer('');
+    doc.setCreator('');
+    return { pdf: await doc.save(), previousTitle, previousAuthor };
+  },
+});
+
 export const PDF_TOOLS = [
   mergePdfTool,
   splitPdfTool,
   compressPdfTool,
   rotateReorderPdfTool,
   imagesToPdfTool,
+  watermarkPdfTool,
+  pageNumbersPdfTool,
+  stripPdfMetadataTool,
 ];
