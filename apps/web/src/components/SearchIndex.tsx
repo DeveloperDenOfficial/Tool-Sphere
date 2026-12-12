@@ -21,12 +21,13 @@ const POPULAR_SLUGS = [
 ] as const;
 
 const RECENT_STORAGE_KEY = 'ts-recent-tool-slugs';
+const HERO_WORDS = ['Business', 'Your Life', 'Everything', 'Education'] as const;
 
 function ToolCard({ tool }: { readonly tool: ToolMetadata }) {
   return (
     <Link
       href={`/tools/${tool.slug}`}
-      className="flex flex-col justify-between gap-3 rounded-xl border border-hairline bg-surface p-4 transition-colors duration-fast hover:border-[#2563EB] md:p-5"
+      className="flex flex-col justify-between gap-3 rounded-xl border border-hairline bg-surface p-4 transition-all duration-200 hover:-translate-y-1 hover:border-[#2563EB] hover:shadow-lg md:p-5"
     >
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-2">
@@ -52,7 +53,15 @@ export function SearchIndex({ categories, tools }: SearchIndexProps) {
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [recentSlugs, setRecentSlugs] = useState<string[]>([]);
+  const [heroWordIndex, setHeroWordIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setHeroWordIndex((prev) => (prev + 1) % HERO_WORDS.length);
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     try {
@@ -119,7 +128,10 @@ export function SearchIndex({ categories, tools }: SearchIndexProps) {
       <div className="mx-auto max-w-3xl space-y-4 text-center">
         <Badge tone="teal">{tools.length} LIVE TOOLS</Badge>
         <h1 className="font-display text-3xl font-bold tracking-tight sm:text-5xl">
-          Fast, private utilities for <span className="text-signal-text">everyday work</span>
+          Fast, private utilities for{' '}
+          <span className="inline-flex items-center rounded-xl bg-[#EEF2FF] px-3 py-0.5 text-[#4F46E5] dark:bg-[#312E81]/50 dark:text-[#A5B4FC]">
+            {HERO_WORDS[heroWordIndex]}
+          </span>
         </h1>
         <p className="text-base text-ink-muted sm:text-lg">
           PDFs, images, developer converters, calculators, SEO checks, and AI writing—zero redirects.

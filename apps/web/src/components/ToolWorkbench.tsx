@@ -32,7 +32,7 @@ import {
   type ToolMetadata,
 } from '@toolsphere/tools';
 import { Badge, Button, Notice } from '@toolsphere/ui';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 const RECENT_STORAGE_KEY = 'ts-recent-tool-slugs';
 
@@ -102,6 +102,7 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
   const [copied, setCopied] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [sizeStats, setSizeStats] = useState<{ beforeBytes: number; afterBytes: number } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     recordRecentTool(tool.slug);
@@ -109,6 +110,39 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
   const maxMb = tool.categorySlug === 'pdf-document' ? 25 : 15;
+
+  function handleFilesSelected(incoming: File[]) {
+    if (incoming.length === 0) return;
+    const oversized = incoming.find((f) => f.size > maxMb * 1024 * 1024);
+    if (oversized) {
+      setErrorMsg(`"${oversized.name}" exceeds the ${maxMb} MB Free tier limit. Please choose a smaller file.`);
+      setStatus('error');
+      return;
+    }
+    if (tool.categorySlug === 'image-photography') {
+      const invalidImage = incoming.find((f) => !f.type.startsWith('image/'));
+      if (invalidImage) {
+        setErrorMsg(`"${invalidImage.name}" is not a supported image file.`);
+        setStatus('error');
+        return;
+      }
+    }
+    setErrorMsg(null);
+    setDownloadBlob(null);
+    setOutput('');
+    setSizeStats(null);
+    setStatus('idle');
+    setFiles(incoming);
+  }
+
+  function handleReset() {
+    setFiles([]);
+    setOutput('');
+    setDownloadBlob(null);
+    setSizeStats(null);
+    setErrorMsg(null);
+    setStatus('idle');
+  }
 
   async function handleRun() {
     setStatus('running');
@@ -436,10 +470,10 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
       </ol>
 
       {status === 'complete' ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#10B981]/40 bg-[#ECFDF5] px-4 py-3 text-sm text-[#065F46] dark:border-[#10B981]/30 dark:bg-[#064E3B]/25 dark:text-[#A7F3D0]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#10B981]/40 bg-[#ECFDF5] px-4 py-4 text-sm text-[#065F46] dark:border-[#10B981]/30 dark:bg-[#064E3B]/25 dark:text-[#A7F3D0]">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center rounded-md bg-[#10B981]/15 px-2 py-0.5 font-mono text-xs font-semibold text-[#047857] dark:text-[#34D399]">
-              Complete
+            <span className="inline-flex items-center rounded-md bg-[#10B981]/15 px-2.5 py-1 font-mono text-xs font-semibold text-[#047857] dark:text-[#34D399]">
+              {isFileTool ? 'Your file is ready!' : 'Complete'}
             </span>
             <span className="font-mono text-xs">
               {formatBytes(computedBeforeBytes)} → {formatBytes(computedAfterBytes)}
@@ -450,16 +484,21 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
               </span>
             ) : null}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {downloadBlob ? (
-              <Button size="sm" variant="primary" onClick={handleDownload}>
+              <Button size="md" variant="primary" onClick={handleDownload} className="rounded-xl px-6">
                 Download Result
               </Button>
             ) : (
-              <Button size="sm" variant="primary" onClick={handleCopy} disabled={!output}>
+              <Button size="md" variant="primary" onClick={handleCopy} disabled={!output} className="rounded-xl px-6">
                 {copied ? 'Copied' : 'Copy Output'}
               </Button>
             )}
+            {isFileTool ? (
+              <Button size="sm" onClick={handleReset}>
+                Process Another File
+              </Button>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -469,89 +508,152 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
           tone="error"
           title="Error"
           action={
-            <Button size="sm" onClick={() => setStatus('idle')}>
-              Dismiss
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="primary" onClick={handleRun}>
+                Try Again
+              </Button>
+              <Button size="sm" onClick={() => setStatus('idle')}>
+                Dismiss
+              </Button>
+            </div>
           }
         >
           {errorMsg}
         </Notice>
       ) : null}
 
-      <div className="grid grid-cols-1 overflow-hidden rounded-md border border-hairline bg-surface lg:grid-cols-2">
-        <div className="flex min-h-[320px] flex-col gap-3 p-4">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-ink-muted">
-            <span>Input</span>
-            {!isFileTool ? (
-              <Button
-                size="sm"
-                onClick={() => setInput(SAMPLE_BY_SLUG[tool.slug] ?? '')}
-              >
-                Load sample
-              </Button>
-            ) : null}
-          </div>
-
-          {isFileTool ? (
-            <div
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                setFiles(Array.from(e.dataTransfer.files ?? []));
-              }}
-              className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-hairline bg-inset p-6 text-center transition-colors hover:border-signal"
-            >
-              <input
-                type="file"
-                multiple={tool.canonicalId === 'pdf.merge' || tool.canonicalId === 'pdf.images-to-pdf'}
-                accept={tool.categorySlug === 'pdf-document' ? 'application/pdf,image/*' : 'image/*'}
-                onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
-                className="text-sm text-ink-muted"
-              />
-              <p className="text-xs text-ink-muted">
-                {files.length > 0
-                  ? `${files.length} file(s) ready (${files.map((f) => f.name).join(', ')})`
-                  : `Drag & drop or choose file(s). Processed locally in your browser · Free limit: ${maxMb} MB.`}
-              </p>
-            </div>
-          ) : (
-            <textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              aria-label="Tool input"
-              placeholder="Paste input here..."
-              className="min-h-[260px] flex-1 resize-y rounded-sm border border-hairline bg-inset p-3 font-mono text-sm leading-relaxed text-ink-primary outline-none focus:border-signal"
-            />
-          )}
-        </div>
-
-        <div className="flex min-h-[320px] flex-col gap-3 border-t border-hairline p-4 lg:border-s lg:border-t-0">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-ink-muted">
-            <span>
-              Output {output ? `· ${new TextEncoder().encode(output).byteLength} bytes` : ''}
-            </span>
-            <div className="flex gap-2">
-              <Button size="sm" onClick={handleCopy} disabled={!output}>
-                {copied ? 'Copied' : 'Copy'}
-              </Button>
-              <Button size="sm" onClick={handleSave} disabled={!output}>
-                {savedNotice ? 'Saved' : 'Save'}
-              </Button>
-              <Button size="sm" onClick={handleDownload} disabled={!output && !downloadBlob}>
-                Download
-              </Button>
-            </div>
-          </div>
-
-          <textarea
-            readOnly
-            value={output}
-            aria-label="Tool output"
-            placeholder="Run the tool to view structured output..."
-            className="min-h-[260px] flex-1 resize-y rounded-sm border border-hairline bg-inset p-3 font-mono text-sm leading-relaxed text-ink-primary outline-none"
+      {isFileTool && files.length === 0 ? (
+        <div
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            handleFilesSelected(Array.from(e.dataTransfer.files ?? []));
+          }}
+          className="flex min-h-[300px] flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-control bg-surface p-8 text-center transition-colors hover:border-[#2563EB]"
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple={tool.canonicalId === 'pdf.merge' || tool.canonicalId === 'pdf.images-to-pdf'}
+            accept={tool.categorySlug === 'pdf-document' ? 'application/pdf,image/*' : 'image/*'}
+            onChange={(e) => handleFilesSelected(Array.from(e.target.files ?? []))}
+            className="hidden"
           />
+          <Button
+            variant="primary"
+            onClick={() => fileInputRef.current?.click()}
+            className="rounded-xl px-8 py-3.5 text-base"
+          >
+            {tool.categorySlug === 'pdf-document' ? 'Select PDF File' : 'Select Image'}
+          </Button>
+          <p className="text-sm font-medium text-ink-primary">or drag and drop here</p>
+          <p className="font-mono text-xs text-ink-muted">
+            {tool.categorySlug === 'pdf-document' ? 'PDF' : 'Image'} up to {maxMb} MB · Processed locally in your browser
+          </p>
         </div>
-      </div>
+      ) : (
+        <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-hairline bg-surface lg:grid-cols-2">
+          <div className="flex min-h-[320px] flex-col gap-3 p-4">
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              <span>Input</span>
+              {!isFileTool ? (
+                <Button
+                  size="sm"
+                  onClick={() => setInput(SAMPLE_BY_SLUG[tool.slug] ?? '')}
+                >
+                  Load sample
+                </Button>
+              ) : (
+                <Button size="sm" onClick={handleReset}>
+                  Clear files
+                </Button>
+              )}
+            </div>
+
+            {isFileTool ? (
+              <div
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleFilesSelected(Array.from(e.dataTransfer.files ?? []));
+                }}
+                className="flex flex-1 flex-col justify-between gap-4 rounded-xl border-2 border-dashed border-control bg-inset p-4 transition-colors hover:border-[#2563EB]"
+              >
+                <div className="flex flex-wrap gap-2">
+                  {files.map((file, idx) => (
+                    <span
+                      key={`${file.name}-${idx}`}
+                      className="inline-flex items-center gap-2 rounded-lg border border-hairline bg-surface px-3 py-1.5 font-mono text-xs text-ink-primary"
+                    >
+                      <span className="max-w-[200px] truncate">{file.name}</span>
+                      <span className="text-ink-muted">({formatBytes(file.size)})</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${file.name}`}
+                        onClick={() => setFiles((prev) => prev.filter((_, i) => i !== idx))}
+                        className="ml-1 text-ink-muted hover:text-ink-primary"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple={tool.canonicalId === 'pdf.merge' || tool.canonicalId === 'pdf.images-to-pdf'}
+                    accept={tool.categorySlug === 'pdf-document' ? 'application/pdf,image/*' : 'image/*'}
+                    onChange={(e) => handleFilesSelected(Array.from(e.target.files ?? []))}
+                    className="hidden"
+                  />
+                  <Button size="sm" onClick={() => fileInputRef.current?.click()}>
+                    Change file
+                  </Button>
+                  <Button size="sm" variant="primary" onClick={handleRun} disabled={status === 'running'}>
+                    {status === 'running' ? 'Running...' : `Run ${tool.name}`}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                aria-label="Tool input"
+                placeholder="Paste input here..."
+                className="min-h-[260px] flex-1 resize-y rounded-sm border border-hairline bg-inset p-3 font-mono text-sm leading-relaxed text-ink-primary outline-none focus:border-signal"
+              />
+            )}
+          </div>
+
+          <div className="flex min-h-[320px] flex-col gap-3 border-t border-hairline p-4 lg:border-s lg:border-t-0">
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              <span>
+                Output {output ? `· ${new TextEncoder().encode(output).byteLength} bytes` : ''}
+              </span>
+              <div className="flex gap-2">
+                <Button size="sm" onClick={handleCopy} disabled={!output}>
+                  {copied ? 'Copied' : 'Copy'}
+                </Button>
+                <Button size="sm" onClick={handleSave} disabled={!output}>
+                  {savedNotice ? 'Saved' : 'Save'}
+                </Button>
+                <Button size="sm" onClick={handleDownload} disabled={!output && !downloadBlob}>
+                  Download
+                </Button>
+              </div>
+            </div>
+
+            <textarea
+              readOnly
+              value={output}
+              aria-label="Tool output"
+              placeholder="Run the tool to view structured output..."
+              className="min-h-[260px] flex-1 resize-y rounded-sm border border-hairline bg-inset p-3 font-mono text-sm leading-relaxed text-ink-primary outline-none"
+            />
+          </div>
+        </div>
+      )}
 
       {/* Mobile sticky action bar (§11.4), offset above Mobile BottomNavBar */}
       <div className="fixed inset-x-0 bottom-16 z-20 flex items-center justify-between gap-2 border-t border-hairline bg-canvas px-4 py-3 sm:hidden">
