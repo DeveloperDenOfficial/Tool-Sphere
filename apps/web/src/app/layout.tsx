@@ -1,25 +1,28 @@
 import { THEME_INIT_SCRIPT } from '@toolsphere/ui';
 import type { Metadata } from 'next';
-import { Inter, JetBrains_Mono } from 'next/font/google';
+import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import { headers } from 'next/headers';
 import React from 'react';
 import { SiteShell } from '@/components/SiteShell';
 import './globals.css';
 
-const inter = Inter({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  variable: '--font-sans',
+  weight: ['600', '700'],
+  variable: '--font-display',
   display: 'swap',
 });
 
-const interHeading = Inter({
+const inter = Inter({
   subsets: ['latin'],
-  variable: '--font-display',
+  weight: ['400', '500'],
+  variable: '--font-sans',
   display: 'swap',
 });
 
 const jetbrains = JetBrains_Mono({
   subsets: ['latin'],
+  weight: ['400', '500'],
   variable: '--font-mono',
   display: 'swap',
 });
@@ -50,7 +53,7 @@ export default function RootLayout({ children }: { readonly children: React.Reac
       lang="en"
       data-theme="system"
       suppressHydrationWarning
-      className={`${interHeading.variable} ${inter.variable} ${jetbrains.variable}`}
+      className={`${plusJakarta.variable} ${inter.variable} ${jetbrains.variable}`}
     >
       <head>
         <meta name="color-scheme" content="light dark" />

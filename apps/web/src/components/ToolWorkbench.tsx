@@ -32,7 +32,29 @@ import {
   type ToolMetadata,
 } from '@toolsphere/tools';
 import { Badge, Button, Notice } from '@toolsphere/ui';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+
+const RECENT_STORAGE_KEY = 'ts-recent-tool-slugs';
+
+function recordRecentTool(slug: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = window.localStorage.getItem(RECENT_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    const list = Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string' && item !== slug)
+      : [];
+    window.localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify([slug, ...list].slice(0, 8)));
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
 
 interface ToolWorkbenchProps {
   readonly tool: ToolMetadata;
@@ -79,6 +101,11 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [sizeStats, setSizeStats] = useState<{ beforeBytes: number; afterBytes: number } | null>(null);
+
+  useEffect(() => {
+    recordRecentTool(tool.slug);
+  }, [tool.slug]);
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
   const maxMb = tool.categorySlug === 'pdf-document' ? 25 : 15;
@@ -87,6 +114,8 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
     setStatus('running');
     setErrorMsg(null);
     setDownloadBlob(null);
+    setSizeStats(null);
+    recordRecentTool(tool.slug);
     try {
       if (isFileTool) {
         if (files.length === 0) throw new Error('Select at least one file before running.');
@@ -99,31 +128,37 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
           const buffers = await Promise.all(files.map(async (f) => new Uint8Array(await f.arrayBuffer())));
           const res = await mergePdfTool.run({ files: buffers });
           const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
+          const totalInputBytes = files.reduce((sum, f) => sum + f.size, 0);
           setDownloadBlob({ blob, filename: 'merged.pdf' });
+          setSizeStats({ beforeBytes: totalInputBytes, afterBytes: blob.size });
           setOutput(`Merged ${files.length} files (${res.pageCount} pages, ${blob.size} bytes).`);
         } else if (tool.canonicalId === 'pdf.compress') {
           const buf = new Uint8Array(await files[0]!.arrayBuffer());
           const res = await compressPdfTool.run({ file: buf });
           const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
           setDownloadBlob({ blob, filename: `compressed-${files[0]!.name}` });
+          setSizeStats({ beforeBytes: res.originalBytes, afterBytes: res.outputBytes });
           setOutput(`Original: ${res.originalBytes} bytes\nCompressed: ${res.outputBytes} bytes`);
         } else if (tool.canonicalId === 'pdf.watermark') {
           const buf = new Uint8Array(await files[0]!.arrayBuffer());
           const res = await watermarkPdfTool.run({ file: buf, text: 'CONFIDENTIAL', opacity: 0.25 });
           const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
           setDownloadBlob({ blob, filename: `watermarked-${files[0]!.name}` });
+          setSizeStats({ beforeBytes: files[0]!.size, afterBytes: blob.size });
           setOutput(`Added watermark across ${res.pageCount} pages (${blob.size} bytes).`);
         } else if (tool.canonicalId === 'pdf.page-numbers') {
           const buf = new Uint8Array(await files[0]!.arrayBuffer());
           const res = await pageNumbersPdfTool.run({ file: buf });
           const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
           setDownloadBlob({ blob, filename: `numbered-${files[0]!.name}` });
+          setSizeStats({ beforeBytes: files[0]!.size, afterBytes: blob.size });
           setOutput(`Numbered ${res.pageCount} pages (${blob.size} bytes).`);
         } else if (tool.canonicalId === 'pdf.metadata') {
           const buf = new Uint8Array(await files[0]!.arrayBuffer());
           const res = await stripPdfMetadataTool.run({ file: buf });
           const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
           setDownloadBlob({ blob, filename: `clean-${files[0]!.name}` });
+          setSizeStats({ beforeBytes: files[0]!.size, afterBytes: blob.size });
           setOutput(`Stripped metadata (previous title: ${res.previousTitle ?? 'none'}, author: ${res.previousAuthor ?? 'none'}).`);
         } else {
           setOutput(`Ready: ${files.map((f) => `${f.name} (${f.size} bytes)`).join(', ')}`);
@@ -327,8 +362,18 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
     URL.revokeObjectURL(url);
   }
 
+  const hasInput = isFileTool ? files.length > 0 : input.trim().length > 0;
+  const computedBeforeBytes =
+    sizeStats?.beforeBytes ?? (isFileTool ? files.reduce((sum, f) => sum + f.size, 0) : new TextEncoder().encode(input).byteLength);
+  const computedAfterBytes =
+    sizeStats?.afterBytes ?? (downloadBlob ? downloadBlob.blob.size : new TextEncoder().encode(output).byteLength);
+  const savedPercent =
+    computedBeforeBytes > 0 && computedAfterBytes < computedBeforeBytes
+      ? Math.round(((computedBeforeBytes - computedAfterBytes) / computedBeforeBytes) * 100)
+      : 0;
+
   return (
-    <div className="space-y-5 pb-16 sm:pb-0">
+    <div className="space-y-5 pb-32 sm:pb-0">
       <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-hairline pb-3">
         <div>
           <div className="text-xs font-medium text-ink-muted">{tool.categorySlug}</div>
@@ -349,6 +394,75 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
           </Button>
         </div>
       </div>
+
+      {/* Standardized 3-step TinyTools flow */}
+      <ol
+        aria-label="Tool progress"
+        className="grid grid-cols-3 gap-2 rounded-lg border border-hairline bg-surface p-2 text-xs"
+      >
+        {[
+          {
+            step: '1',
+            label: isFileTool ? 'Upload' : 'Input',
+            state: status === 'complete' || hasInput ? 'done' : 'active',
+          },
+          {
+            step: '2',
+            label: 'Configure & Run',
+            state: status === 'complete' ? 'done' : status === 'running' || hasInput ? 'active' : 'pending',
+          },
+          {
+            step: '3',
+            label: 'Download',
+            state: status === 'complete' ? 'done' : 'pending',
+          },
+        ].map((item) => (
+          <li
+            key={item.step}
+            className={`flex items-center gap-2 rounded-md px-2.5 py-2 font-medium transition-colors ${
+              item.state === 'done'
+                ? 'bg-[#ECFDF5] text-[#047857] dark:bg-[#064E3B]/35 dark:text-[#34D399]'
+                : item.state === 'active'
+                  ? 'bg-signal/10 text-signal'
+                  : 'text-ink-muted'
+            }`}
+          >
+            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current font-mono text-[11px] font-semibold">
+              {item.state === 'done' ? '✓' : item.step}
+            </span>
+            <span className="truncate">{item.label}</span>
+          </li>
+        ))}
+      </ol>
+
+      {status === 'complete' ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#10B981]/40 bg-[#ECFDF5] px-4 py-3 text-sm text-[#065F46] dark:border-[#10B981]/30 dark:bg-[#064E3B]/25 dark:text-[#A7F3D0]">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center rounded-md bg-[#10B981]/15 px-2 py-0.5 font-mono text-xs font-semibold text-[#047857] dark:text-[#34D399]">
+              Complete
+            </span>
+            <span className="font-mono text-xs">
+              {formatBytes(computedBeforeBytes)} → {formatBytes(computedAfterBytes)}
+            </span>
+            {savedPercent > 0 ? (
+              <span className="rounded-md bg-[#047857] px-2 py-0.5 font-mono text-xs font-semibold text-white">
+                -{savedPercent}% Smaller
+              </span>
+            ) : null}
+          </div>
+          <div className="flex items-center gap-2">
+            {downloadBlob ? (
+              <Button size="sm" variant="primary" onClick={handleDownload}>
+                Download Result
+              </Button>
+            ) : (
+              <Button size="sm" variant="primary" onClick={handleCopy} disabled={!output}>
+                {copied ? 'Copied' : 'Copy Output'}
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : null}
 
       {status === 'error' && errorMsg ? (
         <Notice
@@ -439,8 +553,8 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
         </div>
       </div>
 
-      {/* Mobile sticky action bar (§11.4) */}
-      <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-2 border-t border-hairline bg-canvas px-4 py-3 sm:hidden">
+      {/* Mobile sticky action bar (§11.4), offset above Mobile BottomNavBar */}
+      <div className="fixed inset-x-0 bottom-16 z-20 flex items-center justify-between gap-2 border-t border-hairline bg-canvas px-4 py-3 sm:hidden">
         <Button variant="primary" onClick={handleRun} disabled={status === 'running'} className="flex-1">
           {status === 'running' ? 'Running...' : 'Run Tool'}
         </Button>

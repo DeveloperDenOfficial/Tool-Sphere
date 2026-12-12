@@ -9,7 +9,7 @@ function ThemeToggle() {
   const { mode, setMode } = useTheme();
   return (
     <div
-      className="inline-flex overflow-hidden rounded-full border border-hairline bg-surface p-0.5"
+      className="inline-flex overflow-hidden rounded-lg border border-hairline bg-inset p-0.5"
       role="group"
       aria-label="Color theme"
     >
@@ -18,8 +18,8 @@ function ThemeToggle() {
           key={m}
           type="button"
           onClick={() => setMode(m)}
-          className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize transition-colors duration-fast cursor-pointer ${
-            mode === m ? 'bg-signal-btn text-signal-btn-ink' : 'text-ink-muted hover:text-ink-primary'
+          className={`rounded-md px-2 py-1 text-xs font-medium capitalize transition-colors duration-fast cursor-pointer ${
+            mode === m ? 'bg-surface text-ink-primary shadow-sm' : 'text-ink-muted hover:text-ink-primary'
           }`}
         >
           {m}
@@ -33,21 +33,30 @@ export function SiteShell({ children }: { readonly children: React.ReactNode }) 
   return (
     <ThemeProvider>
       <div className="min-h-screen bg-canvas text-ink-primary">
-        <header className="sticky top-0 z-40 border-b border-hairline bg-canvas/90 backdrop-blur-md shadow-[0_0.375rem_1.5rem_0_rgb(140_152_164_/_13%)]">
-          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 md:px-6">
-            <Link href="/" className="flex items-center gap-2.5 text-xl font-bold tracking-tight">
+        <header className="sticky top-0 z-40 border-b border-hairline bg-surface/95 backdrop-blur-sm">
+          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 md:h-16 md:px-6">
+            <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-bold tracking-tight">
               <span
                 aria-hidden="true"
-                className="grid h-8 w-8 place-items-center rounded-lg bg-signal-btn text-signal-btn-ink font-mono text-sm font-bold"
+                className="grid h-8 w-8 place-items-center rounded-lg bg-[#2563EB] text-white font-mono text-xs font-bold"
               >
                 TS
               </span>
               <span>Tool Sphere</span>
             </Link>
 
-            <nav className="hidden items-center gap-6 text-[15px] font-medium text-ink-muted md:flex">
+            <nav className="hidden items-center gap-6 text-sm font-medium text-ink-muted md:flex">
               <Link href="/" className="transition-colors hover:text-ink-primary">
-                Tools
+                All Tools
+              </Link>
+              <Link href="/category/pdf-document" className="transition-colors hover:text-ink-primary">
+                PDF
+              </Link>
+              <Link href="/category/image-photography" className="transition-colors hover:text-ink-primary">
+                Image
+              </Link>
+              <Link href="/category/ai-ml-automation" className="transition-colors hover:text-ink-primary">
+                AI Write
               </Link>
               <Link href="/pricing" className="transition-colors hover:text-ink-primary">
                 Pricing
@@ -57,9 +66,9 @@ export function SiteShell({ children }: { readonly children: React.ReactNode }) 
               </Link>
             </nav>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               <ThemeToggle />
-              <Link href="/auth">
+              <Link href="/auth" className="hidden sm:inline-flex">
                 <Button variant="primary" size="sm">
                   Sign In
                 </Button>
@@ -68,11 +77,11 @@ export function SiteShell({ children }: { readonly children: React.ReactNode }) 
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl px-4 py-10 md:px-6">{children}</main>
+        <main className="mx-auto max-w-7xl px-4 py-8 md:px-6 md:py-10">{children}</main>
 
-        <footer className="border-t border-hairline bg-canvas py-8 text-sm text-ink-muted">
+        <footer className="border-t border-hairline bg-surface py-8 pb-24 text-sm text-ink-muted md:pb-16">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 md:px-6">
-            <span>Tool Sphere (toolsphere.app) — Built for speed &amp; privacy.</span>
+            <span>Tool Sphere (toolsphere.app) — Fast, private utilities.</span>
             <div className="flex flex-wrap gap-5">
               <Link href="/pricing" className="hover:text-ink-primary">
                 Pricing
@@ -95,6 +104,30 @@ export function SiteShell({ children }: { readonly children: React.ReactNode }) 
             </div>
           </div>
         </footer>
+
+        {/* Mobile Fixed BottomNavBar (< 768px) */}
+        <nav
+          aria-label="Mobile navigation"
+          className="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-4 border-t border-hairline bg-surface md:hidden"
+        >
+          <Link href="/" className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-muted hover:text-ink-primary">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <span>Home</span>
+          </Link>
+          <Link href="/category/pdf-document" className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-muted hover:text-[#2563EB]">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span>PDF</span>
+          </Link>
+          <Link href="/category/image-photography" className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-muted hover:text-[#10B981]">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            <span>Media</span>
+          </Link>
+          <Link href="/dashboard" className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-muted hover:text-ink-primary">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span>Recent</span>
+          </Link>
+        </nav>
+
         <CookieConsent />
       </div>
     </ThemeProvider>

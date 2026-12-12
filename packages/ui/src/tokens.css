@@ -1,112 +1,78 @@
 :root,
 [data-theme='light'] {
   color-scheme: light;
-  --aw-color-primary: rgb(1 97 239);
-  --aw-color-secondary: rgb(1 84 207);
-  --aw-color-accent: rgb(109 40 217);
-  --aw-color-text-heading: rgb(0 0 0);
-  --aw-color-text-default: rgb(16 16 16);
-  --aw-color-text-muted: rgb(16 16 16 / 66%);
-  --aw-color-bg-page: rgb(255 255 255);
-  --aw-color-bg-surface: rgb(248 250 252);
-  --aw-color-bg-inset: rgb(241 245 249);
-  --aw-border-hairline: rgb(226 232 240);
-  --aw-border-control: rgb(148 163 184);
-
-  /* Semantic aliases used across apps/web and apps/admin */
-  --ts-bg-canvas: var(--aw-color-bg-page);
-  --ts-bg-surface: var(--aw-color-bg-surface);
-  --ts-bg-inset: var(--aw-color-bg-inset);
-  --ts-ink-primary: var(--aw-color-text-default);
-  --ts-ink-heading: var(--aw-color-text-heading);
-  --ts-ink-muted: var(--aw-color-text-muted);
-  --ts-border-hairline: var(--aw-border-hairline);
-  --ts-border-control: var(--aw-border-control);
-  --ts-accent-signal: var(--aw-color-primary);
-  --ts-accent-signal-btn: var(--aw-color-primary);
-  --ts-accent-signal-btn-hover: var(--aw-color-secondary);
+  --ts-bg-canvas: #f8fafc;
+  --ts-bg-surface: #ffffff;
+  --ts-bg-inset: #f1f5f9;
+  --ts-ink-primary: #0f172a;
+  --ts-ink-heading: #0f172a;
+  --ts-ink-muted: #475569;
+  --ts-border-hairline: #e2e8f0;
+  --ts-border-control: #cbd5e1;
+  --ts-accent-signal: #2563eb;
+  --ts-accent-signal-btn: #2563eb;
+  --ts-accent-signal-btn-hover: #1d4ed8;
   --ts-accent-signal-btn-ink: #ffffff;
-  --ts-accent-signal-text: var(--aw-color-primary);
-  --ts-accent-teal: var(--aw-color-accent);
+  --ts-accent-signal-text: #1d4ed8;
+  --ts-accent-teal: #047857;
+  --ts-accent-violet: #6d28d9;
   --ts-status-danger: #dc2626;
   --ts-status-warn: #d97706;
   --ts-scrollbar-track: #f1f5f9;
   --ts-scrollbar-thumb: #94a3b8;
-  --ts-selection-bg: lavender;
-  --ts-selection-fg: #101010;
+  --ts-selection-bg: #dbeafe;
+  --ts-selection-fg: #0f172a;
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --aw-color-primary: rgb(1 97 239);
-  --aw-color-secondary: rgb(1 84 207);
-  --aw-color-accent: rgb(139 92 246);
-  --aw-color-text-heading: rgb(247 248 248);
-  --aw-color-text-default: rgb(229 236 246);
-  --aw-color-text-muted: rgb(229 236 246 / 66%);
-  --aw-color-bg-page: rgb(3 6 32);
-  --aw-color-bg-surface: rgb(11 16 48);
-  --aw-color-bg-inset: rgb(6 10 38);
-  --aw-border-hairline: rgb(100 116 139 / 24%);
-  --aw-border-control: rgb(100 116 139 / 55%);
-
-  --ts-bg-canvas: var(--aw-color-bg-page);
-  --ts-bg-surface: var(--aw-color-bg-surface);
-  --ts-bg-inset: var(--aw-color-bg-inset);
-  --ts-ink-primary: var(--aw-color-text-default);
-  --ts-ink-heading: var(--aw-color-text-heading);
-  --ts-ink-muted: var(--aw-color-text-muted);
-  --ts-border-hairline: var(--aw-border-hairline);
-  --ts-border-control: var(--aw-border-control);
-  --ts-accent-signal: var(--aw-color-primary);
-  --ts-accent-signal-btn: var(--aw-color-primary);
-  --ts-accent-signal-btn-hover: var(--aw-color-secondary);
+  --ts-bg-canvas: #09090b;
+  --ts-bg-surface: #111114;
+  --ts-bg-inset: #18181b;
+  --ts-ink-primary: #fafafa;
+  --ts-ink-heading: #ffffff;
+  --ts-ink-muted: #a1a1aa;
+  --ts-border-hairline: #27272a;
+  --ts-border-control: #3f3f46;
+  --ts-accent-signal: #3b82f6;
+  --ts-accent-signal-btn: #2563eb;
+  --ts-accent-signal-btn-hover: #3b82f6;
   --ts-accent-signal-btn-ink: #ffffff;
   --ts-accent-signal-text: #60a5fa;
-  --ts-accent-teal: #a78bfa;
+  --ts-accent-teal: #34d399;
+  --ts-accent-violet: #a78bfa;
   --ts-status-danger: #f87171;
   --ts-status-warn: #fbbf24;
-  --ts-scrollbar-track: #030620;
-  --ts-scrollbar-thumb: #475569;
-  --ts-selection-bg: #000000;
-  --ts-selection-fg: #fffafa;
+  --ts-scrollbar-track: #18181b;
+  --ts-scrollbar-thumb: #52525b;
+  --ts-selection-bg: #1e3a8a;
+  --ts-selection-fg: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
   [data-theme='system'] {
     color-scheme: dark;
-    --aw-color-primary: rgb(1 97 239);
-    --aw-color-secondary: rgb(1 84 207);
-    --aw-color-accent: rgb(139 92 246);
-    --aw-color-text-heading: rgb(247 248 248);
-    --aw-color-text-default: rgb(229 236 246);
-    --aw-color-text-muted: rgb(229 236 246 / 66%);
-    --aw-color-bg-page: rgb(3 6 32);
-    --aw-color-bg-surface: rgb(11 16 48);
-    --aw-color-bg-inset: rgb(6 10 38);
-    --aw-border-hairline: rgb(100 116 139 / 24%);
-    --aw-border-control: rgb(100 116 139 / 55%);
-
-    --ts-bg-canvas: var(--aw-color-bg-page);
-    --ts-bg-surface: var(--aw-color-bg-surface);
-    --ts-bg-inset: var(--aw-color-bg-inset);
-    --ts-ink-primary: var(--aw-color-text-default);
-    --ts-ink-heading: var(--aw-color-text-heading);
-    --ts-ink-muted: var(--aw-color-text-muted);
-    --ts-border-hairline: var(--aw-border-hairline);
-    --ts-border-control: var(--aw-border-control);
-    --ts-accent-signal: var(--aw-color-primary);
-    --ts-accent-signal-btn: var(--aw-color-primary);
-    --ts-accent-signal-btn-hover: var(--aw-color-secondary);
+    --ts-bg-canvas: #09090b;
+    --ts-bg-surface: #111114;
+    --ts-bg-inset: #18181b;
+    --ts-ink-primary: #fafafa;
+    --ts-ink-heading: #ffffff;
+    --ts-ink-muted: #a1a1aa;
+    --ts-border-hairline: #27272a;
+    --ts-border-control: #3f3f46;
+    --ts-accent-signal: #3b82f6;
+    --ts-accent-signal-btn: #2563eb;
+    --ts-accent-signal-btn-hover: #3b82f6;
     --ts-accent-signal-btn-ink: #ffffff;
     --ts-accent-signal-text: #60a5fa;
-    --ts-accent-teal: #a78bfa;
+    --ts-accent-teal: #34d399;
+    --ts-accent-violet: #a78bfa;
     --ts-status-danger: #f87171;
     --ts-status-warn: #fbbf24;
-    --ts-scrollbar-track: #030620;
-    --ts-scrollbar-thumb: #475569;
-    --ts-selection-bg: #000000;
-    --ts-selection-fg: #fffafa;
+    --ts-scrollbar-track: #18181b;
+    --ts-scrollbar-thumb: #52525b;
+    --ts-selection-bg: #1e3a8a;
+    --ts-selection-fg: #ffffff;
   }
 }
 

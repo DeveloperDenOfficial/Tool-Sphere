@@ -34,7 +34,7 @@ export function CookieConsent() {
     <div
       role="region"
       aria-label="Cookie consent"
-      className="fixed bottom-4 right-4 z-40 max-w-sm rounded-md border border-hairline bg-surface p-4 text-xs shadow-sm"
+      className="fixed bottom-20 left-4 z-40 max-w-sm rounded-xl border border-hairline bg-surface p-4 text-xs shadow-md md:bottom-4"
     >
       <p className="text-ink-primary">
         Tool Sphere uses essential session cookies. Optional analytics are disabled unless you accept.{' '}

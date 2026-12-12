@@ -1,13 +1,13 @@
 import { THEME_INIT_SCRIPT } from '@toolsphere/ui';
 import type { Metadata } from 'next';
-import { Inter, JetBrains_Mono } from 'next/font/google';
+import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import React from 'react';
 import { AdminShell } from '@/components/AdminShell';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
-const interHeading = Inter({ subsets: ['latin'], variable: '--font-display', display: 'swap' });
-const jetbrains = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', display: 'swap' });
+const plusJakarta = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['600', '700'], variable: '--font-display', display: 'swap' });
+const inter = Inter({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-sans', display: 'swap' });
+const jetbrains = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono', display: 'swap' });
 
 export const metadata: Metadata = {
   title: {
@@ -23,7 +23,7 @@ export default function AdminRootLayout({ children }: { readonly children: React
       lang="en"
       data-theme="system"
       suppressHydrationWarning
-      className={`${interHeading.variable} ${inter.variable} ${jetbrains.variable}`}
+      className={`${plusJakarta.variable} ${inter.variable} ${jetbrains.variable}`}
     >
       <head>
         <meta name="color-scheme" content="light dark" />
