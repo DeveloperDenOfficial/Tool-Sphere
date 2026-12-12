@@ -58,6 +58,14 @@ const BgRemoverWorkspace = dynamic(
   () => import('./workbench/BgRemoverWorkspace').then((m) => m.BgRemoverWorkspace),
   { ssr: false, loading: () => <div className="p-6 text-center font-mono text-xs text-ink-muted">Loading Background Studio...</div> },
 );
+const ImageCollageWorkspace = dynamic(
+  () => import('./workbench/ImageCollageWorkspace').then((m) => m.ImageCollageWorkspace),
+  { ssr: false, loading: () => <div className="p-6 text-center font-mono text-xs text-ink-muted">Loading Collage Maker...</div> },
+);
+const ImageBase64Workspace = dynamic(
+  () => import('./workbench/ImageBase64Workspace').then((m) => m.ImageBase64Workspace),
+  { ssr: false, loading: () => <div className="p-6 text-center font-mono text-xs text-ink-muted">Loading Base64 Encoder...</div> },
+);
 const CodeEditor = dynamic(
   () => import('./workbench/CodeEditor').then((m) => m.CodeEditor),
   { ssr: false, loading: () => <div className="min-h-[260px] rounded-sm border border-hairline bg-inset p-3 font-mono text-xs text-ink-muted">Loading editor...</div> },
@@ -198,6 +206,8 @@ const SAMPLE_BY_SLUG: Record<string, string> = {
 };
 
 export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
+  if (tool.canonicalId === 'image.collage') return <ImageCollageWorkspace />;
+  if (tool.canonicalId === 'image.to-base64') return <ImageBase64Workspace />;
   const isFileTool = tool.categorySlug === 'pdf-document' || tool.categorySlug === 'image-photography';
   const isMultiFileTool = tool.canonicalId === 'pdf.merge' || tool.canonicalId === 'pdf.images-to-pdf';
   const isAiTool = tool.executionMethod === 'AI';

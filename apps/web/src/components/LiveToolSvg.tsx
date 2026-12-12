@@ -263,6 +263,16 @@ function renderGlyph(slug: string, categorySlug: string): React.ReactNode {
       </svg>
     );
   }
+  if (s.includes('collage')) {
+    return (
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="3" width="8" height="10" rx="2" fill="currentColor" fillOpacity="0.16" />
+        <rect x="13" y="3" width="8" height="7" rx="2" fill="currentColor" fillOpacity="0.1" />
+        <rect x="3" y="15" width="8" height="6" rx="2" />
+        <rect x="13" y="12" width="8" height="9" rx="2" fill="currentColor" fillOpacity="0.18" className="transition-transform duration-300 group-hover:scale-105" />
+      </svg>
+    );
+  }
   if (s.includes('base64') || s.includes('encode') || s.includes('decode')) {
     return (
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

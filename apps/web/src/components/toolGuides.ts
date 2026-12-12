@@ -41,6 +41,10 @@ const TOOL_GUIDES: Record<string, string> = {
     'Hide passwords, emails, or faces in screenshots. Just drag a box over the sensitive area to blur it out.',
   'svg-to-png-converter':
     'Turn scalable SVG vector graphics into crisp PNG or WebP images ready for slides, docs, or social media.',
+  'image-collage-maker':
+    'Combine 2 to 9 photos into clean side-by-side, stacked, or grid collages with custom spacing, rounded corners, and background colors.',
+  'image-to-base64':
+    'Convert PNG, JPG, WebP, or SVG images into copy-ready Base64 Data URIs, CSS background snippets, or HTML img tags locally.',
 
   // Developer Tools
   'json-formatter':

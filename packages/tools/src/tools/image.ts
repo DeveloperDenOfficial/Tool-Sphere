@@ -296,6 +296,46 @@ export const removeBackgroundTool = defineTool({
   },
 });
 
+export const imageCollageTool = defineTool({
+  canonicalId: 'image.collage',
+  slug: 'image-collage-maker',
+  name: 'Image Collage Maker',
+  shortDescription: 'Combine multiple photos into clean grid, side-by-side, or stacked collages locally.',
+  categorySlug: 'image-photography',
+  classification: 'BUILT_IN',
+  executionMethod: 'BROWSER',
+  accessTier: 'FREE',
+  version: '1.0.0',
+  tags: ['image', 'collage', 'grid', 'combine', 'photo'],
+  synonyms: ['photo collage', 'combine images', 'merge photos'],
+  inputSchema: z.object({ files: z.array(BlobSchema).min(2).max(9) }),
+  outputSchema: z.object({ file: BlobSchema, width: z.number(), height: z.number() }),
+  async run({ files }) {
+    // Client-side rendering handled by ImageCollageWorkspace in apps/web
+    return { file: files[0]!, width: 0, height: 0 };
+  },
+});
+
+export const imageToBase64Tool = defineTool({
+  canonicalId: 'image.to-base64',
+  slug: 'image-to-base64',
+  name: 'Image to Base64',
+  shortDescription: 'Convert images into Data URIs, CSS background snippets, and HTML img tags locally.',
+  categorySlug: 'image-photography',
+  classification: 'BUILT_IN',
+  executionMethod: 'BROWSER',
+  accessTier: 'FREE',
+  version: '1.0.0',
+  tags: ['image', 'base64', 'data uri', 'css', 'html', 'encode'],
+  synonyms: ['image encoder', 'png to base64', 'svg data uri'],
+  inputSchema: z.object({ file: BlobSchema }),
+  outputSchema: z.object({ dataUri: z.string() }),
+  async run() {
+    // Client-side encoding handled by ImageBase64Workspace in apps/web
+    return { dataUri: '' };
+  },
+});
+
 export const IMAGE_TOOLS = [
   removeBackgroundTool,
   compressImageTool,
@@ -306,4 +346,6 @@ export const IMAGE_TOOLS = [
   watermarkImageTool,
   blurRedactImageTool,
   svgToPngTool,
+  imageCollageTool,
+  imageToBase64Tool,
 ];
