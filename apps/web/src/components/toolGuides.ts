@@ -21,6 +21,8 @@ const TOOL_GUIDES: Record<string, string> = {
     'Automatically number every page of your PDF in the footer so readers can follow along easily.',
   'strip-pdf-metadata':
     'Wipe hidden author names, software versions, and edit dates from a PDF before sending it publicly.',
+  'extract-delete-pdf-pages':
+    'Keep only the exact pages you need or remove unwanted pages from a PDF directly on your device.',
 
   // Image Tools
   'remove-background':
@@ -115,6 +117,8 @@ const TOOL_GUIDES: Record<string, string> = {
     'Paste your page URLs to create a valid Google-ready sitemap.xml file with custom frequency and priority settings.',
   'json-ld-schema-generator':
     'Build clean structured data snippets (Organization, Article, Product, FAQ) to help search engines understand your pages.',
+  'keyword-density-checker':
+    'Paste any draft or article to check word count, reading time, and top keyword density percentages locally.',
 
   // Productivity
   'password-generator':

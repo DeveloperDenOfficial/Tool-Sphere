@@ -252,6 +252,42 @@ export const stripPdfMetadataTool = defineTool({
   },
 });
 
+export const extractDeletePdfTool = defineTool({
+  canonicalId: 'pdf.extract-delete',
+  slug: 'extract-delete-pdf-pages',
+  name: 'Extract / Delete PDF Pages',
+  shortDescription: 'Keep only selected pages or remove unwanted pages from a PDF locally.',
+  categorySlug: 'pdf-document',
+  classification: 'BUILT_IN',
+  executionMethod: 'BROWSER',
+  accessTier: 'FREE',
+  version: '1.0.0',
+  tags: ['pdf', 'extract', 'delete', 'remove pages'],
+  synonyms: ['remove pdf pages', 'extract pages from pdf'],
+  inputSchema: z.object({
+    file: BytesSchema,
+    mode: z.enum(['extract', 'delete']).default('extract'),
+    pageIndices: z.array(z.number().int().nonnegative()).min(1),
+  }),
+  outputSchema: z.object({ pdf: BytesSchema, pageCount: z.number().int().positive() }),
+  async run({ file, mode, pageIndices }) {
+    const src = await PDFDocument.load(file);
+    const total = src.getPageCount();
+    const targetSet = new Set(pageIndices.filter((i) => i >= 0 && i < total));
+    const keepIndices =
+      mode === 'extract'
+        ? Array.from(targetSet).sort((a, b) => a - b)
+        : Array.from({ length: total }, (_, i) => i).filter((i) => !targetSet.has(i));
+    if (keepIndices.length === 0) {
+      throw new Error('At least one page must remain in the resulting PDF.');
+    }
+    const out = await PDFDocument.create();
+    const copied = await out.copyPages(src, keepIndices);
+    for (const p of copied) out.addPage(p);
+    return { pdf: await out.save(), pageCount: keepIndices.length };
+  },
+});
+
 export const PDF_TOOLS = [
   mergePdfTool,
   splitPdfTool,
@@ -261,4 +297,5 @@ export const PDF_TOOLS = [
   watermarkPdfTool,
   pageNumbersPdfTool,
   stripPdfMetadataTool,
+  extractDeletePdfTool,
 ];

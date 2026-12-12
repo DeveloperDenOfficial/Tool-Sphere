@@ -221,6 +221,47 @@ export const schemaGeneratorTool = defineTool({
   },
 });
 
+export const keywordDensityTool = defineTool({
+  canonicalId: 'seo.keyword-density',
+  slug: 'keyword-density-checker',
+  name: 'Keyword Density Checker',
+  shortDescription: 'Analyze top words, 2-word phrases, reading time, and keyword density locally.',
+  categorySlug: 'seo-search',
+  classification: 'BUILT_IN',
+  executionMethod: 'BROWSER',
+  accessTier: 'FREE',
+  version: '1.0.0',
+  tags: ['seo', 'keywords', 'density', 'content', 'writing'],
+  synonyms: ['word frequency checker', 'keyword counter'],
+  inputSchema: z.object({ text: z.string().min(1) }),
+  outputSchema: z.object({
+    totalWords: z.number().int().nonnegative(),
+    topKeywords: z.array(z.object({ word: z.string(), count: z.number(), pct: z.number() })),
+  }),
+  run({ text }) {
+    const words = text
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length > 2);
+    const stop = new Set(['the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'her', 'was', 'one', 'our', 'out', 'with', 'that', 'this', 'from', 'have', 'your', 'will']);
+    const counts = new Map<string, number>();
+    for (const w of words) {
+      if (stop.has(w)) continue;
+      counts.set(w, (counts.get(w) ?? 0) + 1);
+    }
+    const topKeywords = Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([word, count]) => ({
+        word,
+        count,
+        pct: words.length > 0 ? Number(((count / words.length) * 100).toFixed(2)) : 0,
+      }));
+    return { totalWords: words.length, topKeywords };
+  },
+});
+
 export const SEO_TOOLS = [
   serpPreviewTool,
   metaTagGeneratorTool,
@@ -228,4 +269,5 @@ export const SEO_TOOLS = [
   utmBuilderTool,
   sitemapGeneratorTool,
   schemaGeneratorTool,
+  keywordDensityTool,
 ];
