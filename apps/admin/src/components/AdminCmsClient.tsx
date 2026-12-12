@@ -34,15 +34,24 @@ interface BrandingConfig {
   brandName: string;
   tagline: string;
   logoMarkText: string;
+  logoUrl: string;
+  faviconUrl: string;
   accentHex: string;
   footerNote: string;
   showPricingLink: boolean;
   showDashboardLink: boolean;
 }
 
+interface BrandingState {
+  draft: BrandingConfig;
+  published: BrandingConfig;
+  previousPublished: BrandingConfig | null;
+}
+
 export function AdminCmsClient() {
   const [pages, setPages] = useState<CmsPageRow[]>([]);
   const [redirects, setRedirects] = useState<RedirectRow[]>([]);
+  const [brandingState, setBrandingState] = useState<BrandingState | null>(null);
   const [branding, setBranding] = useState<BrandingConfig | null>(null);
   const [previewMode, setPreviewMode] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [savingBrand, setSavingBrand] = useState(false);
@@ -73,11 +82,14 @@ export function AdminCmsClient() {
       const [pRes, rRes, bRes] = await Promise.all([
         adminFetch<{ pages: CmsPageRow[] }>('/admin/cms/pages'),
         adminFetch<{ redirects: RedirectRow[] }>('/admin/redirects'),
-        adminFetch<BrandingConfig>('/admin/settings/branding').catch(() => null),
+        adminFetch<BrandingState>('/admin/settings/branding').catch(() => null),
       ]);
       setPages(pRes.pages);
       setRedirects(rRes.redirects);
-      if (bRes) setBranding(bRes);
+      if (bRes) {
+        setBrandingState(bRes);
+        setBranding(bRes.draft);
+      }
     } catch (err) {
       if ((err as { status?: number }).status === 401 || (err as { status?: number }).status === 403) {
         setUnauth(true);
@@ -137,19 +149,57 @@ export function AdminCmsClient() {
     }
   }
 
+  async function handleSaveBrandingDraft() {
+    if (!branding) return;
+    setSavingBrand(true);
+    try {
+      const saved = await adminFetch<BrandingState>('/admin/settings/branding/draft', {
+        method: 'PUT',
+        body: JSON.stringify(branding),
+      });
+      setBrandingState(saved);
+      setBranding(saved.draft);
+      pushAdminToast('success', 'Branding draft saved (live site unchanged until published).');
+    } catch (err) {
+      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to save branding draft.');
+    } finally {
+      setSavingBrand(false);
+    }
+  }
+
   async function handleSaveBranding(e: React.FormEvent) {
     e.preventDefault();
     if (!branding) return;
     setSavingBrand(true);
     try {
-      const saved = await adminFetch<BrandingConfig>('/admin/settings/branding', {
+      await adminFetch<BrandingState>('/admin/settings/branding/draft', {
         method: 'PUT',
         body: JSON.stringify(branding),
       });
-      setBranding(saved);
-      pushAdminToast('success', 'Branding Studio settings published.');
+      const published = await adminFetch<BrandingState>('/admin/settings/branding/publish', {
+        method: 'POST',
+      });
+      setBrandingState(published);
+      setBranding(published.draft);
+      pushAdminToast('success', 'Branding Studio settings published live.');
     } catch (err) {
-      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to save branding.');
+      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to publish branding.');
+    } finally {
+      setSavingBrand(false);
+    }
+  }
+
+  async function handleRollbackBranding() {
+    setSavingBrand(true);
+    try {
+      const rolled = await adminFetch<BrandingState>('/admin/settings/branding/rollback', {
+        method: 'POST',
+      });
+      setBrandingState(rolled);
+      setBranding(rolled.draft);
+      pushAdminToast('success', 'Branding rolled back to previous published version.');
+    } catch (err) {
+      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to roll back branding.');
     } finally {
       setSavingBrand(false);
     }
@@ -446,6 +496,16 @@ export function AdminCmsClient() {
                 <span className="font-semibold text-ink-muted">Footer Note</span>
                 <input type="text" value={branding.footerNote} onChange={(e) => setBranding({ ...branding, footerNote: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 text-sm" />
               </label>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink-muted">Logo Image URL (optional)</span>
+                  <input type="url" placeholder="https://..." value={branding.logoUrl} onChange={(e) => setBranding({ ...branding, logoUrl: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 font-mono text-xs" />
+                </label>
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink-muted">Favicon URL (optional)</span>
+                  <input type="url" placeholder="https://..." value={branding.faviconUrl} onChange={(e) => setBranding({ ...branding, faviconUrl: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 font-mono text-xs" />
+                </label>
+              </div>
               <div className="flex flex-wrap gap-4 pt-1">
                 <label className="flex items-center gap-2">
                   <input type="checkbox" checked={branding.showPricingLink} onChange={(e) => setBranding({ ...branding, showPricingLink: e.target.checked })} />
@@ -456,9 +516,19 @@ export function AdminCmsClient() {
                   <span>Show Dashboard Nav Link</span>
                 </label>
               </div>
-              <Button size="sm" variant="primary" type="submit" disabled={savingBrand}>
-                {savingBrand ? 'Publishing...' : 'Publish Branding'}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" type="button" onClick={() => void handleSaveBrandingDraft()} disabled={savingBrand}>
+                  Save Draft
+                </Button>
+                <Button size="sm" variant="primary" type="submit" disabled={savingBrand}>
+                  {savingBrand ? 'Publishing...' : 'Publish Branding'}
+                </Button>
+                {brandingState?.previousPublished ? (
+                  <Button size="sm" type="button" onClick={() => void handleRollbackBranding()} disabled={savingBrand}>
+                    Rollback
+                  </Button>
+                ) : null}
+              </div>
             </form>
 
             <div className="flex justify-center rounded-xl border border-hairline bg-inset p-4">

@@ -1,5 +1,6 @@
+import { DeleteObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AuditService } from '../audit/audit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -35,6 +36,8 @@ export const BrandingConfigSchema = z.object({
   brandName: z.string().trim().min(2).max(60),
   tagline: z.string().trim().max(120),
   logoMarkText: z.string().trim().min(1).max(4),
+  logoUrl: z.string().trim().max(500).optional().default(''),
+  faviconUrl: z.string().trim().max(500).optional().default(''),
   accentHex: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   footerNote: z.string().trim().max(240),
   showPricingLink: z.boolean(),
@@ -43,10 +46,19 @@ export const BrandingConfigSchema = z.object({
 
 export type BrandingConfig = z.infer<typeof BrandingConfigSchema>;
 
+export interface BrandingState {
+  readonly draft: BrandingConfig;
+  readonly published: BrandingConfig;
+  readonly previousPublished: BrandingConfig | null;
+  readonly updatedAt: string | null;
+}
+
 export const DEFAULT_BRANDING_CONFIG: BrandingConfig = {
   brandName: 'Tool Sphere',
   tagline: 'Precision Online Utilities',
   logoMarkText: 'TS',
+  logoUrl: '',
+  faviconUrl: '',
   accentHex: '#2563EB',
   footerNote: 'Private, browser-first tools built for speed and clarity.',
   showPricingLink: true,
@@ -329,6 +341,34 @@ export class SystemSettingsService {
     return this.listVaultKeys();
   }
 
+  async getR2ConfigStatus(): Promise<{
+    readonly configured: boolean;
+    readonly endpoint: string | null;
+    readonly bucket: string | null;
+    readonly accessKeyId: string | null;
+    readonly secretAccessKey: string | null;
+  }> {
+    const [vaultEndpoint, vaultBucket, vaultAccess, vaultSecret] = await Promise.all([
+      this.getDecryptedSecret('R2_ENDPOINT'),
+      this.getDecryptedSecret('R2_BUCKET'),
+      this.getDecryptedSecret('R2_ACCESS_KEY_ID'),
+      this.getDecryptedSecret('R2_SECRET_ACCESS_KEY'),
+    ]);
+    const accountId = process.env.R2_ACCOUNT_ID?.trim();
+    const endpoint =
+      vaultEndpoint?.trim() || (accountId ? `https://${accountId}.r2.cloudflarestorage.com` : null);
+    const bucket = vaultBucket?.trim() || process.env.R2_BUCKET_NAME?.trim() || null;
+    const accessKeyId = vaultAccess?.trim() || null;
+    const secretAccessKey = vaultSecret?.trim() || null;
+    return {
+      configured: Boolean(endpoint && bucket && accessKeyId && secretAccessKey),
+      endpoint,
+      bucket,
+      accessKeyId,
+      secretAccessKey,
+    };
+  }
+
   async getDecryptedSecret(keyName: string): Promise<string | null> {
     const stored = await this.loadVaultMap();
     const entry = stored[keyName];
@@ -352,15 +392,116 @@ export class SystemSettingsService {
     }
   }
 
-  async getBrandingConfig(): Promise<BrandingConfig> {
+  async getBrandingState(): Promise<BrandingState> {
     const row = await this.prisma.cmsPage.findUnique({ where: { slug: BRANDING_CMS_SLUG } });
-    if (!row) return DEFAULT_BRANDING_CONFIG;
+    const fallback: BrandingState = {
+      draft: DEFAULT_BRANDING_CONFIG,
+      published: DEFAULT_BRANDING_CONFIG,
+      previousPublished: null,
+      updatedAt: null,
+    };
+    if (!row) return fallback;
     try {
-      const parsed = BrandingConfigSchema.safeParse(JSON.parse(row.bodyMd));
-      return parsed.success ? parsed.data : DEFAULT_BRANDING_CONFIG;
+      const parsed = JSON.parse(row.bodyMd) as Partial<BrandingState>;
+      // Support legacy flat BrandingConfig JSON
+      const flat = BrandingConfigSchema.safeParse(parsed);
+      if (flat.success) {
+        return {
+          draft: flat.data,
+          published: flat.data,
+          previousPublished: null,
+          updatedAt: row.updatedAt.toISOString(),
+        };
+      }
+      const draftRes = BrandingConfigSchema.safeParse(parsed.draft);
+      const pubRes = BrandingConfigSchema.safeParse(parsed.published);
+      const prevRes = parsed.previousPublished ? BrandingConfigSchema.safeParse(parsed.previousPublished) : null;
+      return {
+        draft: draftRes.success ? draftRes.data : DEFAULT_BRANDING_CONFIG,
+        published: pubRes.success ? pubRes.data : DEFAULT_BRANDING_CONFIG,
+        previousPublished: prevRes?.success ? prevRes.data : null,
+        updatedAt: row.updatedAt.toISOString(),
+      };
     } catch {
-      return DEFAULT_BRANDING_CONFIG;
+      return fallback;
     }
+  }
+
+  async getBrandingConfig(): Promise<BrandingConfig> {
+    const state = await this.getBrandingState();
+    return state.published;
+  }
+
+  async saveBrandingDraft(
+    draft: BrandingConfig,
+    actorId: string,
+    ipAddress?: string,
+  ): Promise<BrandingState> {
+    const current = await this.getBrandingState();
+    const next: BrandingState = { ...current, draft };
+    const saved = await this.prisma.cmsPage.upsert({
+      where: { slug: BRANDING_CMS_SLUG },
+      create: { slug: BRANDING_CMS_SLUG, title: 'Branding Studio Configuration', bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+      update: { bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'settings.branding_draft_saved',
+      entityType: 'system_settings',
+      entityId: saved.id,
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+    return this.getBrandingState();
+  }
+
+  async publishBranding(actorId: string, ipAddress?: string): Promise<BrandingState> {
+    const current = await this.getBrandingState();
+    const next: BrandingState = {
+      draft: current.draft,
+      published: current.draft,
+      previousPublished: current.published,
+      updatedAt: new Date().toISOString(),
+    };
+    const saved = await this.prisma.cmsPage.upsert({
+      where: { slug: BRANDING_CMS_SLUG },
+      create: { slug: BRANDING_CMS_SLUG, title: 'Branding Studio Configuration', bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+      update: { bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'settings.branding_published',
+      entityType: 'system_settings',
+      entityId: saved.id,
+      metadata: { brandName: next.published.brandName },
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+    return this.getBrandingState();
+  }
+
+  async rollbackBranding(actorId: string, ipAddress?: string): Promise<BrandingState> {
+    const current = await this.getBrandingState();
+    if (!current.previousPublished) {
+      throw new BadRequestException('No previous published branding configuration to roll back to.');
+    }
+    const next: BrandingState = {
+      draft: current.previousPublished,
+      published: current.previousPublished,
+      previousPublished: current.published,
+      updatedAt: new Date().toISOString(),
+    };
+    const saved = await this.prisma.cmsPage.upsert({
+      where: { slug: BRANDING_CMS_SLUG },
+      create: { slug: BRANDING_CMS_SLUG, title: 'Branding Studio Configuration', bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+      update: { bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'settings.branding_rolled_back',
+      entityType: 'system_settings',
+      entityId: saved.id,
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+    return this.getBrandingState();
   }
 
   async updateBrandingConfig(
@@ -368,16 +509,23 @@ export class SystemSettingsService {
     actorId: string,
     ipAddress?: string,
   ): Promise<BrandingConfig> {
+    const current = await this.getBrandingState();
+    const state: BrandingState = {
+      draft: next,
+      published: next,
+      previousPublished: current.published,
+      updatedAt: new Date().toISOString(),
+    };
     const saved = await this.prisma.cmsPage.upsert({
       where: { slug: BRANDING_CMS_SLUG },
       create: {
         slug: BRANDING_CMS_SLUG,
         title: 'Branding Studio Configuration',
-        bodyMd: JSON.stringify(next),
+        bodyMd: JSON.stringify(state),
         status: 'PUBLISHED',
       },
       update: {
-        bodyMd: JSON.stringify(next),
+        bodyMd: JSON.stringify(state),
         status: 'PUBLISHED',
       },
     });
@@ -441,17 +589,32 @@ export class SystemSettingsService {
         ok = res.ok && !codes.includes('invalid-input-secret');
         message = ok ? 'Turnstile secret accepted by Cloudflare.' : `Turnstile check failed (${codes.join(', ') || res.status}).`;
       } else if (keyName.startsWith('R2_')) {
-        const endpoint = await this.getDecryptedSecret('R2_ENDPOINT');
-        const bucket = await this.getDecryptedSecret('R2_BUCKET');
-        const access = await this.getDecryptedSecret('R2_ACCESS_KEY_ID');
-        const secret = await this.getDecryptedSecret('R2_SECRET_ACCESS_KEY');
-        if (!endpoint || !bucket || !access || !secret) {
+        const r2 = await this.getR2ConfigStatus();
+        if (!r2.configured || !r2.endpoint || !r2.bucket || !r2.accessKeyId || !r2.secretAccessKey) {
           ok = false;
-          message = 'All 4 R2 keys (ENDPOINT, BUCKET, ACCESS_KEY_ID, SECRET_ACCESS_KEY) must be configured.';
+          message = 'All 4 R2 keys (ENDPOINT/ACCOUNT_ID, BUCKET/BUCKET_NAME, ACCESS_KEY_ID, SECRET_ACCESS_KEY) must be configured.';
         } else {
-          const parsedUrl = new URL(endpoint);
-          ok = parsedUrl.protocol === 'https:';
-          message = ok ? `R2 configuration valid for bucket '${bucket}'.` : 'R2_ENDPOINT must use HTTPS.';
+          const client = new S3Client({
+            region: 'auto',
+            endpoint: r2.endpoint,
+            credentials: { accessKeyId: r2.accessKeyId, secretAccessKey: r2.secretAccessKey },
+          });
+          const probeKey = `_healthcheck/vault-probe-${randomUUID()}.txt`;
+          try {
+            await client.send(
+              new PutObjectCommand({
+                Bucket: r2.bucket,
+                Key: probeKey,
+                Body: 'toolsphere-r2-probe',
+                ContentType: 'text/plain',
+              }),
+            );
+            await client.send(new HeadObjectCommand({ Bucket: r2.bucket, Key: probeKey }));
+            ok = true;
+            message = `R2 bucket '${r2.bucket}' verified (write, head, cleanup succeeded).`;
+          } finally {
+            await client.send(new DeleteObjectCommand({ Bucket: r2.bucket, Key: probeKey })).catch(() => undefined);
+          }
         }
       } else {
         ok = val.length >= 8;

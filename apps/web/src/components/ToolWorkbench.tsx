@@ -183,6 +183,7 @@ function formatBytes(bytes: number): string {
 
 interface ToolWorkbenchProps {
   readonly tool: ToolMetadata;
+  readonly maxUploadMb?: number | undefined;
 }
 
 const SAMPLE_BY_SLUG: Record<string, string> = {
@@ -222,7 +223,7 @@ const SAMPLE_BY_SLUG: Record<string, string> = {
   'utm-link-builder': JSON.stringify({ url: 'https://toolsphere.app/', source: 'newsletter', medium: 'email', campaign: 'spring_launch' }, null, 2),
 };
 
-export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
+export function ToolWorkbench({ tool, maxUploadMb }: ToolWorkbenchProps) {
   useEffect(() => {
     recordRecentTool(tool.slug);
   }, [tool.slug]);
@@ -234,7 +235,7 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
   if (tool.canonicalId === 'pdf.extract-delete') return <ExtractDeletePdfWorkspace />;
   if (tool.canonicalId === 'seo.keyword-density') return <KeywordDensityWorkspace />;
 
-  return <StandardToolWorkbench key={tool.slug} tool={tool} />;
+  return <StandardToolWorkbench key={tool.slug} tool={tool} maxUploadMb={maxUploadMb} />;
 }
 
 function replaceFileExtension(filename: string, ext: string): string {
@@ -244,7 +245,7 @@ function replaceFileExtension(filename: string, ext: string): string {
   return `${stem}.${cleanExt}`;
 }
 
-function StandardToolWorkbench({ tool }: ToolWorkbenchProps) {
+function StandardToolWorkbench({ tool, maxUploadMb }: ToolWorkbenchProps) {
   const isFileTool = tool.categorySlug === 'pdf-document' || tool.categorySlug === 'image-photography';
   const isMultiFileTool = tool.canonicalId === 'pdf.merge' || tool.canonicalId === 'pdf.images-to-pdf';
   const isAiTool = tool.executionMethod === 'AI';
@@ -294,7 +295,7 @@ function StandardToolWorkbench({ tool }: ToolWorkbenchProps) {
     (typeof window !== 'undefined' && window.location.hostname !== 'localhost'
       ? '/api/v1'
       : 'http://localhost:4000/api/v1');
-  const maxMb = tool.categorySlug === 'pdf-document' ? 25 : 15;
+  const maxMb = maxUploadMb ?? (tool.categorySlug === 'pdf-document' ? 25 : 15);
 
   function handleFilesSelected(incoming: File[]) {
     if (incoming.length === 0) return;

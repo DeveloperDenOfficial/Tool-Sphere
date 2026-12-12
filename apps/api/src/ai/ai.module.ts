@@ -4,11 +4,12 @@ import { LedgerModule } from '../ledger/ledger.module.js';
 import { AiOrchestratorService } from './ai-orchestrator.service.js';
 import { AiController } from './ai.controller.js';
 import { AiProvider } from './ai.provider.js';
+import { AiSandboxController } from './ai-sandbox.controller.js';
 import { GeminiAiProvider } from './gemini-ai.provider.js';
 
 @Module({
   imports: [IdentityModule, LedgerModule],
-  controllers: [AiController],
+  controllers: [AiController, AiSandboxController],
   providers: [
     AiOrchestratorService,
     { provide: AiProvider, useClass: GeminiAiProvider },

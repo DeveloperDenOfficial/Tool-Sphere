@@ -19,9 +19,10 @@ export class GeminiAiProvider extends AiProvider {
       throw new ServiceUnavailableException('AI provider is not configured (GEMINI_API_KEY missing).');
     }
 
+    const model = req.model?.trim() || this.model;
     const ai = new GoogleGenAI({ apiKey });
     const response = await ai.models.generateContent({
-      model: this.model,
+      model,
       contents: req.prompt,
       config: {
         systemInstruction: req.systemInstruction,
@@ -33,7 +34,7 @@ export class GeminiAiProvider extends AiProvider {
     const totalTokens = response.usageMetadata?.totalTokenCount ?? 0;
 
     return {
-      model: this.model,
+      model,
       jsonText,
       totalTokens,
     };

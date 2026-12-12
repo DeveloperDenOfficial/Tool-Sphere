@@ -19,7 +19,7 @@ export class EntitlementService {
         planTier: 'GUEST',
         workspaceId: null,
         dailyServerRunsRemaining: 10,
-        pdfMaxBytes: PLAN_FILE_LIMITS.GUEST.pdfMaxBytes,
+        pdfMaxBytes: vars?.freeMaxUploadMb ? vars.freeMaxUploadMb * 1024 * 1024 : PLAN_FILE_LIMITS.GUEST.pdfMaxBytes,
         imageMaxBytes: PLAN_FILE_LIMITS.GUEST.imageMaxBytes,
         adFree: false,
       };
@@ -38,8 +38,11 @@ export class EntitlementService {
     const baseLimits = tier === 'PRO' ? PLAN_FILE_LIMITS.PRO : PLAN_FILE_LIMITS.FREE;
     const planLimits = (activeSub?.plan.limitsJson ?? {}) as {
       pdfMaxBytes?: number;
+      maxPdfBytes?: number;
       imageMaxBytes?: number;
+      maxImageBytes?: number;
       dailyAllowance?: number;
+      maxDailyRuns?: number;
     };
 
     const startOfDay = new Date();
@@ -54,20 +57,29 @@ export class EntitlementService {
 
     const dailyAllowance =
       planLimits.dailyAllowance ??
+      planLimits.maxDailyRuns ??
       (tier === 'PRO' ? 1000 : vars?.defaultFreeDailyRuns ?? 50);
 
     const pdfMaxBytes =
       planLimits.pdfMaxBytes ??
+      planLimits.maxPdfBytes ??
       (tier === 'PRO'
         ? (vars?.proMaxUploadMb ?? 100) * 1024 * 1024
         : (vars?.freeMaxUploadMb ?? 25) * 1024 * 1024);
+
+    const imageMaxBytes =
+      planLimits.imageMaxBytes ??
+      planLimits.maxImageBytes ??
+      (tier === 'PRO'
+        ? (vars?.proMaxUploadMb ?? 50) * 1024 * 1024
+        : baseLimits.imageMaxBytes);
 
     return {
       planTier: tier,
       workspaceId,
       dailyServerRunsRemaining: Math.max(0, dailyAllowance - todayRuns),
       pdfMaxBytes,
-      imageMaxBytes: planLimits.imageMaxBytes ?? baseLimits.imageMaxBytes,
+      imageMaxBytes,
       adFree: tier === 'PRO',
     };
   }

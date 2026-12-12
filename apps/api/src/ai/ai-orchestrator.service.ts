@@ -127,6 +127,7 @@ export class AiOrchestratorService {
       const res = await this.aiProvider.generateStructuredJson({
         systemInstruction: instruction,
         prompt: params.prompt,
+        ...(gov?.published.defaultModel ? { model: gov.published.defaultModel } : {}),
       });
 
       const parsedOutput: unknown = JSON.parse(res.jsonText);

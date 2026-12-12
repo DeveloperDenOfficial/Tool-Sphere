@@ -46,6 +46,7 @@ export async function generateMetadata(): Promise<Metadata> {
           },
         }
       : {}),
+    ...(runtime.branding.faviconUrl ? { icons: { icon: runtime.branding.faviconUrl } } : {}),
     ...(!isProdCanonical ? { robots: { index: false, follow: false } } : {}),
   };
 }
@@ -72,7 +73,7 @@ export default async function RootLayout({ children }: { readonly children: Reac
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>
-        <SiteShell runtimeVars={runtime.variables} tools={catalog.tools}>
+        <SiteShell runtimeVars={runtime.variables} branding={runtime.branding} tools={catalog.tools}>
           {children}
         </SiteShell>
       </body>

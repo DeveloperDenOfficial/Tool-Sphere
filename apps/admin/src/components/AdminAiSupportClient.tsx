@@ -61,6 +61,9 @@ export function AdminAiSupportClient() {
   const [varsSnapshot, setVarsSnapshot] = useState<PlatformVars | null>(null);
   const [gov, setGov] = useState<AiGovState | null>(null);
   const [govBusy, setGovBusy] = useState(false);
+  const [sandboxPrompt, setSandboxPrompt] = useState('Summarize: Tool Sphere runs browser-first utilities privately.');
+  const [sandboxOut, setSandboxOut] = useState<{ model: string; output: string; totalTokens: number; latencyMs: number } | null>(null);
+  const [sandboxBusy, setSandboxBusy] = useState(false);
   const [grantEmail, setGrantEmail] = useState('');
   const [grantAmount, setGrantAmount] = useState(25);
   const [grantReason, setGrantReason] = useState('Support courtesy credit grant');
@@ -423,6 +426,59 @@ export function AdminAiSupportClient() {
               className="w-full rounded-md border border-hairline bg-inset px-3 py-1.5 text-xs"
             />
           </label>
+
+          <div className="space-y-2 border-t border-hairline pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-ink-primary">
+                Admin Test Sandbox (uses draft model &amp; preamble, zero user credit deduction)
+              </span>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={sandboxBusy || !sandboxPrompt.trim()}
+                onClick={async () => {
+                  setSandboxBusy(true);
+                  setSandboxOut(null);
+                  try {
+                    const res = await adminFetch<{ model: string; output: string; totalTokens: number; latencyMs: number }>(
+                      '/admin/settings/ai-governance/test',
+                      {
+                        method: 'POST',
+                        body: JSON.stringify({
+                          prompt: sandboxPrompt.trim(),
+                          model: gov.draft.defaultModel,
+                          systemPreamble: gov.draft.systemPreamble,
+                        }),
+                      },
+                    );
+                    setSandboxOut(res);
+                    pushAdminToast('success', `Sandbox completed (${res.model}, ${res.latencyMs}ms).`);
+                  } catch (err) {
+                    pushAdminToast('error', err instanceof Error ? err.message : 'Sandbox test failed.');
+                  } finally {
+                    setSandboxBusy(false);
+                  }
+                }}
+              >
+                {sandboxBusy ? 'Running...' : 'Run Sandbox Test'}
+              </Button>
+            </div>
+            <textarea
+              rows={2}
+              value={sandboxPrompt}
+              onChange={(e) => setSandboxPrompt(e.target.value)}
+              placeholder="Enter test prompt..."
+              className="w-full rounded-md border border-hairline bg-inset px-3 py-1.5 font-mono text-xs"
+            />
+            {sandboxOut ? (
+              <div className="rounded-lg border border-hairline bg-inset p-3 font-mono text-[11px]">
+                <div className="mb-1 text-ink-muted">
+                  Model: {sandboxOut.model} · Tokens: {sandboxOut.totalTokens} · Latency: {sandboxOut.latencyMs}ms
+                </div>
+                <pre className="whitespace-pre-wrap text-ink-primary">{sandboxOut.output}</pre>
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>

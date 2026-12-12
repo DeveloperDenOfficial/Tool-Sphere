@@ -1,6 +1,7 @@
 export interface AiGenerateRequest {
   readonly systemInstruction: string;
   readonly prompt: string;
+  readonly model?: string | undefined;
 }
 
 export interface AiGenerateResponse {

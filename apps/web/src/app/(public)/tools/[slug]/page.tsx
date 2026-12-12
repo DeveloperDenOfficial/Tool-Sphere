@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ToolWorkbench } from '@/components/ToolWorkbench';
-import { fetchLiveCatalog } from '@/lib/publicCatalog';
+import { fetchLiveCatalog, fetchRuntimeConfig } from '@/lib/publicCatalog';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ToolPage({ params }: PageProps) {
   const { slug } = await params;
-  const catalog = await fetchLiveCatalog();
+  const [catalog, runtime] = await Promise.all([fetchLiveCatalog(), fetchRuntimeConfig()]);
   const tool = catalog.tools.find((t) => t.slug === slug);
   if (!tool) notFound();
 
@@ -41,7 +41,7 @@ export default async function ToolPage({ params }: PageProps) {
 
   return (
     <div className="space-y-12">
-      <ToolWorkbench tool={tool} />
+      <ToolWorkbench tool={tool} maxUploadMb={runtime.variables.freeMaxUploadMb} />
 
       {relatedTools.length > 0 ? (
         <section aria-labelledby="related-tools-heading" className="space-y-4 border-t border-hairline pt-8">

@@ -14,19 +14,15 @@ export class R2StorageProvider extends StorageProvider {
   }
 
   private async resolveConfig(): Promise<{ client: S3Client; bucket: string }> {
-    const [vaultEndpoint, vaultBucket, vaultAccessKey, vaultSecretKey] = await Promise.all([
-      this.settings?.getDecryptedSecret('R2_ENDPOINT'),
-      this.settings?.getDecryptedSecret('R2_BUCKET'),
-      this.settings?.getDecryptedSecret('R2_ACCESS_KEY_ID'),
-      this.settings?.getDecryptedSecret('R2_SECRET_ACCESS_KEY'),
-    ]);
-
+    const r2 = this.settings ? await this.settings.getR2ConfigStatus() : null;
     const accountId = process.env.R2_ACCOUNT_ID?.trim();
     const endpoint =
-      vaultEndpoint?.trim() || (accountId ? `https://${accountId}.r2.cloudflarestorage.com` : '');
-    const bucket = vaultBucket?.trim() || process.env.R2_BUCKET_NAME?.trim() || 'toolsphere-dev';
-    const accessKeyId = vaultAccessKey?.trim() || process.env.R2_ACCESS_KEY_ID?.trim() || '';
-    const secretAccessKey = vaultSecretKey?.trim() || process.env.R2_SECRET_ACCESS_KEY?.trim() || '';
+      r2?.endpoint ||
+      process.env.R2_ENDPOINT?.trim() ||
+      (accountId ? `https://${accountId}.r2.cloudflarestorage.com` : '');
+    const bucket = r2?.bucket || process.env.R2_BUCKET?.trim() || process.env.R2_BUCKET_NAME?.trim() || 'toolsphere-dev';
+    const accessKeyId = r2?.accessKeyId || process.env.R2_ACCESS_KEY_ID?.trim() || '';
+    const secretAccessKey = r2?.secretAccessKey || process.env.R2_SECRET_ACCESS_KEY?.trim() || '';
 
     if (!endpoint || !accessKeyId || !secretAccessKey) {
       throw new Error('Cloudflare R2 credentials are not configured');

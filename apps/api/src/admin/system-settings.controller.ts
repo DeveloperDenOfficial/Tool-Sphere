@@ -101,7 +101,7 @@ export class SystemSettingsController {
   @Get('branding')
   @RequirePermissions('view')
   getBrandingConfig() {
-    return this.settings.getBrandingConfig();
+    return this.settings.getBrandingState();
   }
 
   @Put('branding')
@@ -111,6 +111,29 @@ export class SystemSettingsController {
     const parsed = BrandingConfigSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return this.settings.updateBrandingConfig(parsed.data, req.principal!.userId, req.ip);
+  }
+
+  @Put('branding/draft')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
+  @RequirePermissions('configure')
+  saveBrandingDraft(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = BrandingConfigSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.settings.saveBrandingDraft(parsed.data, req.principal!.userId, req.ip);
+  }
+
+  @Post('branding/publish')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
+  @RequirePermissions('configure')
+  publishBranding(@Req() req: AuthenticatedRequest) {
+    return this.settings.publishBranding(req.principal!.userId, req.ip);
+  }
+
+  @Post('branding/rollback')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
+  @RequirePermissions('configure')
+  rollbackBranding(@Req() req: AuthenticatedRequest) {
+    return this.settings.rollbackBranding(req.principal!.userId, req.ip);
   }
 
   @Get('ai-governance')

@@ -47,6 +47,8 @@ export interface PublicBrandingConfig {
   readonly brandName: string;
   readonly tagline: string;
   readonly logoMarkText: string;
+  readonly logoUrl: string;
+  readonly faviconUrl: string;
   readonly accentHex: string;
   readonly footerNote: string;
   readonly showPricingLink: boolean;
@@ -57,6 +59,8 @@ export const DEFAULT_PUBLIC_BRANDING: PublicBrandingConfig = {
   brandName: 'Tool Sphere',
   tagline: 'Precision Online Utilities',
   logoMarkText: 'TS',
+  logoUrl: '',
+  faviconUrl: '',
   accentHex: '#2563EB',
   footerNote: 'Private, browser-first tools built for speed and clarity.',
   showPricingLink: true,

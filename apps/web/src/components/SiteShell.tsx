@@ -4,7 +4,11 @@ import type { ToolMetadata } from '@toolsphere/tools';
 import { Button, ThemeProvider, useTheme } from '@toolsphere/ui';
 import Link from 'next/link';
 import React from 'react';
-import type { PublicPlatformVariables } from '@/lib/publicCatalog';
+import {
+  DEFAULT_PUBLIC_BRANDING,
+  type PublicBrandingConfig,
+  type PublicPlatformVariables,
+} from '@/lib/publicCatalog';
 import { openGlobalSearch } from '@/lib/toolSearch';
 import { CookieConsent } from './CookieConsent';
 import { GlobalSearchModal } from './GlobalSearchModal';
@@ -36,10 +40,12 @@ function ThemeToggle() {
 export function SiteShell({
   children,
   runtimeVars,
+  branding = DEFAULT_PUBLIC_BRANDING,
   tools = [],
 }: {
   readonly children: React.ReactNode;
   readonly runtimeVars?: PublicPlatformVariables;
+  readonly branding?: PublicBrandingConfig;
   readonly tools?: readonly ToolMetadata[];
 }) {
   return (
@@ -57,13 +63,22 @@ export function SiteShell({
         <header className="sticky top-0 z-40 border-b border-hairline bg-surface/95 backdrop-blur-sm">
           <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 md:h-16 md:px-6">
             <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-bold tracking-tight">
-              <span
-                aria-hidden="true"
-                className="grid h-8 w-8 place-items-center rounded-lg bg-[#2563EB] text-white font-mono text-xs font-bold"
-              >
-                TS
-              </span>
-              <span>Tool Sphere</span>
+              {branding.logoUrl ? (
+                <img
+                  src={branding.logoUrl}
+                  alt={branding.brandName}
+                  className="h-8 w-8 rounded-lg object-contain"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="grid h-8 w-8 place-items-center rounded-lg font-mono text-xs font-bold text-white"
+                  style={{ backgroundColor: branding.accentHex || '#2563EB' }}
+                >
+                  {branding.logoMarkText || 'TS'}
+                </span>
+              )}
+              <span>{branding.brandName}</span>
             </Link>
 
             <nav className="hidden items-center gap-6 text-sm font-medium text-ink-muted md:flex">
@@ -79,12 +94,16 @@ export function SiteShell({
               <Link href="/category/ai-ml-automation" className="transition-colors hover:text-ink-primary">
                 AI Write
               </Link>
-              <Link href="/pricing" className="transition-colors hover:text-ink-primary">
-                Pricing
-              </Link>
-              <Link href="/dashboard" className="transition-colors hover:text-ink-primary">
-                Workspace
-              </Link>
+              {branding.showPricingLink && (runtimeVars?.enablePricingPage ?? true) ? (
+                <Link href="/pricing" className="transition-colors hover:text-ink-primary">
+                  Pricing
+                </Link>
+              ) : null}
+              {branding.showDashboardLink ? (
+                <Link href="/dashboard" className="transition-colors hover:text-ink-primary">
+                  Workspace
+                </Link>
+              ) : null}
             </nav>
 
             <div className="flex items-center gap-2">
@@ -117,11 +136,13 @@ export function SiteShell({
 
         <footer className="border-t border-hairline bg-surface py-8 pb-24 text-sm text-ink-muted md:pb-16">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 md:px-6">
-            <span>Tool Sphere (toolsphere.app) — Fast, private utilities.</span>
+            <span>{branding.brandName} — {branding.footerNote}</span>
             <div className="flex flex-wrap gap-5">
-              <Link href="/pricing" className="hover:text-ink-primary">
-                Pricing
-              </Link>
+              {branding.showPricingLink && (runtimeVars?.enablePricingPage ?? true) ? (
+                <Link href="/pricing" className="hover:text-ink-primary">
+                  Pricing
+                </Link>
+              ) : null}
               <Link href="/legal/terms" className="hover:text-ink-primary">
                 Terms
               </Link>

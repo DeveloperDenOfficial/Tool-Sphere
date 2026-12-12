@@ -4,17 +4,20 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import { isAdminMfaBypassEnabled } from '../identity/auth.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SystemSettingsService } from './system-settings.service.js';
 
 @Injectable()
 export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    @Optional() private readonly settings?: SystemSettingsService,
   ) {}
 
   async getOverview() {
@@ -55,6 +58,17 @@ export class AdminService {
       (c) => c.isActive && c._count.tools >= c.minToolsToShow,
     ).length;
 
+    const r2 = this.settings
+      ? await this.settings.getR2ConfigStatus()
+      : {
+          configured: Boolean(
+            (process.env.R2_ENDPOINT || process.env.R2_ACCOUNT_ID) &&
+              process.env.R2_ACCESS_KEY_ID &&
+              (process.env.R2_BUCKET || process.env.R2_BUCKET_NAME),
+          ),
+          bucket: process.env.R2_BUCKET ?? process.env.R2_BUCKET_NAME ?? null,
+        };
+
     return {
       users: userCount,
       admins: adminCount,
@@ -68,10 +82,8 @@ export class AdminService {
       activeRedirects: redirectCount,
       activeSubscriptions: activeSubCount,
       storage: {
-        configured: Boolean(
-          process.env.R2_ACCOUNT_ID && process.env.R2_ACCESS_KEY_ID && process.env.R2_BUCKET_NAME,
-        ),
-        bucket: process.env.R2_BUCKET_NAME ?? null,
+        configured: r2.configured,
+        bucket: r2.bucket,
         fileCount: storedFileAgg._count.id,
         totalBytes: storedFileAgg._sum.sizeBytes ?? 0,
       },
