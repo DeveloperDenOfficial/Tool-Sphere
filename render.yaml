@@ -71,6 +71,8 @@ services:
         value: 3000
       - key: NEXT_PUBLIC_API_URL
         value: https://api.toolsphere.app/api/v1
+      - key: API_UPSTREAM_URL
+        sync: false
       - key: NEXT_PUBLIC_SITE_URL
         value: https://toolsphere.app
 

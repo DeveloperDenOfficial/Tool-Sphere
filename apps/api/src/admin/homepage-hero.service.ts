@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { AuditService } from '../audit/audit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -41,6 +41,8 @@ interface StoredHeroPayload {
 
 @Injectable()
 export class HomepageHeroService {
+  private readonly logger = new Logger(HomepageHeroService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -107,16 +109,20 @@ export class HomepageHeroService {
     const secret = process.env.REVALIDATE_SECRET;
     if (!url || !secret) return;
     try {
-      await fetch(url, {
+      const res = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-revalidate-secret': secret,
         },
         body: JSON.stringify({ path: '/' }),
+        signal: AbortSignal.timeout(5000),
       });
-    } catch {
-      // Non-fatal: ISR fallback refreshes automatically every 30s
+      if (!res.ok) {
+        this.logger.warn(`Web revalidation returned HTTP ${res.status} for ${url}`);
+      }
+    } catch (err) {
+      this.logger.warn(`Web revalidation failed for ${url}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
@@ -127,7 +133,10 @@ export class HomepageHeroService {
         select: { bodyMd: true },
       });
       return this.parseStored(row?.bodyMd).published;
-    } catch {
+    } catch (err) {
+      this.logger.error(
+        `Failed to load published homepage hero from DB: ${err instanceof Error ? err.message : String(err)}`,
+      );
       return DEFAULT_HOMEPAGE_HERO;
     }
   }

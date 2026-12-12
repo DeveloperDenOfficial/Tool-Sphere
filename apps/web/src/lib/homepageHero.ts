@@ -28,44 +28,63 @@ function getServerApiBase(): string {
   if (pub && pub.startsWith('http')) {
     return pub.endsWith('/api/v1') ? pub : `${pub.replace(/\/+$/, '')}/api/v1`;
   }
-  return process.env.NODE_ENV === 'production'
-    ? 'https://api.toolsphere.app/api/v1'
-    : 'http://localhost:4000/api/v1';
+  if (process.env.NODE_ENV === 'production') {
+    console.error(
+      '[homepageHero] API_UPSTREAM_URL is not set and NEXT_PUBLIC_API_URL is not an absolute URL; falling back to https://api.toolsphere.app/api/v1.',
+    );
+    return 'https://api.toolsphere.app/api/v1';
+  }
+  return 'http://localhost:4000/api/v1';
 }
 
 export async function fetchPublishedHomepageHero(): Promise<HomepageHeroConfig> {
   const base = getServerApiBase();
   const endpoint = `${base}/public/homepage-hero`;
 
-  try {
-    const res = await fetch(endpoint, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(2500),
-    });
-    if (!res.ok) return DEFAULT_HOMEPAGE_HERO;
-    const raw = (await res.json()) as Partial<HomepageHeroConfig>;
-    return {
-      headline:
-        typeof raw.headline === 'string' && raw.headline.trim()
-          ? raw.headline.trim()
-          : DEFAULT_HOMEPAGE_HERO.headline,
-      subheading:
-        typeof raw.subheading === 'string' && raw.subheading.trim()
-          ? raw.subheading.trim()
-          : DEFAULT_HOMEPAGE_HERO.subheading,
-      visible: typeof raw.visible === 'boolean' ? raw.visible : DEFAULT_HOMEPAGE_HERO.visible,
-      layout: raw.layout === 'left' ? 'left' : 'centered',
-      textAlign: raw.textAlign === 'left' ? 'left' : 'center',
-      showCategoryCards:
-        typeof raw.showCategoryCards === 'boolean'
-          ? raw.showCategoryCards
-          : DEFAULT_HOMEPAGE_HERO.showCategoryCards,
-      showRecentTools:
-        typeof raw.showRecentTools === 'boolean'
-          ? raw.showRecentTools
-          : DEFAULT_HOMEPAGE_HERO.showRecentTools,
-    };
-  } catch {
-    return DEFAULT_HOMEPAGE_HERO;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const res = await fetch(endpoint, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) {
+        console.error(
+          `[homepageHero] Fetch failed (attempt ${attempt}/2) for ${endpoint}: HTTP ${res.status}`,
+        );
+        if (attempt === 1 && (res.status === 502 || res.status === 503 || res.status === 504)) {
+          continue;
+        }
+        return DEFAULT_HOMEPAGE_HERO;
+      }
+      const raw = (await res.json()) as Partial<HomepageHeroConfig>;
+      return {
+        headline:
+          typeof raw.headline === 'string' && raw.headline.trim()
+            ? raw.headline.trim()
+            : DEFAULT_HOMEPAGE_HERO.headline,
+        subheading:
+          typeof raw.subheading === 'string' && raw.subheading.trim()
+            ? raw.subheading.trim()
+            : DEFAULT_HOMEPAGE_HERO.subheading,
+        visible: typeof raw.visible === 'boolean' ? raw.visible : DEFAULT_HOMEPAGE_HERO.visible,
+        layout: raw.layout === 'left' ? 'left' : 'centered',
+        textAlign: raw.textAlign === 'left' ? 'left' : 'center',
+        showCategoryCards:
+          typeof raw.showCategoryCards === 'boolean'
+            ? raw.showCategoryCards
+            : DEFAULT_HOMEPAGE_HERO.showCategoryCards,
+        showRecentTools:
+          typeof raw.showRecentTools === 'boolean'
+            ? raw.showRecentTools
+            : DEFAULT_HOMEPAGE_HERO.showRecentTools,
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[homepageHero] Fetch error (attempt ${attempt}/2) for ${endpoint}: ${msg}`);
+      if (attempt === 2) {
+        return DEFAULT_HOMEPAGE_HERO;
+      }
+    }
   }
+  return DEFAULT_HOMEPAGE_HERO;
 }
