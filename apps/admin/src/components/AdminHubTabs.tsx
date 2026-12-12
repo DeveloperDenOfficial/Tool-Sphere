@@ -24,9 +24,10 @@ export const SEO_HUB_TABS: readonly HubTabItem[] = [
 ];
 
 export const CMS_HUB_TABS: readonly HubTabItem[] = [
+  { label: 'Branding & Storefront', href: '/cms-appearance/branding' },
+  { label: 'Legal & Info Pages', href: '/cms-appearance/pages' },
+  { label: 'Site Announcements', href: '/cms-appearance/announcements' },
   { label: 'Homepage Hero', href: '/homepage' },
-  { label: 'Pages & Content', href: '/cms' },
-  { label: 'Announcements', href: '/announcements' },
 ];
 
 export const VAULT_HUB_TABS: readonly HubTabItem[] = [

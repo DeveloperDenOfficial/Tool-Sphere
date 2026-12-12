@@ -3,6 +3,7 @@ import { AdminModule } from './admin/admin.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { BillingModule } from './billing/billing.module.js';
+import { CmsBrandingModule } from './cms/cms-branding.module.js';
 import { RateLimitMiddleware } from './common/rate-limit.middleware.js';
 import { DeveloperApiModule } from './developer-api/developer-api.module.js';
 import { EntitlementModule } from './entitlement/entitlement.module.js';
@@ -35,6 +36,7 @@ import { WorkspaceModule } from './workspace/workspace.module.js';
     BillingModule,
     AiModule,
     SeoModule,
+    CmsBrandingModule,
   ],
   controllers: [HealthController, CronController],
 })

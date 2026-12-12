@@ -804,6 +804,38 @@ model SeoTechnicalConfig {
   @@map("seo_technical_configs")
 }
 
+model CmsSiteBranding {
+  id                    Int      @id @default(1)
+  siteName              String   @default("Tool Sphere") @map("site_name") @db.VarChar(100)
+  siteTagline           String   @default("Every tool you need. One place.") @map("site_tagline") @db.VarChar(200)
+  logoLightUrl          String?  @map("logo_light_url") @db.Text
+  logoDarkUrl           String?  @map("logo_dark_url") @db.Text
+  faviconUrl            String?  @map("favicon_url") @db.Text
+  ogBannerUrl           String?  @map("og_banner_url") @db.Text
+  metaTitle             String?  @map("meta_title") @db.VarChar(160)
+  metaDescription       String?  @map("meta_description") @db.VarChar(320)
+  metaKeywords          String?  @map("meta_keywords") @db.VarChar(255)
+  defaultThemeMode      String   @default("SYSTEM") @map("default_theme_mode") @db.VarChar(8)
+  draftConfigJson       Json?    @map("draft_config_json")
+  headerScripts         String?  @map("header_scripts") @db.Text
+  footerScripts         String?  @map("footer_scripts") @db.Text
+  primaryColorHex       String   @default("#2563EB") @map("primary_color_hex") @db.VarChar(16)
+  secondaryColorHex     String   @default("#4F46E5") @map("secondary_color_hex") @db.VarChar(16)
+  darkBgColorHex        String   @default("#0B0E14") @map("dark_bg_color_hex") @db.VarChar(16)
+  darkSurfaceColorHex   String   @default("#151A23") @map("dark_surface_color_hex") @db.VarChar(16)
+  announcementBarActive Boolean  @default(false) @map("announcement_bar_active")
+  announcementBarText   String   @default("") @map("announcement_bar_text") @db.VarChar(300)
+  announcementBarUrl    String?  @map("announcement_bar_url") @db.VarChar(255)
+  headerNavLinksJson    Json     @default("[]") @map("header_nav_links_json")
+  footerColumnsJson     Json     @default("[]") @map("footer_columns_json")
+  socialLinksJson       Json     @default("{}") @map("social_links_json")
+  homepageSectionsJson  Json     @default("{}") @map("homepage_sections_json")
+  isMaintenanceMode     Boolean  @default(false) @map("is_maintenance_mode")
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("cms_site_branding")
+}
+
 model AiKnowledgeItem {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   toolSlug   String?  @map("tool_slug")
