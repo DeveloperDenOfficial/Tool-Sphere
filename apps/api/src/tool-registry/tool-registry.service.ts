@@ -40,8 +40,18 @@ export class ToolRegistryService {
     readonly q?: string;
     readonly categorySlug?: string;
     readonly executionMethod?: ExecutionMethod;
+    readonly page?: number;
+    readonly limit?: number;
   }) {
     const term = params.q?.trim();
+    const safeLimit =
+      params.limit && Number.isFinite(params.limit)
+        ? Math.min(Math.max(1, Math.floor(params.limit)), 250)
+        : 200;
+    const safePage =
+      params.page && Number.isFinite(params.page)
+        ? Math.max(1, Math.floor(params.page))
+        : 1;
 
     return this.prisma.tool.findMany({
       where: {
@@ -67,7 +77,8 @@ export class ToolRegistryService {
         },
       },
       orderBy: { name: 'asc' },
-      take: 50,
+      skip: (safePage - 1) * safeLimit,
+      take: safeLimit,
     });
   }
 

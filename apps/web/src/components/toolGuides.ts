@@ -17,9 +17,9 @@ const TOOL_GUIDES: Record<string, string> = {
     'Turn PNG or JPEG photos, receipts, or scans into a single multi-page PDF. Add multiple images and set their order before saving.',
   'watermark-pdf':
     'Stamp a clean diagonal watermark like "CONFIDENTIAL" or "DRAFT" across every page of your PDF before sharing it.',
-  'add-page-numbers-pdf':
+  'add-pdf-page-numbers':
     'Automatically number every page of your PDF in the footer so readers can follow along easily.',
-  'remove-pdf-metadata':
+  'strip-pdf-metadata':
     'Wipe hidden author names, software versions, and edit dates from a PDF before sending it publicly.',
 
   // Image Tools
@@ -77,14 +77,16 @@ const TOOL_GUIDES: Record<string, string> = {
     'Turn Linux permission numbers like 755 or 644 into clear Read/Write/Execute breakdowns for Owner, Group, and Public.',
 
   // Text & Writing
-  'word-counter':
+  'word-character-counter':
     'Count words, characters, sentences, paragraphs, and estimated reading time as you write.',
   'case-converter':
     'Switch text between camelCase, kebab-case, snake_case, Title Case, UPPERCASE, and lowercase.',
   'slug-generator':
     'Turn any article title or product name into a clean, SEO-friendly URL slug.',
-  'markdown-preview':
+  'markdown-live-preview':
     'Write Markdown with syntax highlighting and preview the rendered HTML output.',
+  'secure-password-generator':
+    'Generate strong, random passwords locally using cryptographic randomness—never sent over the network.',
 
   // Calculators & Math
   'percentage-calculator':

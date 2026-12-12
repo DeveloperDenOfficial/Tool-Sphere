@@ -39,7 +39,7 @@ async function main(): Promise<void> {
     categoryIdBySlug.set(cat.slug, upserted.id);
   }
 
-  // 2. Seed all 34 Launch Tools + Category links
+  // 2. Seed all Catalog Tools + Category links (preserve admin-managed status & accessTier on update)
   for (const tool of LAUNCH_TOOL_METADATA) {
     const upsertedTool = await prisma.tool.upsert({
       where: { canonicalId: tool.canonicalId },
@@ -62,8 +62,6 @@ async function main(): Promise<void> {
         shortDescription: tool.shortDescription,
         classification: tool.classification,
         executionMethod: tool.executionMethod,
-        accessTier: tool.accessTier,
-        status: 'LIVE',
         version: tool.version,
         tags: [...tool.tags],
         synonyms: [...tool.synonyms],
