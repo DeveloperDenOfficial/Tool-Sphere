@@ -20,14 +20,14 @@ export const RegisterRequestSchema = z.object({
   email: z.string().email().max(254),
   password: z.string().min(12).max(128),
   displayName: z.string().trim().min(1).max(80),
-  turnstileToken: z.string().min(1),
+  turnstileToken: z.string().optional(),
 });
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
 
 export const LoginRequestSchema = z.object({
   email: z.string().email().max(254),
   password: z.string().min(1).max(128),
-  turnstileToken: z.string().min(1),
+  turnstileToken: z.string().optional(),
 });
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 

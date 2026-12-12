@@ -1,4 +1,4 @@
-import { Badge, Button } from '@toolsphere/ui';
+import { Badge } from '@toolsphere/ui';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'CMS & Redirects' };
@@ -13,9 +13,7 @@ export default function AdminCmsPage() {
             Manage legal pages, documentation, help articles, and 301/302 URL redirects.
           </p>
         </div>
-        <Button variant="primary" size="sm">
-          New CMS Page
-        </Button>
+        <Badge tone="neutral">Read-Only Seed</Badge>
       </div>
 
       <div className="overflow-x-auto rounded-md border border-hairline bg-surface">

@@ -15,6 +15,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import {
   ADMIN_SESSION_COOKIE,
+  AdminAuthGuard,
   AuthGuard,
   type AuthenticatedRequest,
   WB_HINT_COOKIE,
@@ -27,9 +28,9 @@ const AdminLoginSchema = LoginRequestSchema.extend({
 });
 
 const BootstrapAdminSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(10).max(128),
-  displayName: z.string().min(2).max(80),
+  email: z.string().email().max(254),
+  password: z.string().min(12).max(128),
+  displayName: z.string().trim().min(2).max(80),
 });
 
 function setWebAuthCookies(
@@ -64,6 +65,17 @@ function setWebAuthCookies(
 @Controller('auth')
 export class IdentityController {
   constructor(private readonly identity: IdentityService) {}
+
+  @Get('config')
+  authConfig() {
+    const turnstileConfigured = Boolean(process.env.TURNSTILE_SECRET_KEY?.trim());
+    const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || null;
+    return {
+      turnstileEnabled: turnstileConfigured && Boolean(turnstileSiteKey),
+      turnstileSiteKey,
+      adminMfaBypass: process.env.ADMIN_BYPASS_MFA === 'true',
+    };
+  }
 
   @Post('register')
   async register(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
@@ -189,6 +201,23 @@ export class IdentityController {
   async sessions(@Req() req: AuthenticatedRequest) {
     const sessions = await this.identity.listActiveSessions(req.principal!.userId);
     return { sessions };
+  }
+
+  @Get('admin/me')
+  @UseGuards(AdminAuthGuard)
+  adminMe(@Req() req: AuthenticatedRequest) {
+    return { user: req.principal };
+  }
+
+  @Post('admin/logout')
+  @UseGuards(AdminAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async adminLogout(@Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response) {
+    if (req.principal) {
+      await this.identity.logoutSession(req.principal.sessionId);
+    }
+    res.clearCookie(ADMIN_SESSION_COOKIE, { path: '/' });
+    return { ok: true };
   }
 
   @Get('me')

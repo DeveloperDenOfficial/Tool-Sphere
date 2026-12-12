@@ -2,13 +2,24 @@
 
 import { Button, Notice } from '@toolsphere/ui';
 import { useRouter } from 'next/navigation';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ??
   (typeof window !== 'undefined' && window.location.hostname !== 'localhost'
     ? '/api/v1'
     : 'http://localhost:4000/api/v1');
+
+interface ApiErrorPayload {
+  message?: string | string[];
+  requestId?: string;
+}
+
+function formatApiError(payload: ApiErrorPayload, fallback: string): string {
+  const msg = Array.isArray(payload.message) ? payload.message.join(', ') : payload.message;
+  const base = msg || fallback;
+  return payload.requestId ? `${base} (ref: ${payload.requestId.slice(0, 8)})` : base;
+}
 
 export function AdminLoginForm() {
   const router = useRouter();
@@ -17,21 +28,30 @@ export function AdminLoginForm() {
   const [displayName, setDisplayName] = useState('Master Admin');
   const [totpCode, setTotpCode] = useState('');
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
+  const [adminMfaBypass, setAdminMfaBypass] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(true);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const checkBootstrapStatus = React.useCallback(async () => {
+  const checkBootstrapStatus = useCallback(async () => {
     setCheckingStatus(true);
     setStatusError(null);
     try {
-      const res = await fetch(`${API_URL}/auth/admin/bootstrap-status`, { credentials: 'include' });
-      if (!res.ok) {
-        throw new Error(`API returned ${res.status}. Deploy the latest API changes to enable Master Admin setup.`);
+      const [statusRes, configRes] = await Promise.all([
+        fetch(`${API_URL}/auth/admin/bootstrap-status`, { credentials: 'include' }),
+        fetch(`${API_URL}/auth/config`, { credentials: 'include' }).catch(() => null),
+      ]);
+      if (!statusRes.ok) {
+        const body = (await statusRes.json().catch(() => ({}))) as ApiErrorPayload;
+        throw new Error(formatApiError(body, `API returned ${statusRes.status}.`));
       }
-      const data = (await res.json()) as { needsBootstrap?: boolean };
+      const data = (await statusRes.json()) as { needsBootstrap?: boolean };
       setNeedsBootstrap(Boolean(data.needsBootstrap));
+      if (configRes?.ok) {
+        const cfg = (await configRes.json()) as { adminMfaBypass?: boolean };
+        setAdminMfaBypass(Boolean(cfg.adminMfaBypass));
+      }
     } catch (err) {
       setNeedsBootstrap(false);
       setStatusError(err instanceof Error ? err.message : 'Unable to reach API to check admin setup status.');
@@ -56,8 +76,8 @@ export function AdminLoginForm() {
         body: JSON.stringify({ email, password, displayName }),
       });
       if (!res.ok) {
-        const errBody = (await res.json().catch(() => ({}))) as { message?: string };
-        throw new Error(errBody.message ?? `Master admin setup failed (${res.status})`);
+        const errBody = (await res.json().catch(() => ({}))) as ApiErrorPayload;
+        throw new Error(formatApiError(errBody, `Master admin setup failed (${res.status})`));
       }
       setNeedsBootstrap(false);
       router.push('/');
@@ -82,12 +102,11 @@ export function AdminLoginForm() {
           email,
           password,
           ...(totpCode.trim() ? { totpCode: totpCode.trim() } : {}),
-          turnstileToken: 'dev-placeholder',
         }),
       });
       if (!res.ok) {
-        const errBody = (await res.json().catch(() => ({}))) as { message?: string };
-        throw new Error(errBody.message ?? `Admin MFA sign-in failed (${res.status})`);
+        const errBody = (await res.json().catch(() => ({}))) as ApiErrorPayload;
+        throw new Error(formatApiError(errBody, `Admin sign-in failed (${res.status})`));
       }
       router.push('/');
       router.refresh();
@@ -103,7 +122,7 @@ export function AdminLoginForm() {
       <div className="space-y-4 rounded-md border border-hairline bg-surface p-6">
         <div>
           <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-            admin.toolsphere.app
+            Tool Sphere Admin
           </div>
           <h1 className="font-display text-2xl font-bold">
             {needsBootstrap ? 'Create Master Admin' : 'Admin Sign In'}
@@ -165,13 +184,13 @@ export function AdminLoginForm() {
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="bootstrap-password">
-                Password (min 10 characters)
+                Password (min 12 characters)
               </label>
               <input
                 id="bootstrap-password"
                 type="password"
                 required
-                minLength={10}
+                minLength={12}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full rounded-sm border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-signal"
@@ -184,55 +203,59 @@ export function AdminLoginForm() {
           </form>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3">
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="admin-email">
-              Admin Email
-            </label>
-            <input
-              id="admin-email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-sm border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-signal"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="admin-password">
-              Password
-            </label>
-            <input
-              id="admin-password"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-sm border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-signal"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="admin-totp">
-              6-Digit TOTP Code (Optional if MFA bypass is enabled)
-            </label>
-            <input
-              id="admin-totp"
-              type="text"
-              inputMode="numeric"
-              maxLength={6}
-              value={totpCode}
-              onChange={(e) => setTotpCode(e.target.value)}
-              placeholder="000000 (leave blank if bypassed)"
-              className="w-full rounded-sm border border-hairline bg-inset px-3 py-2 font-mono text-sm text-ink-primary outline-none focus:border-signal"
-            />
-          </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="admin-email">
+                Admin Email
+              </label>
+              <input
+                id="admin-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full rounded-sm border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-signal"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="admin-password">
+                Password
+              </label>
+              <input
+                id="admin-password"
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-sm border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-signal"
+              />
+            </div>
+            {!adminMfaBypass ? (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="admin-totp">
+                  6-Digit TOTP Code
+                </label>
+                <input
+                  id="admin-totp"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  required
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value)}
+                  placeholder="000000"
+                  className="w-full rounded-sm border border-hairline bg-inset px-3 py-2 font-mono text-sm text-ink-primary outline-none focus:border-signal"
+                />
+              </div>
+            ) : (
+              <Notice tone="info">
+                MFA bypass is active (<code className="font-mono">ADMIN_BYPASS_MFA=true</code>). Configure TOTP before public launch.
+              </Notice>
+            )}
 
-          <Notice tone="info">
-            Issues isolated <code className="font-mono">__Host-ts_admin_session</code> (SameSite=Strict).
-          </Notice>
-
-          <Button variant="primary" type="submit" disabled={loading} className="w-full">
-            {loading ? 'Verifying MFA...' : 'Verify MFA & Sign In'}
-          </Button>
+            <Button variant="primary" type="submit" disabled={loading} className="w-full">
+              {loading ? 'Signing In...' : adminMfaBypass ? 'Sign In' : 'Verify MFA & Sign In'}
+            </Button>
           </form>
         )}
       </div>

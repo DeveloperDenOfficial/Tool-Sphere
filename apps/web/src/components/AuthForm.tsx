@@ -29,8 +29,8 @@ export function AuthForm({ initialDisplayName }: { readonly initialDisplayName: 
       const endpoint = mode === 'register' ? '/auth/register' : '/auth/login';
       const payload =
         mode === 'register'
-          ? { email, password, displayName, turnstileToken: 'dev-placeholder' }
-          : { email, password, turnstileToken: 'dev-placeholder' };
+          ? { email, password, displayName }
+          : { email, password };
 
       const res = await fetch(`${API_URL}${endpoint}`, {
         method: 'POST',
@@ -40,8 +40,13 @@ export function AuthForm({ initialDisplayName }: { readonly initialDisplayName: 
       });
 
       if (!res.ok) {
-        const errBody = (await res.json().catch(() => ({}))) as { message?: string };
-        throw new Error(errBody.message ?? `Authentication failed (${res.status})`);
+        const errBody = (await res.json().catch(() => ({}))) as {
+          message?: string | string[];
+          requestId?: string;
+        };
+        const msg = Array.isArray(errBody.message) ? errBody.message.join(', ') : errBody.message;
+        const base = msg || `Authentication failed (${res.status})`;
+        throw new Error(errBody.requestId ? `${base} (ref: ${errBody.requestId.slice(0, 8)})` : base);
       }
 
       router.push('/dashboard');

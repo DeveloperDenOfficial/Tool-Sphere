@@ -1,5 +1,5 @@
 import { LAUNCH_TOOL_METADATA } from '@toolsphere/tools';
-import { Badge, Button } from '@toolsphere/ui';
+import { Badge } from '@toolsphere/ui';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'Tool Registry' };
@@ -14,9 +14,9 @@ export default function AdminRegistryPage() {
             Canonical tool configurations. Arbitrary executable code in config is strictly prohibited.
           </p>
         </div>
-        <Button variant="primary" size="sm">
-          Sync Seed Catalog
-        </Button>
+        <Badge tone="teal" className="font-mono">
+          {LAUNCH_TOOL_METADATA.length} TOOLS
+        </Badge>
       </div>
 
       <div className="overflow-x-auto rounded-md border border-hairline bg-surface">

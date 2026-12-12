@@ -1,5 +1,6 @@
 import { Badge } from '@toolsphere/ui';
 import type { Metadata } from 'next';
+import { AdminAuditClient } from '@/components/AdminAuditClient';
 
 export const metadata: Metadata = { title: 'Audit Log & Support' };
 
@@ -16,10 +17,7 @@ export default function AdminAuditPage() {
         <Badge tone="teal">Append-Only</Badge>
       </div>
 
-      <div className="rounded-md border border-hairline bg-surface p-5 text-sm text-ink-muted">
-        Connect to <code className="font-mono text-ink-primary">api.toolsphere.app/api/v1</code> with an active{' '}
-        <code className="font-mono text-ink-primary">__Host-ts_admin_session</code> MFA session to stream live audit records.
-      </div>
+      <AdminAuditClient />
     </div>
   );
 }

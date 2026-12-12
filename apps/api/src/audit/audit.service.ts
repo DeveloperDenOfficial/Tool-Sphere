@@ -27,4 +27,21 @@ export class AuditService {
       },
     });
   }
+
+  async listRecent(limit = 50) {
+    const safeLimit = Math.min(Math.max(1, limit), 200);
+    return this.prisma.auditLog.findMany({
+      take: safeLimit,
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        actorId: true,
+        action: true,
+        entityType: true,
+        entityId: true,
+        ipAddress: true,
+        createdAt: true,
+      },
+    });
+  }
 }
