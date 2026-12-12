@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import type { ToolDefinition } from '../contract.js';
+import { defineTool, type AnyToolDefinition } from '../contract.js';
 
-export const percentageCalculatorTool: ToolDefinition = {
+export const percentageCalculatorTool = defineTool({
   canonicalId: 'calc.percentage',
   slug: 'percentage-calculator',
   name: 'Percentage Calculator',
@@ -26,9 +26,9 @@ export const percentageCalculatorTool: ToolDefinition = {
     if (a === 0) throw new Error('Base value cannot be zero for percent change.');
     return { result: Number((((b - a) / Math.abs(a)) * 100).toFixed(6)) };
   },
-};
+});
 
-export const loanEmiCalculatorTool: ToolDefinition = {
+export const loanEmiCalculatorTool = defineTool({
   canonicalId: 'calc.loan-emi',
   slug: 'loan-emi-calculator',
   name: 'Loan & EMI Calculator',
@@ -63,7 +63,7 @@ export const loanEmiCalculatorTool: ToolDefinition = {
       totalInterest: Number((totalPayment - principal).toFixed(2)),
     };
   },
-};
+});
 
 const LENGTH_TO_METERS: Record<string, number> = {
   m: 1,
@@ -75,7 +75,7 @@ const LENGTH_TO_METERS: Record<string, number> = {
   in: 0.0254,
 };
 
-export const unitConverterTool: ToolDefinition = {
+export const unitConverterTool = defineTool({
   canonicalId: 'calc.unit-converter',
   slug: 'unit-converter',
   name: 'Unit Converter',
@@ -97,9 +97,9 @@ export const unitConverterTool: ToolDefinition = {
     const meters = value * (LENGTH_TO_METERS[from] ?? 1);
     return { result: Number((meters / (LENGTH_TO_METERS[to] ?? 1)).toFixed(6)) };
   },
-};
+});
 
-export const colorConverterTool: ToolDefinition = {
+export const colorConverterTool = defineTool({
   canonicalId: 'calc.color-converter',
   slug: 'color-converter',
   name: 'Color Converter (HEX / RGB / HSL)',
@@ -145,9 +145,9 @@ export const colorConverterTool: ToolDefinition = {
       hsl: `hsl(${Math.round(h * 360)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`,
     };
   },
-};
+});
 
-export const CALCULATOR_TOOLS: readonly ToolDefinition[] = [
+export const CALCULATOR_TOOLS: readonly AnyToolDefinition[] = [
   percentageCalculatorTool,
   loanEmiCalculatorTool,
   unitConverterTool,

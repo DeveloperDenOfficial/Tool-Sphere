@@ -1,10 +1,10 @@
 import { degrees, PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import { z } from 'zod';
-import { defineTool, type ToolDefinition } from '../contract.js';
+import { defineTool } from '../contract.js';
 
 const BytesSchema = z.custom<Uint8Array>((v) => v instanceof Uint8Array);
 
-export const mergePdfTool: ToolDefinition = {
+export const mergePdfTool = defineTool({
   canonicalId: 'pdf.merge',
   slug: 'merge-pdf',
   name: 'Merge PDF',
@@ -28,7 +28,7 @@ export const mergePdfTool: ToolDefinition = {
     const pdf = await merged.save();
     return { pdf, pageCount: merged.getPageCount() };
   },
-};
+});
 
 export const splitPdfTool = defineTool({
   canonicalId: 'pdf.split',
@@ -59,7 +59,7 @@ export const splitPdfTool = defineTool({
   },
 });
 
-export const compressPdfTool: ToolDefinition = {
+export const compressPdfTool = defineTool({
   canonicalId: 'pdf.compress',
   slug: 'compress-pdf',
   name: 'Compress PDF',
@@ -78,7 +78,7 @@ export const compressPdfTool: ToolDefinition = {
     const pdf = await doc.save({ useObjectStreams: true });
     return { pdf, originalBytes: file.byteLength, outputBytes: pdf.byteLength };
   },
-};
+});
 
 export const rotateReorderPdfTool = defineTool({
   canonicalId: 'pdf.rotate-reorder',
@@ -114,7 +114,7 @@ export const rotateReorderPdfTool = defineTool({
   },
 });
 
-export const imagesToPdfTool: ToolDefinition = {
+export const imagesToPdfTool = defineTool({
   canonicalId: 'pdf.images-to-pdf',
   slug: 'images-to-pdf',
   name: 'Images to PDF',
@@ -147,7 +147,7 @@ export const imagesToPdfTool: ToolDefinition = {
     }
     return { pdf: await doc.save(), pageCount: doc.getPageCount() };
   },
-};
+});
 
 export const watermarkPdfTool = defineTool({
   canonicalId: 'pdf.watermark',

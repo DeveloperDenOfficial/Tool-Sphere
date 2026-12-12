@@ -119,7 +119,7 @@ describe('Text, Calculator, SEO & Productivity tools', () => {
     const color = await colorConverterTool.run({ hex: '#E5461E' });
     expect(color.rgb).toBe('rgb(229, 70, 30)');
 
-    const serp = await serpPreviewTool.run({ title: 'Tool Sphere', description: 'Precision tools' });
+    const serp = await serpPreviewTool.run({ title: 'Tool Sphere', description: 'Precision tools', url: 'https://toolsphere.app/' });
     expect(serp.titleTruncated).toBe(false);
 
     const robots = await robotsSitemapValidatorTool.run({ kind: 'robots', content: 'User-agent: *\nDisallow: /admin' });

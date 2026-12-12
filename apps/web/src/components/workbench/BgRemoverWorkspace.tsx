@@ -240,7 +240,7 @@ export function BgRemoverWorkspace({ file, onResultReady, onError }: BgRemoverWo
         device: device === 'webgpu' ? 'gpu' : 'cpu',
         proxyToWorker: true,
         output: { format: 'image/png', quality: 1 },
-        progress: (key, current, total) => {
+        progress: (key: string, current: number, total: number) => {
           const pct = total > 0 ? Math.min(99, Math.round((current / total) * 100)) : 30;
           setProgressPct(pct);
           setProgressText(

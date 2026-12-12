@@ -1,6 +1,6 @@
 import { PLAN_FILE_LIMITS } from '@toolsphere/types';
 import { z } from 'zod';
-import { defineTool, type ToolDefinition } from '../contract.js';
+import { defineTool } from '../contract.js';
 
 export function assertImageWithinLimits(params: {
   readonly byteLength: number;
@@ -47,7 +47,7 @@ async function renderCanvasBlob(
 
 const BlobSchema = z.custom<Blob>((v) => typeof Blob !== 'undefined' && v instanceof Blob);
 
-export const compressImageTool: ToolDefinition = {
+export const compressImageTool = defineTool({
   canonicalId: 'image.compress',
   slug: 'compress-image',
   name: 'Compress Image',
@@ -69,9 +69,9 @@ export const compressImageTool: ToolDefinition = {
     const res = await renderCanvasBlob(file, mime, quality);
     return { file: res.blob, width: res.width, height: res.height };
   },
-};
+});
 
-export const resizeImageTool: ToolDefinition = {
+export const resizeImageTool = defineTool({
   canonicalId: 'image.resize',
   slug: 'resize-image',
   name: 'Resize Image',
@@ -94,9 +94,9 @@ export const resizeImageTool: ToolDefinition = {
     const res = await renderCanvasBlob(file, mime, 0.92, { width, height });
     return { file: res.blob, width: res.width, height: res.height };
   },
-};
+});
 
-export const convertImageTool: ToolDefinition = {
+export const convertImageTool = defineTool({
   canonicalId: 'image.convert',
   slug: 'convert-image-format',
   name: 'Convert Image Format',
@@ -118,9 +118,9 @@ export const convertImageTool: ToolDefinition = {
     const res = await renderCanvasBlob(file, targetMime, quality);
     return { file: res.blob, width: res.width, height: res.height };
   },
-};
+});
 
-export const cropImageTool: ToolDefinition = {
+export const cropImageTool = defineTool({
   canonicalId: 'image.crop',
   slug: 'crop-image',
   name: 'Crop Image',
@@ -149,9 +149,9 @@ export const cropImageTool: ToolDefinition = {
     });
     return { file: res.blob, width: res.width, height: res.height };
   },
-};
+});
 
-export const stripExifTool: ToolDefinition = {
+export const stripExifTool = defineTool({
   canonicalId: 'image.strip-exif',
   slug: 'strip-exif-metadata',
   name: 'Strip EXIF Metadata',
@@ -172,7 +172,7 @@ export const stripExifTool: ToolDefinition = {
     const res = await renderCanvasBlob(file, mime, 0.95);
     return { file: res.blob, width: res.width, height: res.height };
   },
-};
+});
 
 export const watermarkImageTool = defineTool({
   canonicalId: 'image.watermark',

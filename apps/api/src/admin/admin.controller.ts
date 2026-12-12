@@ -67,7 +67,7 @@ const UpdatePlanSchema = z.object({
   monthlyPriceMinor: z.number().int().min(0).optional(),
   annualPriceMinor: z.number().int().min(0).optional(),
   isActive: z.boolean().optional(),
-  limitsJson: z.record(z.unknown()).optional(),
+  limitsJson: z.record(z.string(), z.unknown()).optional(),
 });
 
 const UpdateTicketSchema = z.object({

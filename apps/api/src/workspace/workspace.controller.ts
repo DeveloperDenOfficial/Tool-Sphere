@@ -23,7 +23,7 @@ const RecordExecutionSchema = z.object({
 const CreateSavedItemSchema = z.object({
   toolSlug: z.string().min(2).max(120),
   title: z.string().trim().min(1).max(140),
-  payload: z.record(z.unknown()),
+  payload: z.record(z.string(), z.unknown()),
   isFavorite: z.boolean().optional(),
 });
 

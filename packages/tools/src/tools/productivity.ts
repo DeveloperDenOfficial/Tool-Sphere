@@ -1,8 +1,8 @@
 import QRCode from 'qrcode';
 import { z } from 'zod';
-import type { ToolDefinition } from '../contract.js';
+import { defineTool, type AnyToolDefinition } from '../contract.js';
 
-export const passwordGeneratorTool: ToolDefinition = {
+export const passwordGeneratorTool = defineTool({
   canonicalId: 'prod.password-generator',
   slug: 'secure-password-generator',
   name: 'Secure Password Generator',
@@ -31,9 +31,9 @@ export const passwordGeneratorTool: ToolDefinition = {
     }
     return { password };
   },
-};
+});
 
-export const qrGeneratorTool: ToolDefinition = {
+export const qrGeneratorTool = defineTool({
   canonicalId: 'prod.qr-generator',
   slug: 'qr-code-generator',
   name: 'QR Code Generator',
@@ -54,9 +54,9 @@ export const qrGeneratorTool: ToolDefinition = {
     const svg = await QRCode.toString(content, { type: 'svg', margin });
     return { svg };
   },
-};
+});
 
-export const PRODUCTIVITY_TOOLS: readonly ToolDefinition[] = [
+export const PRODUCTIVITY_TOOLS: readonly AnyToolDefinition[] = [
   passwordGeneratorTool,
   qrGeneratorTool,
 ];

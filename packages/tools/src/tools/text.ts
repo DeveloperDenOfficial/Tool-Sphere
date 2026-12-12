@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { defineTool, type ToolDefinition } from '../contract.js';
+import { defineTool } from '../contract.js';
 
 export const wordCounterTool = defineTool({
   canonicalId: 'text.word-counter',
@@ -83,7 +83,7 @@ export const caseConverterTool = defineTool({
   },
 });
 
-export const slugGeneratorTool: ToolDefinition = {
+export const slugGeneratorTool = defineTool({
   canonicalId: 'text.slug-generator',
   slug: 'slug-generator',
   name: 'Slug Generator',
@@ -106,9 +106,9 @@ export const slugGeneratorTool: ToolDefinition = {
       .replace(new RegExp(`^${separator}+|${separator}+$`, 'g'), '');
     return { slug };
   },
-};
+});
 
-export const markdownPreviewTool: ToolDefinition = {
+export const markdownPreviewTool = defineTool({
   canonicalId: 'text.markdown-preview',
   slug: 'markdown-live-preview',
   name: 'Markdown Live Preview',
@@ -136,7 +136,7 @@ export const markdownPreviewTool: ToolDefinition = {
       .replace(/`([^`]+)`/g, '<code>$1</code>');
     return { html };
   },
-};
+});
 
 export const TEXT_TOOLS = [
   wordCounterTool,

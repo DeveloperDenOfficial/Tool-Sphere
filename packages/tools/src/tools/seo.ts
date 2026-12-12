@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { defineTool, type ToolDefinition } from '../contract.js';
+import { defineTool } from '../contract.js';
 
-export const serpPreviewTool: ToolDefinition = {
+export const serpPreviewTool = defineTool({
   canonicalId: 'seo.serp-preview',
   slug: 'serp-snippet-preview',
   name: 'SERP Snippet Preview',
@@ -32,9 +32,9 @@ export const serpPreviewTool: ToolDefinition = {
       descriptionTruncated: description.length > 160,
     };
   },
-};
+});
 
-export const metaTagGeneratorTool: ToolDefinition = {
+export const metaTagGeneratorTool = defineTool({
   canonicalId: 'seo.meta-tag-generator',
   slug: 'meta-tag-generator',
   name: 'Meta Tag Generator',
@@ -65,7 +65,7 @@ export const metaTagGeneratorTool: ToolDefinition = {
     if (canonicalUrl) lines.push(`<link rel="canonical" href="${esc(canonicalUrl)}" />`);
     return { html: lines.join('\n') };
   },
-};
+});
 
 export const robotsSitemapValidatorTool = defineTool({
   canonicalId: 'seo.robots-sitemap-validator',
@@ -112,7 +112,7 @@ export const robotsSitemapValidatorTool = defineTool({
   },
 });
 
-export const utmBuilderTool: ToolDefinition = {
+export const utmBuilderTool = defineTool({
   canonicalId: 'seo.utm-builder',
   slug: 'utm-link-builder',
   name: 'UTM Link Builder',
@@ -142,7 +142,7 @@ export const utmBuilderTool: ToolDefinition = {
     if (content) parsed.searchParams.set('utm_content', content);
     return { url: parsed.toString() };
   },
-};
+});
 
 export const sitemapGeneratorTool = defineTool({
   canonicalId: 'seo.sitemap-generator',

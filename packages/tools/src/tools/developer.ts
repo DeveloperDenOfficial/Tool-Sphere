@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { defineTool, type ToolDefinition } from '../contract.js';
+import { defineTool } from '../contract.js';
 
-export const jsonFormatterTool: ToolDefinition = {
+export const jsonFormatterTool = defineTool({
   canonicalId: 'dev.json-formatter',
   slug: 'json-formatter',
   name: 'JSON Formatter & Validator',
@@ -28,9 +28,9 @@ export const jsonFormatterTool: ToolDefinition = {
     const output = mode === 'minify' ? JSON.stringify(parsed) : JSON.stringify(parsed, null, indent);
     return { valid: true, output, byteLength: new TextEncoder().encode(output).byteLength };
   },
-};
+});
 
-export const base64Tool: ToolDefinition = {
+export const base64Tool = defineTool({
   canonicalId: 'dev.base64',
   slug: 'base64-encode-decode',
   name: 'Base64 Encode & Decode',
@@ -58,9 +58,9 @@ export const base64Tool: ToolDefinition = {
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     return { output: new TextDecoder().decode(bytes) };
   },
-};
+});
 
-export const urlEncodeTool: ToolDefinition = {
+export const urlEncodeTool = defineTool({
   canonicalId: 'dev.url-encode',
   slug: 'url-encode-decode',
   name: 'URL Encode & Decode',
@@ -77,7 +77,7 @@ export const urlEncodeTool: ToolDefinition = {
   run({ text, action }) {
     return { output: action === 'encode' ? encodeURIComponent(text) : decodeURIComponent(text) };
   },
-};
+});
 
 function md5Hex(input: string): string {
   // Compact RFC 1321 MD5 for browser + Node parity
@@ -128,7 +128,7 @@ function md5Hex(input: string): string {
     .join('');
 }
 
-export const hashGeneratorTool: ToolDefinition = {
+export const hashGeneratorTool = defineTool({
   canonicalId: 'dev.hash-generator',
   slug: 'hash-generator',
   name: 'Hash Generator (MD5 / SHA)',
@@ -155,9 +155,9 @@ export const hashGeneratorTool: ToolDefinition = {
       .join('');
     return { algorithm, hex };
   },
-};
+});
 
-export const jwtDecoderTool: ToolDefinition = {
+export const jwtDecoderTool = defineTool({
   canonicalId: 'dev.jwt-decoder',
   slug: 'jwt-decoder',
   name: 'JWT Decoder',
@@ -171,8 +171,8 @@ export const jwtDecoderTool: ToolDefinition = {
   synonyms: ['json web token', 'jwt inspector'],
   inputSchema: z.object({ token: z.string().min(5) }),
   outputSchema: z.object({
-    header: z.record(z.unknown()),
-    payload: z.record(z.unknown()),
+    header: z.record(z.string(), z.unknown()),
+    payload: z.record(z.string(), z.unknown()),
     signature: z.string(),
   }),
   run({ token }) {
@@ -191,7 +191,7 @@ export const jwtDecoderTool: ToolDefinition = {
       signature: parts[2] ?? '',
     };
   },
-};
+});
 
 export const regexTesterTool = defineTool({
   canonicalId: 'dev.regex-tester',
@@ -230,7 +230,7 @@ export const regexTesterTool = defineTool({
   },
 });
 
-export const uuidGeneratorTool: ToolDefinition = {
+export const uuidGeneratorTool = defineTool({
   canonicalId: 'dev.uuid-generator',
   slug: 'uuid-generator',
   name: 'UUID Generator',
@@ -247,9 +247,9 @@ export const uuidGeneratorTool: ToolDefinition = {
   run({ count }) {
     return { uuids: Array.from({ length: count }, () => globalThis.crypto.randomUUID()) };
   },
-};
+});
 
-export const timestampConverterTool: ToolDefinition = {
+export const timestampConverterTool = defineTool({
   canonicalId: 'dev.timestamp-converter',
   slug: 'timestamp-converter',
   name: 'Timestamp Converter',
@@ -280,9 +280,9 @@ export const timestampConverterTool: ToolDefinition = {
       epochMs: date.getTime(),
     };
   },
-};
+});
 
-export const cronExplainerTool: ToolDefinition = {
+export const cronExplainerTool = defineTool({
   canonicalId: 'dev.cron-explainer',
   slug: 'cron-explainer',
   name: 'Cron Expression Explainer',
@@ -303,7 +303,7 @@ export const cronExplainerTool: ToolDefinition = {
     const summary = `Minute: ${min}, Hour: ${hour}, Day of month: ${dom}, Month: ${month}, Day of week: ${dow}`;
     return { valid: true, summary, fields };
   },
-};
+});
 
 export const textDiffTool = defineTool({
   canonicalId: 'dev.text-diff',

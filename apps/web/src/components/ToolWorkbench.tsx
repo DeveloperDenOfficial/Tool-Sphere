@@ -727,19 +727,19 @@ function StandardToolWorkbench({ tool }: ToolWorkbenchProps) {
           break;
         }
         case 'calc.unit-converter': {
-          const parsed = JSON.parse(input) as { value: number; from: string; to: string };
+          const parsed = unitConverterTool.inputSchema.parse(JSON.parse(input));
           const res = await unitConverterTool.run(parsed);
           setOutput(JSON.stringify(res, null, 2));
           break;
         }
         case 'seo.serp-preview': {
-          const parsed = JSON.parse(input) as { title: string; description: string; url?: string };
+          const parsed = serpPreviewTool.inputSchema.parse(JSON.parse(input));
           const res = await serpPreviewTool.run(parsed);
           setOutput(JSON.stringify(res, null, 2));
           break;
         }
         case 'seo.meta-tag-generator': {
-          const parsed = JSON.parse(input) as { title: string; description: string; canonicalUrl?: string; robots?: string };
+          const parsed = metaTagGeneratorTool.inputSchema.parse(JSON.parse(input));
           const res = await metaTagGeneratorTool.run(parsed);
           setOutput(res.html);
           break;
