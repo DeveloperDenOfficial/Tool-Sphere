@@ -41,12 +41,12 @@ import {
 } from '../index.js';
 
 describe('Launch Tool Catalog integrity', () => {
-  it('registers all 52 Phase 1+2 tools with unique canonicalIds and slugs', () => {
-    expect(LAUNCH_TOOLS.length).toBe(52);
+  it('registers all 53 Phase 1+2 tools with unique canonicalIds and slugs', () => {
+    expect(LAUNCH_TOOLS.length).toBe(53);
     const ids = new Set(LAUNCH_TOOLS.map((t) => t.canonicalId));
     const slugs = new Set(LAUNCH_TOOLS.map((t) => t.slug));
-    expect(ids.size).toBe(52);
-    expect(slugs.size).toBe(52);
+    expect(ids.size).toBe(53);
+    expect(slugs.size).toBe(53);
   });
 });
 

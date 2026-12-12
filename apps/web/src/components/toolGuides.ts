@@ -23,6 +23,8 @@ const TOOL_GUIDES: Record<string, string> = {
     'Wipe hidden author names, software versions, and edit dates from a PDF before sending it publicly.',
 
   // Image Tools
+  'remove-background':
+    'Remove backgrounds at full original resolution—free and 100% private in your browser. Swap in solid colors, portrait blur, or touch up edges with the built-in brush.',
   'compress-image':
     'Make photos and graphics much smaller without ruining how they look. Compare the original and compressed image side by side.',
   'resize-image':

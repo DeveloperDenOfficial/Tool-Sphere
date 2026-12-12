@@ -50,7 +50,8 @@ import {
   type ToolMetadata,
 } from '@toolsphere/tools';
 import { Badge, Button, Notice } from '@toolsphere/ui';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { BgRemoverWorkspace } from './workbench/BgRemoverWorkspace';
 import { CodeEditor, type CodeLanguage } from './workbench/CodeEditor';
 import { BeforeAfterCompare, InteractiveRegionSelector } from './workbench/ImageVisualWorkspace';
 import { deepCompressPdf, PdfPageSelector } from './workbench/PdfVisualWorkspace';
@@ -271,6 +272,25 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
       return next;
     });
   }
+
+  const isBgRemover = tool.canonicalId === 'image.remove-bg';
+
+  const handleBgResultReady = useCallback(
+    (blob: Blob, filename: string, summary: string) => {
+      setDownloadBlob({ blob, filename });
+      if (files[0]) {
+        setSizeStats({ beforeBytes: files[0].size, afterBytes: blob.size });
+      }
+      setOutput(summary);
+      setStatus('complete');
+    },
+    [files],
+  );
+
+  const handleBgError = useCallback((msg: string) => {
+    setErrorMsg(msg);
+    setStatus('error');
+  }, []);
 
   function handleReset() {
     setFiles([]);
@@ -716,9 +736,11 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
                 : 'Browser-only · No upload'}
           </Badge>
           {isFileTool ? <Badge className="font-mono">Max {maxMb} MB · Free</Badge> : null}
-          <Button variant="primary" onClick={handleRun} disabled={status === 'running'} className="hidden sm:inline-flex">
-            {status === 'running' ? 'Running...' : `Run ${tool.name}`}
-          </Button>
+          {!isBgRemover ? (
+            <Button variant="primary" onClick={handleRun} disabled={status === 'running'} className="hidden sm:inline-flex">
+              {status === 'running' ? 'Running...' : `Run ${tool.name}`}
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -860,6 +882,22 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
           <p className="font-mono text-xs text-ink-muted">
             {tool.categorySlug === 'pdf-document' ? 'PDF' : 'Image'} up to {maxMb} MB · Processed locally in your browser
           </p>
+        </div>
+      ) : isBgRemover && files[0] ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-surface px-4 py-3">
+            <span className="font-mono text-xs text-ink-primary">
+              {files[0].name} ({formatBytes(files[0].size)})
+            </span>
+            <Button size="sm" onClick={handleReset}>
+              Upload Another Image
+            </Button>
+          </div>
+          <BgRemoverWorkspace
+            file={files[0]}
+            onResultReady={handleBgResultReady}
+            onError={handleBgError}
+          />
         </div>
       ) : (
         <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-hairline bg-surface lg:grid-cols-2">

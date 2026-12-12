@@ -18,26 +18,31 @@ export function AdminLoginForm() {
   const [totpCode, setTotpCode] = useState('');
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(true);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`${API_URL}/auth/admin/bootstrap-status`, { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : { needsBootstrap: false }))
-      .then((data: { needsBootstrap?: boolean }) => {
-        if (!cancelled) setNeedsBootstrap(Boolean(data.needsBootstrap));
-      })
-      .catch(() => {
-        if (!cancelled) setNeedsBootstrap(false);
-      })
-      .finally(() => {
-        if (!cancelled) setCheckingStatus(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+  const checkBootstrapStatus = React.useCallback(async () => {
+    setCheckingStatus(true);
+    setStatusError(null);
+    try {
+      const res = await fetch(`${API_URL}/auth/admin/bootstrap-status`, { credentials: 'include' });
+      if (!res.ok) {
+        throw new Error(`API returned ${res.status}. Deploy the latest API changes to enable Master Admin setup.`);
+      }
+      const data = (await res.json()) as { needsBootstrap?: boolean };
+      setNeedsBootstrap(Boolean(data.needsBootstrap));
+    } catch (err) {
+      setNeedsBootstrap(false);
+      setStatusError(err instanceof Error ? err.message : 'Unable to reach API to check admin setup status.');
+    } finally {
+      setCheckingStatus(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void checkBootstrapStatus();
+  }, [checkBootstrapStatus]);
 
   async function handleBootstrap(e: React.FormEvent) {
     e.preventDefault();
@@ -111,6 +116,19 @@ export function AdminLoginForm() {
         </div>
 
         {error ? <Notice tone="error" title="Error">{error}</Notice> : null}
+        {statusError ? (
+          <Notice
+            tone="error"
+            title="Bootstrap check failed"
+            action={
+              <Button size="sm" onClick={() => void checkBootstrapStatus()}>
+                Retry
+              </Button>
+            }
+          >
+            {statusError}
+          </Notice>
+        ) : null}
 
         {checkingStatus ? (
           <div className="py-6 text-center font-mono text-xs text-ink-muted">

@@ -12,12 +12,12 @@ interface SearchIndexProps {
 }
 
 const POPULAR_SLUGS = [
+  'remove-background',
   'merge-pdf',
   'compress-pdf',
   'compress-image',
   'json-formatter',
   'ai-text-summarizer',
-  'qr-code-generator',
 ] as const;
 
 const RECENT_STORAGE_KEY = 'ts-recent-tool-slugs';

@@ -276,7 +276,28 @@ export const svgToPngTool = defineTool({
   },
 });
 
+export const removeBackgroundTool = defineTool({
+  canonicalId: 'image.remove-bg',
+  slug: 'remove-background',
+  name: 'AI Background Remover',
+  shortDescription: 'Remove photo backgrounds at full resolution locally via WebGPU/WASM AI—with background studio & refine brush.',
+  categorySlug: 'image-photography',
+  classification: 'BUILT_IN',
+  executionMethod: 'BROWSER',
+  accessTier: 'FREE',
+  version: '1.0.0',
+  tags: ['image', 'background', 'remove bg', 'ai', 'transparent', 'cutout'],
+  synonyms: ['remove.bg alternative', 'bg remover', 'transparent background'],
+  inputSchema: z.object({ file: BlobSchema }),
+  outputSchema: z.object({ file: BlobSchema, width: z.number(), height: z.number() }),
+  async run({ file }) {
+    // Client execution is handled by BgRemoverWorkspace in apps/web using @imgly/background-removal
+    return { file, width: 0, height: 0 };
+  },
+});
+
 export const IMAGE_TOOLS = [
+  removeBackgroundTool,
   compressImageTool,
   resizeImageTool,
   convertImageTool,
