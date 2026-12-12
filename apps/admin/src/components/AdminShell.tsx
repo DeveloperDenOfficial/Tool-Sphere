@@ -15,6 +15,8 @@ interface AdminSessionUser {
   readonly email: string;
   readonly displayName: string;
   readonly mfaVerified: boolean;
+  readonly roleCode?: string;
+  readonly permissions?: readonly string[];
 }
 
 interface NavAlertSummary {
@@ -28,6 +30,7 @@ interface NavItem {
   readonly label: string;
   readonly section: 'Platform' | 'Content & Billing' | 'Operations' | 'System Settings';
   readonly badgeKey?: 'openTickets';
+  readonly roles?: readonly string[];
   readonly icon: React.ReactNode;
 }
 
@@ -167,6 +170,7 @@ const NAV_ITEMS: readonly NavItem[] = [
     href: '/settings/api-keys',
     label: 'API Keys Vault',
     section: 'System Settings',
+    roles: ['SUPER_ADMIN', 'PLATFORM_ADMIN'],
     icon: (
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="7.5" cy="15.5" r="5.5" />
@@ -179,6 +183,7 @@ const NAV_ITEMS: readonly NavItem[] = [
     href: '/settings/variables',
     label: 'Variables & Flags',
     section: 'System Settings',
+    roles: ['SUPER_ADMIN', 'PLATFORM_ADMIN'],
     icon: (
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <line x1="4" x2="20" y1="6" y2="6" />
@@ -372,14 +377,21 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
         </div>
 
         <nav aria-label="Admin navigation" className="space-y-5 px-2.5">
-          {SECTIONS.map((section) => (
-            <div key={section} className="space-y-1">
-              {!isCompact ? (
-                <div className="px-3 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-                  {section}
-                </div>
-              ) : null}
-              {NAV_ITEMS.filter((i) => i.section === section).map((item) => {
+          {SECTIONS.map((section) => {
+            const visibleItems = NAV_ITEMS.filter(
+              (i) =>
+                i.section === section &&
+                (!i.roles || !adminUser?.roleCode || i.roles.includes(adminUser.roleCode)),
+            );
+            if (visibleItems.length === 0) return null;
+            return (
+              <div key={section} className="space-y-1">
+                {!isCompact ? (
+                  <div className="px-3 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                    {section}
+                  </div>
+                ) : null}
+                {visibleItems.map((item) => {
                 const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
                 const badgeCount = item.badgeKey === 'openTickets' ? alerts.openTickets : 0;
                 return (
@@ -407,8 +419,9 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
                   </Link>
                 );
               })}
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </nav>
       </div>
 

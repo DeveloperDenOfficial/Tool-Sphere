@@ -44,4 +44,39 @@ export class AuditService {
       },
     });
   }
+
+  async listPaginated(params: {
+    page?: number;
+    pageSize?: number;
+    action?: string | undefined;
+    entityType?: string | undefined;
+  }) {
+    const page = Math.max(1, params.page ?? 1);
+    const pageSize = Math.min(Math.max(1, params.pageSize ?? 10), 50);
+    const where: Prisma.AuditLogWhereInput = {
+      ...(params.action ? { action: { contains: params.action.trim(), mode: 'insensitive' } } : {}),
+      ...(params.entityType ? { entityType: params.entityType.trim() } : {}),
+    };
+
+    const [logs, total] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        where,
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          actorId: true,
+          action: true,
+          entityType: true,
+          entityId: true,
+          ipAddress: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.auditLog.count({ where }),
+    ]);
+
+    return { logs, total, page, pageSize };
+  }
 }

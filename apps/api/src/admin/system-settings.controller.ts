@@ -14,6 +14,7 @@ import {
   AdminAuthGuard,
   type AuthenticatedRequest,
   RequirePermissions,
+  RequireRoles,
 } from '../identity/auth.guard.js';
 import {
   PlatformVariablesSchema,
@@ -37,6 +38,7 @@ export class SystemSettingsController {
   }
 
   @Put('variables')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
   @RequirePermissions('configure')
   updateVariables(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
     const parsed = PlatformVariablesSchema.safeParse(body);
@@ -45,12 +47,14 @@ export class SystemSettingsController {
   }
 
   @Get('vault')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
   @RequirePermissions('configure')
   listVault() {
     return this.settings.listVaultKeys();
   }
 
   @Put('vault/:key')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
   @RequirePermissions('configure')
   setVaultKey(
     @Param('key') key: string,
@@ -63,6 +67,7 @@ export class SystemSettingsController {
   }
 
   @Delete('vault/:key')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
   @RequirePermissions('configure')
   clearVaultKey(@Param('key') key: string, @Req() req: AuthenticatedRequest) {
     return this.settings.setVaultKey(key, null, req.principal!.userId, req.ip);
@@ -75,6 +80,7 @@ export class SystemSettingsController {
   }
 
   @Put('seo')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
   @RequirePermissions('configure')
   updateSeoConfig(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
     const parsed = SeoConfigSchema.safeParse(body);

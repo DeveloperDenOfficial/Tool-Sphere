@@ -22,6 +22,8 @@ export interface AuthenticatedPrincipal {
   readonly displayName: string;
   readonly personalWorkspaceId: string;
   readonly mfaVerified: boolean;
+  readonly roleCode?: string;
+  readonly permissions?: readonly string[];
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -31,6 +33,17 @@ export interface AuthenticatedRequest extends Request {
 export const REQUIRE_PERMISSIONS_KEY = 'require_permissions';
 export const RequirePermissions = (...permissions: string[]) =>
   SetMetadata(REQUIRE_PERMISSIONS_KEY, permissions);
+
+export const REQUIRE_ROLES_KEY = 'require_roles';
+export const RequireRoles = (...roles: string[]) => SetMetadata(REQUIRE_ROLES_KEY, roles);
+
+export function isAdminMfaBypassEnabled(): boolean {
+  if (process.env.ADMIN_BYPASS_MFA !== 'true') return false;
+  if (process.env.NODE_ENV === 'production') {
+    return process.env.ALLOW_PROD_MFA_BYPASS === 'true';
+  }
+  return true;
+}
 
 export const ALLOW_UNVERIFIED_MFA_KEY = 'allow_unverified_mfa';
 export const AllowUnverifiedMfa = () => SetMetadata(ALLOW_UNVERIFIED_MFA_KEY, true);
@@ -171,7 +184,7 @@ export class AdminAuthGuard implements CanActivate {
       },
     });
 
-    const allowWithoutMfa = process.env.ADMIN_BYPASS_MFA === 'true';
+    const allowWithoutMfa = isAdminMfaBypassEnabled();
     const allowPendingMfaSetup =
       this.reflector.getAllAndOverride<boolean>(ALLOW_UNVERIFIED_MFA_KEY, [
         context.getHandler(),
@@ -193,6 +206,20 @@ export class AdminAuthGuard implements CanActivate {
       throw new UnauthorizedException('Admin session required');
     }
 
+    const roleCode = session.user.adminUser.role.code;
+    const permissionCodes = session.user.adminUser.role.permissions.map((rp) => rp.permission.code);
+    const granted = new Set(permissionCodes);
+
+    const requiredRoles =
+      this.reflector.getAllAndOverride<string[]>(REQUIRE_ROLES_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? [];
+
+    if (requiredRoles.length > 0 && !requiredRoles.includes(roleCode)) {
+      throw new ForbiddenException(`Admin role ${roleCode} is not authorized for this operation`);
+    }
+
     const requiredPerms =
       this.reflector.getAllAndOverride<string[]>(REQUIRE_PERMISSIONS_KEY, [
         context.getHandler(),
@@ -200,9 +227,6 @@ export class AdminAuthGuard implements CanActivate {
       ]) ?? [];
 
     if (requiredPerms.length > 0) {
-      const granted = new Set(
-        session.user.adminUser.role.permissions.map((rp) => rp.permission.code),
-      );
       for (const perm of requiredPerms) {
         if (!granted.has(perm)) {
           throw new ForbiddenException(`Missing admin permission: ${perm}`);
@@ -218,6 +242,8 @@ export class AdminAuthGuard implements CanActivate {
       displayName: session.user.displayName,
       personalWorkspaceId: personalWorkspace?.id ?? '',
       mfaVerified: session.mfaVerified,
+      roleCode,
+      permissions: permissionCodes,
     };
     return true;
   }

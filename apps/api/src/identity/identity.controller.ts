@@ -21,6 +21,7 @@ import {
   AllowUnverifiedMfa,
   AuthGuard,
   type AuthenticatedRequest,
+  isAdminMfaBypassEnabled,
   WB_HINT_COOKIE,
   WEB_SESSION_COOKIE,
 } from './auth.guard.js';
@@ -29,6 +30,12 @@ import { IdentityService } from './identity.service.js';
 
 const AdminLoginSchema = LoginRequestSchema.extend({
   totpCode: TotpVerifyRequestSchema.shape.code.optional().or(z.literal('')),
+  recoveryCode: z.string().trim().min(6).max(32).optional().or(z.literal('')),
+});
+
+const AdminChangePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: z.string().min(12).max(128),
 });
 
 const BootstrapAdminSchema = z.object({
@@ -85,7 +92,7 @@ export class IdentityController {
     return {
       turnstileEnabled: turnstileConfigured && Boolean(turnstileSiteKey),
       turnstileSiteKey,
-      adminMfaBypass: process.env.ADMIN_BYPASS_MFA === 'true',
+      adminMfaBypass: isAdminMfaBypassEnabled(),
     };
   }
 
@@ -173,6 +180,7 @@ export class IdentityController {
       {
         ...parsed.data,
         ...(parsed.data.totpCode ? { totpCode: parsed.data.totpCode } : {}),
+        ...(parsed.data.recoveryCode ? { recoveryCode: parsed.data.recoveryCode } : {}),
       },
       {
         ...(req.ip ? { ipAddress: req.ip } : {}),
@@ -191,7 +199,7 @@ export class IdentityController {
 
     return {
       user: result.user,
-      mfaSetupRequired: process.env.ADMIN_BYPASS_MFA !== 'true',
+      mfaSetupRequired: !isAdminMfaBypassEnabled(),
     };
   }
 
@@ -290,6 +298,42 @@ export class IdentityController {
       parsed.data.code,
       req.principal!.sessionId,
     );
+  }
+
+  @Post('admin/mfa/recovery-codes')
+  @UseGuards(AdminAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async adminRegenerateRecoveryCodes(@Req() req: AuthenticatedRequest) {
+    return this.identity.regenerateRecoveryCodes(req.principal!.userId);
+  }
+
+  @Post('admin/password')
+  @UseGuards(AdminAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async adminChangePassword(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = AdminChangePasswordSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten());
+    }
+    return this.identity.changeAdminPassword(
+      req.principal!.userId,
+      parsed.data.currentPassword,
+      parsed.data.newPassword,
+      req.principal!.sessionId,
+    );
+  }
+
+  @Get('admin/sessions')
+  @UseGuards(AdminAuthGuard)
+  async listAdminSessions(@Req() req: AuthenticatedRequest) {
+    const sessions = await this.identity.listActiveSessions(req.principal!.userId);
+    return { sessions, currentSessionId: req.principal!.sessionId };
+  }
+
+  @Delete('admin/sessions/:id')
+  @UseGuards(AdminAuthGuard)
+  async revokeAdminSession(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.identity.revokeSessionById(req.principal!.userId, id);
   }
 
   @Get('me')

@@ -9,9 +9,24 @@ export class AuditController {
   @Get('logs')
   @UseGuards(AdminAuthGuard)
   @RequirePermissions('view')
-  async listLogs(@Query('limit') limitRaw?: string) {
-    const limit = limitRaw ? Number.parseInt(limitRaw, 10) : 50;
-    const logs = await this.audit.listRecent(Number.isFinite(limit) ? limit : 50);
-    return { logs };
+  async listLogs(
+    @Query('page') pageRaw?: string,
+    @Query('pageSize') pageSizeRaw?: string,
+    @Query('limit') limitRaw?: string,
+    @Query('action') action?: string,
+    @Query('entityType') entityType?: string,
+  ) {
+    const page = pageRaw ? Number.parseInt(pageRaw, 10) : 1;
+    const pageSize = pageSizeRaw
+      ? Number.parseInt(pageSizeRaw, 10)
+      : limitRaw
+        ? Number.parseInt(limitRaw, 10)
+        : 10;
+    return this.audit.listPaginated({
+      page: Number.isFinite(page) ? page : 1,
+      pageSize: Number.isFinite(pageSize) ? pageSize : 10,
+      action,
+      entityType,
+    });
   }
 }

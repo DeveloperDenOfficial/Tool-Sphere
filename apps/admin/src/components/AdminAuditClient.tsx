@@ -1,6 +1,6 @@
 'use client';
 
-import { ADMIN_MAX_PAGE_SIZE, Badge, Button, Notice, PaginationBar, usePagination } from '@toolsphere/ui';
+import { ADMIN_MAX_PAGE_SIZE, Badge, Button, Notice, PaginationBar } from '@toolsphere/ui';
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 
@@ -22,27 +22,36 @@ interface AuditLogRow {
 
 export function AdminAuditClient() {
   const [logs, setLogs] = useState<AuditLogRow[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [actionFilter, setActionFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [unauth, setUnauth] = useState(false);
-  const pagination = usePagination(logs, ADMIN_MAX_PAGE_SIZE);
 
-  const loadLogs = useCallback(async () => {
+  const loadLogs = useCallback(async (targetPage: number, filter: string) => {
     setLoading(true);
     setError(null);
     setUnauth(false);
     try {
-      const res = await fetch(`${API_URL}/audit/logs?limit=50`, { credentials: 'include' });
+      const qs = new URLSearchParams({
+        page: String(targetPage),
+        pageSize: String(ADMIN_MAX_PAGE_SIZE),
+        ...(filter.trim() ? { action: filter.trim() } : {}),
+      });
+      const res = await fetch(`${API_URL}/audit/logs?${qs.toString()}`, { credentials: 'include' });
       if (res.status === 401 || res.status === 403) {
         setUnauth(true);
         setLogs([]);
+        setTotalCount(0);
         return;
       }
       if (!res.ok) {
         throw new Error(`Failed to load audit logs (${res.status})`);
       }
-      const data = (await res.json()) as { logs?: AuditLogRow[] };
+      const data = (await res.json()) as { logs?: AuditLogRow[]; total?: number };
       setLogs(data.logs ?? []);
+      setTotalCount(data.total ?? (data.logs?.length ?? 0));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to reach API.');
     } finally {
@@ -51,8 +60,8 @@ export function AdminAuditClient() {
   }, []);
 
   useEffect(() => {
-    void loadLogs();
-  }, [loadLogs]);
+    void loadLogs(page, actionFilter);
+  }, [loadLogs, page, actionFilter]);
 
   if (unauth) {
     return (
@@ -72,8 +81,18 @@ export function AdminAuditClient() {
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
-        <Button size="sm" onClick={() => void loadLogs()} disabled={loading}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <input
+          type="search"
+          value={actionFilter}
+          onChange={(e) => {
+            setPage(1);
+            setActionFilter(e.target.value);
+          }}
+          placeholder="Filter by action (e.g. admin.login, tool.updated)..."
+          className="w-full max-w-xs rounded-md border border-hairline bg-inset px-3 py-1.5 text-sm text-ink-primary outline-none focus:border-signal"
+        />
+        <Button size="sm" onClick={() => void loadLogs(page, actionFilter)} disabled={loading}>
           {loading ? 'Refreshing...' : 'Refresh Logs'}
         </Button>
       </div>
@@ -104,7 +123,7 @@ export function AdminAuditClient() {
                 </td>
               </tr>
             ) : (
-              pagination.pageItems.map((row) => (
+              logs.map((row) => (
                 <tr key={row.id} className="border-b border-hairline last:border-none">
                   <td className="px-4 py-2.5 font-mono text-xs text-ink-muted">
                     {new Date(row.createdAt).toLocaleString()}
@@ -123,11 +142,11 @@ export function AdminAuditClient() {
           </tbody>
         </table>
         <PaginationBar
-          page={pagination.page}
-          pageSize={pagination.pageSize}
-          totalCount={pagination.totalCount}
+          page={page}
+          pageSize={ADMIN_MAX_PAGE_SIZE}
+          totalCount={totalCount}
           loading={loading}
-          onPageChange={pagination.setPage}
+          onPageChange={setPage}
         />
       </div>
     </div>

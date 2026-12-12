@@ -12,6 +12,7 @@ import {
   AdminAuthGuard,
   type AuthenticatedRequest,
   RequirePermissions,
+  RequireRoles,
 } from '../identity/auth.guard.js';
 import { HomepageHeroConfigSchema, HomepageHeroService } from './homepage-hero.service.js';
 
@@ -37,6 +38,7 @@ export class AdminHomepageHeroController {
   }
 
   @Put('draft')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
   @RequirePermissions('edit')
   saveDraft(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
     const parsed = HomepageHeroConfigSchema.safeParse(body);
@@ -45,18 +47,21 @@ export class AdminHomepageHeroController {
   }
 
   @Post('publish')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
   @RequirePermissions('publish')
   publish(@Req() req: AuthenticatedRequest) {
     return this.hero.publish(req.principal!.userId, req.ip);
   }
 
   @Post('revert')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
   @RequirePermissions('publish')
   revert(@Req() req: AuthenticatedRequest) {
     return this.hero.revert(req.principal!.userId, req.ip);
   }
 
   @Post('restore-defaults')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
   @RequirePermissions('edit')
   restoreDefaults(@Req() req: AuthenticatedRequest) {
     return this.hero.restoreDefaults(req.principal!.userId, req.ip);

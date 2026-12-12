@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
+import { isAdminMfaBypassEnabled } from '../identity/auth.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 @Injectable()
@@ -75,7 +76,7 @@ export class AdminService {
         totalBytes: storedFileAgg._sum.sizeBytes ?? 0,
       },
       security: {
-        mfaBypass: process.env.ADMIN_BYPASS_MFA === 'true',
+        mfaBypass: isAdminMfaBypassEnabled(),
         turnstileConfigured: Boolean(process.env.TURNSTILE_SECRET_KEY),
       },
     };

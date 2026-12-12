@@ -17,6 +17,7 @@ import {
   AdminAuthGuard,
   type AuthenticatedRequest,
   RequirePermissions,
+  RequireRoles,
 } from '../identity/auth.guard.js';
 import { AdminService } from './admin.service.js';
 
@@ -107,6 +108,7 @@ export class AdminController {
   }
 
   @Patch('tools/:id')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'TOOL_MANAGER')
   @RequirePermissions('edit')
   updateTool(
     @Param('id') id: string,
@@ -126,6 +128,7 @@ export class AdminController {
   }
 
   @Patch('categories/:id')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'TOOL_MANAGER')
   @RequirePermissions('edit')
   updateCategory(
     @Param('id') id: string,
@@ -145,6 +148,7 @@ export class AdminController {
   }
 
   @Patch('users/:id/status')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'SUPPORT')
   @RequirePermissions('edit')
   updateUserStatus(
     @Param('id') id: string,
@@ -164,6 +168,7 @@ export class AdminController {
   }
 
   @Post('users/:id/role')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
   @RequirePermissions('configure')
   assignRole(
     @Param('id') id: string,
@@ -183,6 +188,7 @@ export class AdminController {
   }
 
   @Post('cms/pages')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
   @RequirePermissions('create')
   createCmsPage(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
     const parsed = CreateCmsPageSchema.safeParse(body);
@@ -191,6 +197,7 @@ export class AdminController {
   }
 
   @Patch('cms/pages/:id')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
   @RequirePermissions('edit')
   updateCmsPage(
     @Param('id') id: string,
@@ -203,6 +210,7 @@ export class AdminController {
   }
 
   @Delete('cms/pages/:id')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
   @RequirePermissions('delete')
   deleteCmsPage(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return this.admin.deleteCmsPage(id, req.principal!.userId, req.ip);
@@ -216,6 +224,7 @@ export class AdminController {
   }
 
   @Post('redirects')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
   @RequirePermissions('create')
   createRedirect(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
     const parsed = CreateRedirectSchema.safeParse(body);
@@ -224,6 +233,7 @@ export class AdminController {
   }
 
   @Delete('redirects/:id')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
   @RequirePermissions('delete')
   deleteRedirect(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return this.admin.deleteRedirect(id, req.principal!.userId, req.ip);
@@ -237,6 +247,7 @@ export class AdminController {
   }
 
   @Patch('plans/:id')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'BILLING_MANAGER')
   @RequirePermissions('configure')
   updatePlan(
     @Param('id') id: string,
@@ -263,6 +274,7 @@ export class AdminController {
   }
 
   @Patch('tickets/:id')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'SUPPORT')
   @RequirePermissions('edit')
   updateTicket(
     @Param('id') id: string,
@@ -281,6 +293,7 @@ export class AdminController {
   }
 
   @Post('ai/grant-credits')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'BILLING_MANAGER')
   @RequirePermissions('configure')
   grantCredits(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
     const parsed = GrantCreditsSchema.safeParse(body);

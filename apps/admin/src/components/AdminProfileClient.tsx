@@ -11,6 +11,15 @@ interface AdminMe {
   readonly email: string;
   readonly displayName: string;
   readonly mfaVerified: boolean;
+  readonly roleCode?: string;
+}
+
+interface AdminSessionRow {
+  readonly id: string;
+  readonly ipAddress: string | null;
+  readonly userAgent: string | null;
+  readonly createdAt: string;
+  readonly expiresAt: string;
 }
 
 interface EnrollResponse {
@@ -21,14 +30,29 @@ interface EnrollResponse {
 
 export function AdminProfileClient() {
   const [user, setUser] = useState<AdminMe | null>(null);
+  const [sessions, setSessions] = useState<AdminSessionRow[]>([]);
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [enrollData, setEnrollData] = useState<EnrollResponse | null>(null);
+  const [regenCodes, setRegenCodes] = useState<readonly string[] | null>(null);
   const [totpCode, setTotpCode] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    adminFetch<{ user: AdminMe }>('/auth/admin/me')
-      .then((d) => setUser(d.user))
+    Promise.all([
+      adminFetch<{ user: AdminMe }>('/auth/admin/me'),
+      adminFetch<{ sessions: AdminSessionRow[]; currentSessionId: string }>('/auth/admin/sessions').catch(() => ({
+        sessions: [],
+        currentSessionId: null,
+      })),
+    ])
+      .then(([meRes, sessRes]) => {
+        setUser(meRes.user);
+        setSessions(sessRes.sessions);
+        setCurrentSessionId(sessRes.currentSessionId);
+      })
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
   }, []);
@@ -64,6 +88,59 @@ export function AdminProfileClient() {
     }
   }
 
+  async function handleRegenerateCodes() {
+    setBusy(true);
+    try {
+      const res = await adminFetch<{ recoveryCodes: readonly string[] }>('/auth/admin/mfa/recovery-codes', {
+        method: 'POST',
+      });
+      setRegenCodes(res.recoveryCodes);
+      pushAdminToast('success', 'New single-use recovery codes generated. Save them offline.');
+    } catch (err) {
+      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to regenerate recovery codes.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await adminFetch('/auth/admin/password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      pushAdminToast('success', 'Password updated. Other active sessions were revoked.');
+      const sessRes = await adminFetch<{ sessions: AdminSessionRow[]; currentSessionId: string }>(
+        '/auth/admin/sessions',
+      ).catch(() => null);
+      if (sessRes) {
+        setSessions(sessRes.sessions);
+        setCurrentSessionId(sessRes.currentSessionId);
+      }
+    } catch (err) {
+      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to update password.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRevokeSession(id: string) {
+    setBusy(true);
+    try {
+      await adminFetch(`/auth/admin/sessions/${id}`, { method: 'DELETE' });
+      setSessions((prev) => prev.filter((s) => s.id !== id));
+      pushAdminToast('success', 'Admin session revoked.');
+    } catch (err) {
+      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to revoke session.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (loading) {
     return <div className="h-40 animate-pulse rounded-2xl border border-hairline bg-surface" />;
   }
@@ -79,11 +156,14 @@ export function AdminProfileClient() {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <section className="space-y-4 rounded-2xl border border-hairline bg-surface p-6">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-base font-bold text-ink-primary">Administrator Session</h2>
-          <Badge tone={user.mfaVerified ? 'teal' : 'signal'}>
-            {user.mfaVerified ? 'MFA Active' : 'MFA Pending'}
-          </Badge>
+          <div className="flex items-center gap-1.5">
+            {user.roleCode ? <Badge tone="neutral">{user.roleCode}</Badge> : null}
+            <Badge tone={user.mfaVerified ? 'teal' : 'signal'}>
+              {user.mfaVerified ? 'MFA Active' : 'MFA Pending'}
+            </Badge>
+          </div>
         </div>
         <div className="space-y-2 text-sm">
           <div>
@@ -108,9 +188,16 @@ export function AdminProfileClient() {
         </p>
 
         {!enrollData ? (
-          <Button size="sm" variant="primary" onClick={() => void startEnroll()} disabled={busy}>
-            {busy ? 'Generating...' : 'Enroll / Rotate TOTP Secret'}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="primary" onClick={() => void startEnroll()} disabled={busy}>
+              {busy ? 'Generating...' : 'Enroll / Rotate TOTP Secret'}
+            </Button>
+            {user.mfaVerified ? (
+              <Button size="sm" onClick={() => void handleRegenerateCodes()} disabled={busy}>
+                Regenerate Recovery Codes
+              </Button>
+            ) : null}
+          </div>
         ) : (
           <div className="space-y-4">
             {enrollData.secret ? (
@@ -149,6 +236,92 @@ export function AdminProfileClient() {
                 Verify &amp; Activate
               </Button>
             </form>
+          </div>
+        )}
+
+        {regenCodes && regenCodes.length > 0 ? (
+          <div className="rounded-xl border border-hairline bg-inset p-3">
+            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+              New Single-Use Recovery Codes
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 font-mono text-xs text-ink-primary">
+              {regenCodes.map((c) => (
+                <span key={c} className="rounded bg-surface px-2 py-1 text-center">{c}</span>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="space-y-4 rounded-2xl border border-hairline bg-surface p-6">
+        <h2 className="font-display text-base font-bold text-ink-primary">Change Password</h2>
+        <p className="text-xs leading-relaxed text-ink-muted">
+          Minimum 12 characters. Updating your password automatically revokes all other active admin sessions.
+        </p>
+        <form onSubmit={handleChangePassword} className="space-y-3">
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="cur-pass">
+              Current Password
+            </label>
+            <input
+              id="cur-pass"
+              type="password"
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#2563EB]"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="new-pass">
+              New Password
+            </label>
+            <input
+              id="new-pass"
+              type="password"
+              minLength={12}
+              required
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#2563EB]"
+            />
+          </div>
+          <Button size="sm" variant="primary" type="submit" disabled={busy}>
+            {busy ? 'Updating...' : 'Update Password'}
+          </Button>
+        </form>
+      </section>
+
+      <section className="space-y-4 rounded-2xl border border-hairline bg-surface p-6">
+        <h2 className="font-display text-base font-bold text-ink-primary">Active Admin Sessions</h2>
+        {sessions.length === 0 ? (
+          <p className="text-xs text-ink-muted">No active sessions returned.</p>
+        ) : (
+          <div className="space-y-2">
+            {sessions.map((s) => {
+              const isCurrent = s.id === currentSessionId;
+              return (
+                <div
+                  key={s.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-inset px-3 py-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 font-mono text-ink-primary">
+                      <span>{s.ipAddress ?? 'Unknown IP'}</span>
+                      {isCurrent ? <Badge tone="teal">Current</Badge> : null}
+                    </div>
+                    <div className="truncate text-[11px] text-ink-muted">
+                      {s.userAgent ?? 'Unknown user agent'} · Expires {new Date(s.expiresAt).toLocaleDateString()}
+                    </div>
+                  </div>
+                  {!isCurrent ? (
+                    <Button size="sm" onClick={() => void handleRevokeSession(s.id)} disabled={busy}>
+                      Revoke
+                    </Button>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         )}
       </section>

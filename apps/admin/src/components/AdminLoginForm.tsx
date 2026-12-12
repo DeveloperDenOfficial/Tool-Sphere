@@ -28,6 +28,8 @@ export function AdminLoginForm() {
   const [displayName, setDisplayName] = useState('Master Admin');
   const [bootstrapSecret, setBootstrapSecret] = useState('');
   const [totpCode, setTotpCode] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [useRecovery, setUseRecovery] = useState(false);
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
   const [adminMfaBypass, setAdminMfaBypass] = useState(false);
   const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null);
@@ -116,7 +118,8 @@ export function AdminLoginForm() {
         body: JSON.stringify({
           email,
           password,
-          ...(totpCode.trim() ? { totpCode: totpCode.trim() } : {}),
+          ...(!useRecovery && totpCode.trim() ? { totpCode: totpCode.trim() } : {}),
+          ...(useRecovery && recoveryCode.trim() ? { recoveryCode: recoveryCode.trim() } : {}),
           ...(turnstileToken ? { turnstileToken } : {}),
         }),
       });
@@ -262,22 +265,46 @@ export function AdminLoginForm() {
               />
             </div>
             {!adminMfaBypass ? (
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="admin-totp">
-                  6-Digit TOTP Code
-                </label>
-                <input
-                  id="admin-totp"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="\d{6}"
-                  maxLength={6}
-                  required
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value)}
-                  placeholder="000000"
-                  className="w-full rounded-sm border border-hairline bg-inset px-3 py-2 font-mono text-sm text-ink-primary outline-none focus:border-signal"
-                />
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label
+                    className="block text-xs font-semibold text-ink-muted"
+                    htmlFor={useRecovery ? 'admin-recovery' : 'admin-totp'}
+                  >
+                    {useRecovery ? 'Single-Use Recovery Code' : '6-Digit TOTP Code'}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setUseRecovery((v) => !v)}
+                    className="cursor-pointer text-[11px] font-semibold text-[#2563EB] hover:underline"
+                  >
+                    {useRecovery ? 'Use 6-digit TOTP' : 'Use recovery code'}
+                  </button>
+                </div>
+                {useRecovery ? (
+                  <input
+                    id="admin-recovery"
+                    type="text"
+                    required
+                    value={recoveryCode}
+                    onChange={(e) => setRecoveryCode(e.target.value)}
+                    placeholder="XXXX-XXXX"
+                    className="w-full rounded-sm border border-hairline bg-inset px-3 py-2 font-mono text-sm uppercase text-ink-primary outline-none focus:border-signal"
+                  />
+                ) : (
+                  <input
+                    id="admin-totp"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="\d{6}"
+                    maxLength={6}
+                    required
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value)}
+                    placeholder="000000"
+                    className="w-full rounded-sm border border-hairline bg-inset px-3 py-2 font-mono text-sm text-ink-primary outline-none focus:border-signal"
+                  />
+                )}
               </div>
             ) : (
               <Notice tone="info">

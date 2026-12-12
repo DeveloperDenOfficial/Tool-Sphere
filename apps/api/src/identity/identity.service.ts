@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -9,6 +10,7 @@ import { SystemSettingsService } from '../admin/system-settings.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { EmailProvider } from '../notifications/email.provider.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { isAdminMfaBypassEnabled } from './auth.guard.js';
 import {
   decryptTotpSecret,
   encryptTotpSecret,
@@ -227,7 +229,10 @@ export class IdentityService {
   }
 
   async adminLogin(
-    input: LoginRequest & { readonly totpCode?: string | undefined },
+    input: LoginRequest & {
+      readonly totpCode?: string | undefined;
+      readonly recoveryCode?: string | undefined;
+    },
     meta: { ipAddress?: string; userAgent?: string },
   ): Promise<AuthResult> {
     await this.turnstile.verify(input.turnstileToken, meta.ipAddress);
@@ -251,7 +256,7 @@ export class IdentityService {
       throw new UnauthorizedException('Invalid admin credentials');
     }
 
-    const bypassMfa = process.env.ADMIN_BYPASS_MFA === 'true';
+    const bypassMfa = isAdminMfaBypassEnabled();
 
     if (!bypassMfa) {
       if (!user.totpCredential || !user.totpCredential.verified) {
@@ -259,7 +264,32 @@ export class IdentityService {
       }
 
       const plainSecret = decryptTotpSecret(user.totpCredential.secretEnc);
-      if (!input.totpCode || !verifyTotpCode(plainSecret, input.totpCode)) {
+      const totpValid = Boolean(input.totpCode && verifyTotpCode(plainSecret, input.totpCode));
+
+      let recoveryValid = false;
+      if (!totpValid && input.recoveryCode) {
+        const normalizedRecovery = input.recoveryCode.trim().toUpperCase();
+        const consumed = await this.prisma.recoveryCode.updateMany({
+          where: {
+            userId: user.id,
+            codeHash: hashToken(normalizedRecovery),
+            usedAt: null,
+          },
+          data: { usedAt: new Date() },
+        });
+        recoveryValid = consumed.count === 1;
+        if (recoveryValid) {
+          await this.audit.record({
+            actorId: user.id,
+            action: 'admin.login_recovery_code_used',
+            entityType: 'user',
+            entityId: user.id,
+            ipAddress: meta.ipAddress ?? null,
+          });
+        }
+      }
+
+      if (!totpValid && !recoveryValid) {
         await this.audit.record({
           actorId: user.id,
           action: 'admin.login_mfa_failed',
@@ -267,7 +297,7 @@ export class IdentityService {
           entityId: user.id,
           ipAddress: meta.ipAddress ?? null,
         });
-        throw new UnauthorizedException('Invalid TOTP verification code');
+        throw new UnauthorizedException('Invalid TOTP or recovery verification code');
       }
     }
 
@@ -485,6 +515,67 @@ export class IdentityService {
     });
 
     return { verified: true, recoveryCodes };
+  }
+
+  async regenerateRecoveryCodes(userId: string): Promise<{ readonly recoveryCodes: readonly string[] }> {
+    const cred = await this.prisma.totpCredential.findUnique({ where: { userId } });
+    if (!cred?.verified) {
+      throw new BadRequestException('Activate TOTP MFA before generating recovery codes.');
+    }
+    const recoveryCodes = generateRecoveryCodes(8);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.recoveryCode.deleteMany({ where: { userId } });
+      await tx.recoveryCode.createMany({
+        data: recoveryCodes.map((c) => ({ userId, codeHash: hashToken(c) })),
+      });
+    });
+    await this.audit.record({
+      actorId: userId,
+      action: 'admin.mfa_recovery_codes_regenerated',
+      entityType: 'user',
+      entityId: userId,
+    });
+    return { recoveryCodes };
+  }
+
+  async changeAdminPassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+    currentSessionId: string,
+  ): Promise<{ readonly updated: true }> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, passwordHash: true, adminUser: { select: { id: true } } },
+    });
+    if (!user?.passwordHash || !user.adminUser) {
+      throw new UnauthorizedException('Admin account not found.');
+    }
+    const currentOk = await verifyPassword(user.passwordHash, currentPassword);
+    if (!currentOk) {
+      throw new UnauthorizedException('Current password is incorrect.');
+    }
+    if (currentPassword === newPassword) {
+      throw new BadRequestException('New password must differ from current password.');
+    }
+    const nextHash = await hashPassword(newPassword);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: { passwordHash: nextHash },
+      });
+      await tx.session.updateMany({
+        where: { userId, id: { not: currentSessionId }, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    });
+    await this.audit.record({
+      actorId: userId,
+      action: 'admin.password_changed',
+      entityType: 'user',
+      entityId: userId,
+    });
+    return { updated: true };
   }
 
   async logoutSession(sessionId: string): Promise<void> {
