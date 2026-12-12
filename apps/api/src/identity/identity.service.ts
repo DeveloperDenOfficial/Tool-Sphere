@@ -508,4 +508,61 @@ export class IdentityService {
       orderBy: { createdAt: 'desc' },
     });
   }
+
+  async revokeSessionById(userId: string, sessionId: string): Promise<{ readonly revoked: boolean }> {
+    const res = await this.prisma.session.updateMany({
+      where: { id: sessionId, userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    return { revoked: res.count > 0 };
+  }
+
+  async exportAccountData(userId: string) {
+    const [user, workspaces, savedItems, executions, sessions] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, email: true, displayName: true, emailVerified: true, createdAt: true },
+      }),
+      this.prisma.workspace.findMany({
+        where: { ownerId: userId },
+        select: { id: true, name: true, type: true, createdAt: true },
+      }),
+      this.prisma.savedItem.findMany({
+        where: { workspace: { ownerId: userId } },
+        select: { id: true, title: true, payloadJson: true, createdAt: true },
+        orderBy: { createdAt: 'desc' },
+        take: 200,
+      }),
+      this.prisma.toolExecution.findMany({
+        where: { workspace: { ownerId: userId } },
+        select: { id: true, status: true, createdAt: true, tool: { select: { slug: true, name: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 200,
+      }),
+      this.listActiveSessions(userId),
+    ]);
+
+    return {
+      exportedAt: new Date().toISOString(),
+      user,
+      workspaces,
+      savedItems,
+      executions,
+      activeSessions: sessions,
+    };
+  }
+
+  async deleteAccount(userId: string): Promise<void> {
+    const admin = await this.prisma.adminUser.findUnique({ where: { userId } });
+    if (admin) {
+      throw new ForbiddenException('Admin accounts must be demoted by a Super Admin before deletion.');
+    }
+    await this.audit.record({
+      actorId: userId,
+      action: 'account.deleted',
+      entityType: 'user',
+      entityId: userId,
+    });
+    await this.prisma.user.delete({ where: { id: userId } });
+  }
 }

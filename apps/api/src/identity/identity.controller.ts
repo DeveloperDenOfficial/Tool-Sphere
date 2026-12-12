@@ -2,9 +2,11 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
+  Param,
   Post,
   Req,
   Res,
@@ -223,6 +225,29 @@ export class IdentityController {
   async sessions(@Req() req: AuthenticatedRequest) {
     const sessions = await this.identity.listActiveSessions(req.principal!.userId);
     return { sessions };
+  }
+
+  @Delete('sessions/:id')
+  @UseGuards(AuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async revokeSession(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.identity.revokeSessionById(req.principal!.userId, id);
+  }
+
+  @Get('export')
+  @UseGuards(AuthGuard)
+  async exportAccount(@Req() req: AuthenticatedRequest) {
+    return this.identity.exportAccountData(req.principal!.userId);
+  }
+
+  @Delete('account')
+  @UseGuards(AuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async deleteAccount(@Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response) {
+    await this.identity.deleteAccount(req.principal!.userId);
+    res.clearCookie(WEB_SESSION_COOKIE, { path: '/' });
+    res.clearCookie(WB_HINT_COOKIE, { path: '/' });
+    return { deleted: true };
   }
 
   @Get('admin/me')

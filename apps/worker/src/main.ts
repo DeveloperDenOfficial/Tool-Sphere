@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import PgBoss from 'pg-boss';
+import { PgBoss, type Job } from 'pg-boss';
 
 async function bootstrap(): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
@@ -8,14 +8,14 @@ async function bootstrap(): Promise<void> {
   }
 
   const boss = new PgBoss({ connectionString });
-  boss.on('error', (err) => {
+  boss.on('error', (err: unknown) => {
     console.error('[worker] pg-boss error:', err);
   });
 
   await boss.start();
   console.log('[worker] pg-boss started');
 
-  await boss.work('maintenance.cleanup_guest_files', async (jobs) => {
+  await boss.work('maintenance.cleanup_guest_files', async (jobs: Job<unknown>[]) => {
     for (const job of jobs) {
       console.log(`[worker] processed job ${job.id}`);
     }

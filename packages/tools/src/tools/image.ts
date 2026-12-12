@@ -296,9 +296,8 @@ export const removeBackgroundTool = defineTool({
   synonyms: ['remove.bg alternative', 'bg remover', 'transparent background'],
   inputSchema: z.object({ file: BlobSchema }),
   outputSchema: z.object({ file: BlobSchema, width: z.number(), height: z.number() }),
-  async run({ file }) {
-    // Client execution is handled by BgRemoverWorkspace in apps/web using @imgly/background-removal
-    return { file, width: 0, height: 0 };
+  async run() {
+    throw new Error('AI Background Remover must be executed via the browser WebGPU/WASM BgRemoverWorkspace.');
   },
 });
 
@@ -316,9 +315,8 @@ export const imageCollageTool = defineTool({
   synonyms: ['photo collage', 'combine images', 'merge photos'],
   inputSchema: z.object({ files: z.array(BlobSchema).min(2).max(9) }),
   outputSchema: z.object({ file: BlobSchema, width: z.number(), height: z.number() }),
-  async run({ files }) {
-    // Client-side rendering handled by ImageCollageWorkspace in apps/web
-    return { file: files[0]!, width: 0, height: 0 };
+  async run() {
+    throw new Error('Image Collage Maker must be executed via the browser canvas ImageCollageWorkspace.');
   },
 });
 
@@ -336,9 +334,16 @@ export const imageToBase64Tool = defineTool({
   synonyms: ['image encoder', 'png to base64', 'svg data uri'],
   inputSchema: z.object({ file: BlobSchema }),
   outputSchema: z.object({ dataUri: z.string() }),
-  async run() {
-    // Client-side encoding handled by ImageBase64Workspace in apps/web
-    return { dataUri: '' };
+  async run({ file }) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+    }
+    const base64 = btoa(binary);
+    const mime = file.type && file.type.trim() ? file.type : 'application/octet-stream';
+    return { dataUri: `data:${mime};base64,${base64}` };
   },
 });
 

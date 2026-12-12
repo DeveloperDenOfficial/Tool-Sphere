@@ -13,7 +13,7 @@
     "@toolsphere/contracts": "workspace:*",
     "@toolsphere/types": "workspace:*",
     "@toolsphere/validation": "workspace:*",
-    "pg-boss": "^10.1.5"
+    "pg-boss": "^12.41.0"
   },
   "devDependencies": {
     "@toolsphere/config": "workspace:*",

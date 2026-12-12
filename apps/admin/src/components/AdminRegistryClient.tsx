@@ -74,6 +74,20 @@ export function AdminRegistryClient() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (!editing) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !savingEdit) setEditing(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [editing, savingEdit]);
+
   async function updateTool(
     id: string,
     patch: {

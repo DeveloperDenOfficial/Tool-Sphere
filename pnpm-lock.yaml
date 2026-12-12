@@ -426,8 +426,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/validation
       pg-boss:
-        specifier: ^10.1.5
-        version: 10.4.2
+        specifier: ^12.41.0
+        version: 12.41.0(@opentelemetry/api@1.10.0)
     devDependencies:
       '@toolsphere/config':
         specifier: workspace:*
@@ -1865,11 +1865,6 @@ packages:
   crelt@1.0.7:
     resolution: {integrity: sha512-aK6BbWfhf4U/wCcLHKPJl/xa6VkVstRaPywWtMKGwuOLc/wZTyQYuoxgvZnNsBvv7Kg3YTBQYYBCggcviQczuA==}
 
-  cron-parser@4.9.0:
-    resolution: {integrity: sha512-p0SaNjrHOnQeR8/VnfGbmg9te2kfyYSQ7Sc/j/6DtPL3JQvKxmjO9TSjNFpujqV3vEYYBvNNvXSxzyksBWAx1Q==}
-    engines: {node: '>=12.0.0'}
-    deprecated: v4 is no longer maintained, upgrade to v5
-
   cron-parser@5.10.7:
     resolution: {integrity: sha512-ST6Y7vq40qyah/5sGTKpj2DpABiRL9khy8xC+amICUXbwAWXzzzWs11wxyV/hG+SVQHMLyUKRxBZpqElsJo8+Q==}
     engines: {node: '>=18'}
@@ -2509,10 +2504,6 @@ packages:
 
   perfect-debounce@1.0.0:
     resolution: {integrity: sha512-xCy9V055GLEqoFaHoC1SoLIaLmWctgCUaBaWxDZ7/Zx4CTyX7cJQLJOok/orfjZAh9kEYpjJa4d0KcJmCbctZA==}
-
-  pg-boss@10.4.2:
-    resolution: {integrity: sha512-AttEWOtSzn53av8OnCMWEanwRBvjkZCE1y5nLrZnwvkkMnlZ5XpWDpZ7sKI/BYjvi2OVieMX37arD2ACgJ750w==}
-    engines: {node: '>=20'}
 
   pg-boss@12.41.0:
     resolution: {integrity: sha512-ZYkxHbBmgMOD7WnTtkJFAQmHJa9B8DPy2zJdLCiiXH1Q0Cw+EdbQcosMzg8ElI+Y4+PAiOFaRvn+6A7YpDD4Cg==}
@@ -4405,10 +4396,6 @@ snapshots:
 
   crelt@1.0.7: {}
 
-  cron-parser@4.9.0:
-    dependencies:
-      luxon: 3.7.2
-
   cron-parser@5.10.7:
     dependencies:
       luxon: 3.7.2
@@ -5050,14 +5037,6 @@ snapshots:
       '@napi-rs/canvas': 1.2.1
 
   perfect-debounce@1.0.0: {}
-
-  pg-boss@10.4.2:
-    dependencies:
-      cron-parser: 4.9.0
-      pg: 8.23.1
-      serialize-error: 8.1.0
-    transitivePeerDependencies:
-      - pg-native
 
   pg-boss@12.41.0(@opentelemetry/api@1.10.0):
     dependencies:

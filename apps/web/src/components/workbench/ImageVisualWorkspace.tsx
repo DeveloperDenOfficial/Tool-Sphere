@@ -84,7 +84,7 @@ export function InteractiveRegionSelector({ file, mode, region, onChange }: Inte
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          className="relative inline-block max-h-64 cursor-crosshair select-none overflow-hidden rounded-lg border border-hairline bg-surface"
+          className="relative inline-block max-h-64 touch-none cursor-crosshair select-none overflow-hidden rounded-lg border border-hairline bg-surface"
         >
           <img
             ref={imgRef}

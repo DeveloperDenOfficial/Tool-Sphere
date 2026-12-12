@@ -4,7 +4,7 @@ services:
     runtime: docker
     dockerfilePath: ./infrastructure/docker/Dockerfile.api
     plan: free
-    healthCheckPath: /api/v1/health
+    healthCheckPath: /api/v1/health/ready
     buildFilter:
       paths:
         - apps/api/**

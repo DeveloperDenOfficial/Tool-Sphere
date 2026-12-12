@@ -297,12 +297,13 @@ export function DashboardClient() {
               <th className="px-4 py-2.5">Active Session</th>
               <th className="px-4 py-2.5">IP</th>
               <th className="px-4 py-2.5">Created (UTC)</th>
+              <th className="px-4 py-2.5 text-right">Action</th>
             </tr>
           </thead>
           <tbody>
             {sessions.length === 0 ? (
               <tr>
-                <td colSpan={3} className="px-4 py-4 text-ink-muted">
+                <td colSpan={4} className="px-4 py-4 text-ink-muted">
                   {loading ? 'Checking session...' : 'No active authenticated sessions.'}
                 </td>
               </tr>
@@ -314,11 +315,73 @@ export function DashboardClient() {
                     <Badge tone="teal">{s.ipAddress ?? 'unknown'}</Badge>
                   </td>
                   <td className="px-4 py-3 font-mono text-xs">{s.createdAt}</td>
+                  <td className="px-4 py-3 text-right">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={async () => {
+                        await fetch(`${API_URL}/auth/sessions/${s.id}`, {
+                          method: 'DELETE',
+                          credentials: 'include',
+                        });
+                        setSessions((prev) => prev.filter((item) => item.id !== s.id));
+                      }}
+                    >
+                      Revoke
+                    </Button>
+                  </td>
                 </tr>
               ))
             )}
           </tbody>
         </table>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-surface p-4">
+        <div>
+          <h2 className="font-display text-sm font-bold text-ink-primary">Privacy &amp; Account Controls</h2>
+          <p className="text-xs text-ink-muted">
+            Download a JSON copy of your account data or permanently delete your account.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={async () => {
+              const res = await fetch(`${API_URL}/auth/export`, { credentials: 'include' });
+              if (!res.ok) return;
+              const data = await res.json();
+              const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'toolsphere-account-export.json';
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+          >
+            Export Data (JSON)
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={async () => {
+              if (!window.confirm('Permanently delete your Tool Sphere account and saved items? This cannot be undone.')) {
+                return;
+              }
+              const res = await fetch(`${API_URL}/auth/account`, {
+                method: 'DELETE',
+                credentials: 'include',
+              });
+              if (res.ok) {
+                window.location.href = '/';
+              }
+            }}
+          >
+            Delete Account
+          </Button>
+        </div>
       </div>
     </div>
   );

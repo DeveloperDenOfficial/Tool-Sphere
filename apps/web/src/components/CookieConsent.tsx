@@ -6,6 +6,15 @@ import React, { useEffect, useState } from 'react';
 
 const CONSENT_KEY = 'ts-cookie-consent';
 
+export function hasAnalyticsConsent(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(CONSENT_KEY) === 'all';
+  } catch {
+    return false;
+  }
+}
+
 export function CookieConsent() {
   const [visible, setVisible] = useState(false);
 
@@ -24,6 +33,7 @@ export function CookieConsent() {
   function choose(value: 'essential' | 'all') {
     try {
       window.localStorage.setItem(CONSENT_KEY, value);
+      window.dispatchEvent(new CustomEvent('ts:cookie-consent', { detail: { value } }));
     } catch {
       // Ignore storage restrictions
     }

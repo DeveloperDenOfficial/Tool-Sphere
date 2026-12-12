@@ -99,9 +99,7 @@ export class CronController {
 
     for (const file of expired) {
       try {
-        await this.storage.deleteObject(file.r2Key).catch((err) => {
-          this.logger.warn(`R2 delete failed for key=${file.r2Key}: ${err instanceof Error ? err.message : 'unknown'}`);
-        });
+        await this.storage.deleteObject(file.r2Key);
         await this.prisma.storedFile.delete({ where: { id: file.id } });
         deleted += 1;
       } catch (err) {
