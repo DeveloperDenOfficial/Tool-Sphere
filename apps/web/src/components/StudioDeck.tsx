@@ -24,7 +24,7 @@ interface StudioDeckProps {
   readonly onExploreCategory: (categorySlug: string) => void;
 }
 
-export function StudioDeck({ categories, totalTools, countByCategory, onExploreCategory }: StudioDeckProps) {
+export function StudioDeck({ categories, countByCategory, onExploreCategory }: StudioDeckProps) {
   const deckItems = useMemo(() => {
     const active = categories.filter((c) => (countByCategory.get(c.slug) ?? 0) > 0);
     return active.length > 0 ? active : categories;
@@ -96,12 +96,6 @@ export function StudioDeck({ categories, totalTools, countByCategory, onExploreC
       />
 
       <div className="relative mx-auto max-w-2xl space-y-3">
-        <div className="inline-flex items-center gap-2 rounded-full border border-[#4F46E5]/25 bg-[#4F46E5]/10 px-3.5 py-1 text-xs font-bold text-[#4F46E5] dark:border-[#818CF8]/30 dark:bg-[#818CF8]/15 dark:text-[#A5B4FC]">
-          <span>{count} Tool Categories</span>
-          <span aria-hidden="true">·</span>
-          <span>{totalTools} Live Tools</span>
-        </div>
-
         <h1 className="font-display text-3xl font-extrabold leading-[1.05] tracking-tight text-ink-primary sm:text-5xl lg:text-6xl">
           Everything you need
           <br className="hidden sm:block" /> to finish the tab.

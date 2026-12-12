@@ -4,6 +4,8 @@ import { ADMIN_MAX_PAGE_SIZE, Badge, Button, Notice, PaginationBar, usePaginatio
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/adminApi';
+import { AdminConfirmModal } from './AdminConfirmModal';
+import { pushAdminToast } from './AdminToastHost';
 
 interface CmsPageRow {
   readonly id: string;
@@ -36,6 +38,8 @@ export function AdminCmsClient() {
   const [statusCode, setStatusCode] = useState<'301' | '302'>('301');
   const pagePager = usePagination(pages, ADMIN_MAX_PAGE_SIZE);
   const redirectPager = usePagination(redirects, ADMIN_MAX_PAGE_SIZE);
+  const [confirmState, setConfirmState] = useState<{ title: string; description: string; action: () => Promise<void> } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -73,6 +77,7 @@ export function AdminCmsClient() {
       setNewSlug('');
       setNewTitle('');
       setNewBody('');
+      pushAdminToast('success', 'Draft CMS page created.');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create CMS page.');
@@ -81,13 +86,25 @@ export function AdminCmsClient() {
 
   async function togglePageStatus(page: CmsPageRow) {
     const next = page.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
-    await adminFetch(`/admin/cms/pages/${page.id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) });
-    await load();
+    try {
+      await adminFetch(`/admin/cms/pages/${page.id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) });
+      pushAdminToast('success', `Page "${page.title}" marked ${next}.`);
+      await load();
+    } catch (err) {
+      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to update page.');
+    }
   }
 
-  async function deletePage(id: string) {
-    await adminFetch(`/admin/cms/pages/${id}`, { method: 'DELETE' });
-    await load();
+  function deletePage(p: CmsPageRow) {
+    setConfirmState({
+      title: `Delete CMS page "/${p.slug}"?`,
+      description: 'This permanently removes the page from the CMS and public site.',
+      action: async () => {
+        await adminFetch(`/admin/cms/pages/${p.id}`, { method: 'DELETE' });
+        pushAdminToast('success', `Deleted "/${p.slug}".`);
+        await load();
+      },
+    });
   }
 
   async function handleCreateRedirect(e: React.FormEvent) {
@@ -105,9 +122,16 @@ export function AdminCmsClient() {
     }
   }
 
-  async function deleteRedirect(id: string) {
-    await adminFetch(`/admin/redirects/${id}`, { method: 'DELETE' });
-    await load();
+  function deleteRedirect(r: RedirectRow) {
+    setConfirmState({
+      title: `Delete redirect "${r.fromPath}"?`,
+      description: `Visitors to ${r.fromPath} will no longer redirect to ${r.toPath}.`,
+      action: async () => {
+        await adminFetch(`/admin/redirects/${r.id}`, { method: 'DELETE' });
+        pushAdminToast('success', `Redirect "${r.fromPath}" removed.`);
+        await load();
+      },
+    });
   }
 
   if (unauth) {
@@ -176,7 +200,7 @@ export function AdminCmsClient() {
                       <Button size="sm" onClick={() => void togglePageStatus(p)}>
                         {p.status === 'PUBLISHED' ? 'Unpublish' : 'Publish'}
                       </Button>
-                      <Button size="sm" onClick={() => void deletePage(p.id)}>
+                      <Button size="sm" onClick={() => deletePage(p)}>
                         Delete
                       </Button>
                     </td>
@@ -240,7 +264,7 @@ export function AdminCmsClient() {
                     <td className="px-4 py-2.5 font-mono text-xs">{r.fromPath}</td>
                     <td className="px-4 py-2.5 font-mono text-xs">{r.toPath}</td>
                     <td className="px-4 py-2.5 font-mono text-xs">{r.statusCode}</td>
-                    <td className="px-4 py-2.5"><Button size="sm" onClick={() => void deleteRedirect(r.id)}>Delete</Button></td>
+                    <td className="px-4 py-2.5"><Button size="sm" onClick={() => deleteRedirect(r)}>Delete</Button></td>
                   </tr>
                 ))
               )}
@@ -255,6 +279,26 @@ export function AdminCmsClient() {
           />
         </div>
       </section>
+
+      <AdminConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? ''}
+        description={confirmState?.description ?? ''}
+        confirmLabel="Delete"
+        busy={confirmBusy}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={() => {
+          if (!confirmState) return;
+          setConfirmBusy(true);
+          void confirmState
+            .action()
+            .catch((err) => pushAdminToast('error', err instanceof Error ? err.message : 'Action failed.'))
+            .finally(() => {
+              setConfirmBusy(false);
+              setConfirmState(null);
+            });
+        }}
+      />
     </div>
   );
 }

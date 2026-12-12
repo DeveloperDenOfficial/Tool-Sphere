@@ -3,10 +3,12 @@
 import { Badge, Button, ThemeProvider, useTheme } from '@toolsphere/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/adminApi';
 import { AdminCommandPalette } from './AdminCommandPalette';
+import { AdminIdleGuard } from './AdminIdleGuard';
 import { AdminShortcutsModal } from './AdminShortcutsModal';
+import { AdminToastHost } from './AdminToastHost';
 
 interface AdminSessionUser {
   readonly userId: string;
@@ -15,10 +17,17 @@ interface AdminSessionUser {
   readonly mfaVerified: boolean;
 }
 
+interface NavAlertSummary {
+  readonly openTickets: number;
+  readonly mfaBypass: boolean;
+  readonly r2Configured: boolean;
+}
+
 interface NavItem {
   readonly href: string;
   readonly label: string;
   readonly section: 'Platform' | 'Content & Billing' | 'Operations';
+  readonly badgeKey?: 'openTickets';
   readonly icon: React.ReactNode;
 }
 
@@ -88,9 +97,20 @@ const NAV_ITEMS: readonly NavItem[] = [
     href: '/support',
     label: 'Support Queue',
     section: 'Operations',
+    badgeKey: 'openTickets',
     icon: (
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </svg>
+    ),
+  },
+  {
+    href: '/monitoring',
+    label: 'Monitoring',
+    section: 'Operations',
+    icon: (
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
       </svg>
     ),
   },
@@ -144,8 +164,11 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
   const pathname = usePathname();
   const router = useRouter();
   const [adminUser, setAdminUser] = useState<AdminSessionUser | null>(null);
+  const [alerts, setAlerts] = useState<NavAlertSummary>({ openTickets: 0, mfaBypass: false, r2Configured: true });
   const [signingOut, setSigningOut] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
@@ -157,6 +180,20 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
     adminFetch<{ user: AdminSessionUser }>('/auth/admin/me')
       .then((data) => {
         if (!cancelled) setAdminUser(data.user);
+        return adminFetch<{
+          openTickets: number;
+          security: { mfaBypass: boolean };
+          storage: { configured: boolean };
+        }>('/admin/overview').catch(() => null);
+      })
+      .then((ov) => {
+        if (!cancelled && ov) {
+          setAlerts({
+            openTickets: ov.openTickets,
+            mfaBypass: ov.security.mfaBypass,
+            r2Configured: ov.storage.configured,
+          });
+        }
       })
       .catch(() => {
         if (!cancelled) setAdminUser(null);
@@ -168,6 +205,7 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
 
   useEffect(() => {
     setDrawerOpen(false);
+    setBellOpen(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -184,6 +222,7 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
         setShortcutsOpen((prev) => !prev);
       } else if (e.key === 'Escape') {
         setDrawerOpen(false);
+        setBellOpen(false);
         setCmdOpen(false);
         setShortcutsOpen(false);
       }
@@ -192,23 +231,34 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  async function handleLogout() {
+  const handleLogout = useCallback(async () => {
     setSigningOut(true);
     try {
       await adminFetch('/auth/admin/logout', { method: 'POST' });
     } catch {
-      // Ignore if session already expired
+      // Clear client state even if expired
     } finally {
       setAdminUser(null);
       setSigningOut(false);
       router.push('/login');
       router.refresh();
     }
-  }
+  }, [router]);
 
   const activeNav = NAV_ITEMS.find((item) => (item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)));
+  const pageTitle = pathname === '/profile' ? 'Profile & Security' : activeNav?.label ?? 'Overview';
+  const attentionList = [
+    alerts.openTickets > 0
+      ? { label: `${alerts.openTickets} open support ticket(s)`, href: '/support', tone: 'signal' as const }
+      : null,
+    alerts.mfaBypass
+      ? { label: 'ADMIN_BYPASS_MFA is enabled', href: '/profile', tone: 'signal' as const }
+      : null,
+    !alerts.r2Configured
+      ? { label: 'R2 Object Storage not configured', href: '/monitoring', tone: 'neutral' as const }
+      : null,
+  ].filter((x): x is { label: string; href: string; tone: 'signal' | 'neutral' } => Boolean(x));
 
-  // Clean focused layout for /login
   if (isLoginRoute) {
     return (
       <ThemeProvider>
@@ -225,26 +275,26 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
             </div>
           </header>
           <main className="flex flex-1 items-center justify-center px-4 py-10">{children}</main>
+          <AdminToastHost />
         </div>
       </ThemeProvider>
     );
   }
 
-  const sidebarContent = (
+  const renderSidebar = (isCompact: boolean) => (
     <div className="flex h-full flex-col justify-between">
       <div className="space-y-6">
-        {/* Brand */}
-        <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
-          <Link href="/" className="flex items-center gap-2.5">
+        <div className={`flex items-center border-b border-hairline py-4 ${isCompact ? 'justify-center px-2' : 'justify-between px-5'}`}>
+          <Link href="/" className="flex items-center gap-2.5" title="Tool Sphere Admin">
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#2563EB] font-mono text-xs font-bold text-white shadow-xs">
               TS
             </span>
-            <div className="leading-tight">
-              <div className="font-display text-sm font-bold tracking-tight text-ink-primary">Tool Sphere</div>
-              <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-                Admin Ops
+            {!isCompact ? (
+              <div className="leading-tight">
+                <div className="font-display text-sm font-bold tracking-tight text-ink-primary">Tool Sphere</div>
+                <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Admin Ops</div>
               </div>
-            </div>
+            ) : null}
           </Link>
           <button
             type="button"
@@ -256,27 +306,39 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
           </button>
         </div>
 
-        {/* Grouped Navigation */}
-        <nav aria-label="Admin navigation" className="space-y-5 px-3">
+        <nav aria-label="Admin navigation" className="space-y-5 px-2.5">
           {SECTIONS.map((section) => (
             <div key={section} className="space-y-1">
-              <div className="px-3 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-                {section}
-              </div>
+              {!isCompact ? (
+                <div className="px-3 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                  {section}
+                </div>
+              ) : null}
               {NAV_ITEMS.filter((i) => i.section === section).map((item) => {
                 const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+                const badgeCount = item.badgeKey === 'openTickets' ? alerts.openTickets : 0;
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+                    title={isCompact ? item.label : undefined}
+                    className={`flex items-center rounded-xl py-2 text-sm font-medium transition-colors ${
+                      isCompact ? 'justify-center px-2' : 'justify-between px-3'
+                    } ${
                       active
                         ? 'bg-[#2563EB]/10 font-semibold text-[#2563EB] dark:bg-[#3B82F6]/20 dark:text-[#93C5FD]'
                         : 'text-ink-muted hover:bg-inset hover:text-ink-primary'
                     }`}
                   >
-                    <span className="shrink-0">{item.icon}</span>
-                    <span>{item.label}</span>
+                    <span className="flex items-center gap-2.5">
+                      <span className="shrink-0">{item.icon}</span>
+                      {!isCompact ? <span>{item.label}</span> : null}
+                    </span>
+                    {!isCompact && badgeCount > 0 ? (
+                      <span className="rounded-full bg-amber-500 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                        {badgeCount}
+                      </span>
+                    ) : null}
                   </Link>
                 );
               })}
@@ -285,36 +347,39 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
         </nav>
       </div>
 
-      {/* Bottom Profile & Theme Panel */}
-      <div className="space-y-3 border-t border-hairline p-4">
-        <ThemeSegmented />
+      <div className={`space-y-3 border-t border-hairline ${isCompact ? 'p-2.5' : 'p-4'}`}>
+        {!isCompact ? <ThemeSegmented /> : null}
 
         {adminUser ? (
-          <div className="space-y-3 rounded-xl border border-hairline bg-canvas p-3">
-            <div className="flex items-center gap-2.5">
+          <div className={`rounded-xl border border-hairline bg-canvas ${isCompact ? 'p-2 text-center' : 'space-y-3 p-3'}`}>
+            <Link href="/profile" className={`flex items-center ${isCompact ? 'justify-center' : 'gap-2.5'}`} title="Profile & MFA">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#2563EB] font-mono text-xs font-bold text-white">
                 {getInitials(adminUser)}
               </span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-semibold text-ink-primary">
-                  {adminUser.displayName || 'Administrator'}
+              {!isCompact ? (
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-xs font-semibold text-ink-primary">
+                    {adminUser.displayName || 'Administrator'}
+                  </div>
+                  <div className="truncate font-mono text-[11px] text-ink-muted">{adminUser.email}</div>
                 </div>
-                <div className="truncate font-mono text-[11px] text-ink-muted">{adminUser.email}</div>
+              ) : null}
+            </Link>
+            {!isCompact ? (
+              <div className="flex items-center justify-between gap-2">
+                <Badge tone={adminUser.mfaVerified ? 'teal' : 'signal'} className="text-[10px]">
+                  {adminUser.mfaVerified ? 'MFA Active' : 'MFA Bypass'}
+                </Badge>
+                <Button size="sm" variant="secondary" onClick={() => void handleLogout()} disabled={signingOut}>
+                  {signingOut ? '...' : 'Sign Out'}
+                </Button>
               </div>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <Badge tone={adminUser.mfaVerified ? 'teal' : 'signal'} className="text-[10px]">
-                {adminUser.mfaVerified ? 'MFA Active' : 'MFA Bypassed'}
-              </Badge>
-              <Button size="sm" variant="secondary" onClick={() => void handleLogout()} disabled={signingOut}>
-                {signingOut ? '...' : 'Sign Out'}
-              </Button>
-            </div>
+            ) : null}
           </div>
         ) : (
           <Link href="/login" className="block">
             <Button size="sm" variant="primary" className="w-full">
-              Admin Sign In
+              {isCompact ? 'In' : 'Admin Sign In'}
             </Button>
           </Link>
         )}
@@ -325,30 +390,26 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
   return (
     <ThemeProvider>
       <div className="flex min-h-screen bg-canvas text-ink-primary">
-        {/* Desktop Persistent Sidebar */}
-        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-hairline bg-surface lg:block">
-          {sidebarContent}
+        <aside
+          className={`sticky top-0 hidden h-screen shrink-0 border-r border-hairline bg-surface transition-[width] duration-200 lg:block ${
+            collapsed ? 'w-[74px]' : 'w-64'
+          }`}
+        >
+          {renderSidebar(collapsed)}
         </aside>
 
-        {/* Mobile Drawer Overlay */}
         {drawerOpen ? (
           <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Admin menu">
-            <div
-              className="fixed inset-0 bg-black/50 backdrop-blur-xs"
-              onClick={() => setDrawerOpen(false)}
-              aria-hidden="true"
-            />
+            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
             <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r border-hairline bg-surface shadow-2xl">
-              {sidebarContent}
+              {renderSidebar(false)}
             </aside>
           </div>
         ) : null}
 
-        {/* Main Column */}
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* Sticky Top Bar */}
           <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-hairline bg-surface/90 px-4 backdrop-blur-md md:px-6">
-            <div className="flex min-w-0 items-center gap-3">
+            <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
                 aria-label="Open navigation menu"
@@ -361,17 +422,28 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
                   <line x1="4" x2="20" y1="18" y2="18" />
                 </svg>
               </button>
+              <button
+                type="button"
+                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                onClick={() => setCollapsed((p) => !p)}
+                className="hidden h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-hairline bg-canvas text-ink-muted hover:text-ink-primary lg:grid"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect width="18" height="18" x="3" y="3" rx="2" />
+                  <line x1="9" x2="9" y1="3" y2="21" />
+                </svg>
+              </button>
               <div className="min-w-0">
                 <div className="hidden font-mono text-[10px] uppercase tracking-wider text-ink-muted sm:block">
-                  Admin Console / {activeNav?.section ?? 'Platform'}
+                  Admin Console / {activeNav?.section ?? 'Account'}
                 </div>
                 <div className="truncate font-display text-base font-bold tracking-tight text-ink-primary">
-                  {activeNav?.label ?? 'Overview'}
+                  {pageTitle}
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="relative flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setCmdOpen(true)}
@@ -385,6 +457,48 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
                 <span className="hidden sm:inline">Search</span>
                 <kbd className="hidden rounded border border-hairline bg-inset px-1 font-mono text-[10px] sm:inline">⌘K</kbd>
               </button>
+
+              <button
+                type="button"
+                aria-label="System alerts"
+                onClick={() => setBellOpen((p) => !p)}
+                className="relative grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-hairline bg-canvas text-ink-muted hover:text-ink-primary"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                  <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                </svg>
+                {attentionList.length > 0 ? (
+                  <span className="absolute -right-1 -top-1 grid h-4 min-w-[16px] place-items-center rounded-full bg-rose-500 px-1 font-mono text-[9px] font-bold text-white">
+                    {attentionList.length}
+                  </span>
+                ) : null}
+              </button>
+
+              {bellOpen ? (
+                <div className="absolute right-0 top-11 z-50 w-72 overflow-hidden rounded-xl border border-hairline bg-surface shadow-2xl">
+                  <div className="border-b border-hairline px-3.5 py-2.5 text-xs font-bold text-ink-primary">
+                    Attention Items ({attentionList.length})
+                  </div>
+                  {attentionList.length === 0 ? (
+                    <div className="px-3.5 py-4 text-xs text-ink-muted">All systems look healthy.</div>
+                  ) : (
+                    <div className="divide-y divide-hairline">
+                      {attentionList.map((a) => (
+                        <Link
+                          key={a.label}
+                          href={a.href}
+                          className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs hover:bg-inset"
+                        >
+                          <span className="text-ink-primary">{a.label}</span>
+                          <Badge tone={a.tone}>{a.tone === 'signal' ? 'Action' : 'Info'}</Badge>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : null}
+
               <button
                 type="button"
                 onClick={() => setShortcutsOpen(true)}
@@ -394,9 +508,7 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
               >
                 ?
               </button>
-              <Badge tone="teal" className="hidden font-mono text-[10px] xl:inline-flex">
-                RBAC + AUDIT LIVE
-              </Badge>
+
               {!adminUser ? (
                 <Link href="/login">
                   <Button size="sm" variant="primary">
@@ -412,6 +524,8 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
 
         <AdminCommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
         <AdminShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+        <AdminIdleGuard active={Boolean(adminUser)} onTimeout={() => void handleLogout()} />
+        <AdminToastHost />
       </div>
     </ThemeProvider>
   );

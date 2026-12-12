@@ -220,6 +220,149 @@ function renderGlyph(slug: string, categorySlug: string): React.ReactNode {
       </svg>
     );
   }
+  if (s.includes('watermark')) {
+    return (
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="4" y="3" width="16" height="18" rx="2" fill="currentColor" fillOpacity="0.1" />
+        <path d="m7 16 10-8" strokeOpacity="0.7" className="transition-opacity duration-300 group-hover:opacity-100" />
+        <path d="m9 18 7-5.6" strokeOpacity="0.45" />
+      </svg>
+    );
+  }
+  if (s.includes('rotate') || s.includes('reorder')) {
+    return (
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="transition-transform duration-500 group-hover:rotate-90">
+        <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+        <path d="M21 3v5h-5" />
+      </svg>
+    );
+  }
+  if (s.includes('page-number') || s.includes('numbering')) {
+    return (
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" fill="currentColor" fillOpacity="0.1" />
+        <text x="12" y="16" textAnchor="middle" fontSize="8" fontWeight="800" fill="currentColor" stroke="none" fontFamily="monospace">12</text>
+      </svg>
+    );
+  }
+  if (s.includes('metadata') || s.includes('exif') || s.includes('strip')) {
+    return (
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" fill="currentColor" fillOpacity="0.12" />
+        <path d="M9 9l6 6m0-6-6 6" className="transition-transform duration-300 group-hover:scale-110" />
+      </svg>
+    );
+  }
+  if (s.includes('blur') || s.includes('redact')) {
+    return (
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <circle cx="8" cy="8" r="2.2" fill="currentColor" fillOpacity="0.35" />
+        <circle cx="16" cy="8" r="2.2" fill="currentColor" fillOpacity="0.7" />
+        <circle cx="8" cy="16" r="2.2" fill="currentColor" fillOpacity="0.7" />
+        <circle cx="16" cy="16" r="2.2" fill="currentColor" fillOpacity="0.25" className="transition-opacity duration-300 group-hover:opacity-100" />
+      </svg>
+    );
+  }
+  if (s.includes('base64') || s.includes('encode') || s.includes('decode')) {
+    return (
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M7 7h10l-3-3" className="transition-transform duration-300 group-hover:translate-x-0.5" />
+        <path d="M17 17H7l3 3" className="transition-transform duration-300 group-hover:-translate-x-0.5" />
+        <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (s.includes('url')) {
+    return (
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" className="transition-transform duration-300 group-hover:-translate-x-0.5" />
+      </svg>
+    );
+  }
+  if (s.includes('regex')) {
+    return (
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <path d="M17 3v10" />
+        <path d="m12.67 5.5 8.66 5" className="transition-transform duration-300 group-hover:scale-105" />
+        <path d="m12.67 10.5 8.66-5" />
+        <circle cx="6" cy="17" r="3" fill="currentColor" fillOpacity="0.2" />
+      </svg>
+    );
+  }
+  if (s.includes('timestamp') || s.includes('cron') || s.includes('time') || s.includes('date')) {
+    return (
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <circle cx="12" cy="12" r="9" fill="currentColor" fillOpacity="0.1" />
+        <path d="M12 7v5l3 2" className="transition-transform duration-500 origin-center group-hover:rotate-45" />
+      </svg>
+    );
+  }
+  if (s.includes('csv') || s.includes('table')) {
+    return (
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <rect x="3" y="4" width="18" height="16" rx="2" fill="currentColor" fillOpacity="0.08" />
+        <line x1="3" y1="10" x2="21" y2="10" />
+        <line x1="10" y1="4" x2="10" y2="20" />
+      </svg>
+    );
+  }
+  if (s.includes('markdown') || s.includes('html') || s.includes('word-count') || s.includes('case')) {
+    return (
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 7V5h16v2" />
+        <path d="M12 5v14" />
+        <path d="M9 19h6" className="transition-transform duration-300 group-hover:scale-x-110" />
+      </svg>
+    );
+  }
+  if (s.includes('chmod') || s.includes('unix')) {
+    return (
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="4" width="18" height="16" rx="2" fill="currentColor" fillOpacity="0.1" />
+        <path d="m7 9 3 3-3 3" />
+        <line x1="13" y1="15" x2="17" y2="15" />
+      </svg>
+    );
+  }
+  if (s.includes('color') || s.includes('palette') || s.includes('contrast')) {
+    return (
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="9" cy="10" r="1.4" fill="currentColor" />
+        <circle cx="14.5" cy="9" r="1.4" fill="currentColor" />
+        <circle cx="15" cy="14.5" r="1.4" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (s.includes('convert') || s.includes('images-to-pdf')) {
+    return (
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="3" width="8" height="8" rx="2" fill="currentColor" fillOpacity="0.14" />
+        <rect x="13" y="13" width="8" height="8" rx="2" fill="currentColor" fillOpacity="0.14" />
+        <path d="M14 4h4a2 2 0 0 1 2 2v4" className="transition-transform duration-300 group-hover:translate-x-0.5" />
+        <path d="M10 20H6a2 2 0 0 1-2-2v-4" className="transition-transform duration-300 group-hover:-translate-x-0.5" />
+      </svg>
+    );
+  }
+  if (s.includes('emi') || s.includes('loan') || s.includes('gst') || s.includes('tax') || s.includes('percent') || s.includes('currency')) {
+    return (
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <circle cx="12" cy="12" r="9" fill="currentColor" fillOpacity="0.1" />
+        <path d="M15 9a3 3 0 0 0-3-2H9v10h3a3 3 0 0 0 0-6H9" />
+      </svg>
+    );
+  }
+  if (s.includes('robots') || s.includes('sitemap') || s.includes('schema')) {
+    return (
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <circle cx="12" cy="5" r="2.2" fill="currentColor" fillOpacity="0.2" />
+        <circle cx="6" cy="18" r="2.2" />
+        <circle cx="18" cy="18" r="2.2" />
+        <path d="M12 7v5m0 0-6 4m6-4 6 4" />
+      </svg>
+    );
+  }
   if (s.includes('json') || s.includes('yaml') || s.includes('xml') || s.includes('sql')) {
     return (
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

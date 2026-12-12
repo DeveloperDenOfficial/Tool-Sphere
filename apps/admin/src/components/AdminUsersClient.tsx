@@ -4,6 +4,8 @@ import { ADMIN_MAX_PAGE_SIZE, Badge, Button, Notice, PaginationBar, usePaginatio
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/adminApi';
+import { AdminConfirmModal } from './AdminConfirmModal';
+import { pushAdminToast } from './AdminToastHost';
 
 interface UserRow {
   readonly id: string;
@@ -28,6 +30,8 @@ export function AdminUsersClient() {
   const [error, setError] = useState<string | null>(null);
   const [unauth, setUnauth] = useState(false);
   const pagination = usePagination(users, ADMIN_MAX_PAGE_SIZE);
+  const [confirmUser, setConfirmUser] = useState<UserRow | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   const load = useCallback(async (searchTerm = '') => {
     setLoading(true);
@@ -62,9 +66,10 @@ export function AdminUsersClient() {
         method: 'PATCH',
         body: JSON.stringify({ isActive: !u.isActive }),
       });
+      pushAdminToast('success', `${u.email} ${u.isActive ? 'suspended' : 'activated'}.`);
       await load(query);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update user status.');
+      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to update user status.');
     }
   }
 
@@ -74,9 +79,10 @@ export function AdminUsersClient() {
         method: 'POST',
         body: JSON.stringify({ roleCode: roleCode === 'NONE' ? null : roleCode }),
       });
+      pushAdminToast('success', `Role updated to ${roleCode === 'NONE' ? 'Standard User' : roleCode}.`);
       await load(query);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update role.');
+      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to update role.');
     }
   }
 
@@ -159,7 +165,7 @@ export function AdminUsersClient() {
                     </select>
                   </td>
                   <td className="px-4 py-2.5">
-                    <Button size="sm" onClick={() => void toggleStatus(u)}>
+                    <Button size="sm" onClick={() => setConfirmUser(u)}>
                       {u.isActive ? 'Suspend' : 'Activate'}
                     </Button>
                   </td>
@@ -176,6 +182,27 @@ export function AdminUsersClient() {
           onPageChange={pagination.setPage}
         />
       </div>
+
+      <AdminConfirmModal
+        open={Boolean(confirmUser)}
+        title={confirmUser?.isActive ? `Suspend ${confirmUser.email}?` : `Activate ${confirmUser?.email ?? 'user'}?`}
+        description={
+          confirmUser?.isActive
+            ? 'Suspended users cannot sign in or execute authenticated API requests.'
+            : 'This restores access for the selected account.'
+        }
+        confirmLabel={confirmUser?.isActive ? 'Suspend Account' : 'Activate Account'}
+        busy={confirmBusy}
+        onCancel={() => setConfirmUser(null)}
+        onConfirm={() => {
+          if (!confirmUser) return;
+          setConfirmBusy(true);
+          void toggleStatus(confirmUser).finally(() => {
+            setConfirmBusy(false);
+            setConfirmUser(null);
+          });
+        }}
+      />
     </div>
   );
 }

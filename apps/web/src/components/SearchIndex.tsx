@@ -110,9 +110,17 @@ export function SearchIndex({ categories, tools }: SearchIndexProps) {
 
   return (
     <div className="space-y-12">
-      {/* Compact Recent Tools bar */}
+      {/* Approved Mobile-First Dynamic Auto-Animating Studio Deck */}
+      <StudioDeck
+        categories={categories}
+        totalTools={tools.length}
+        countByCategory={countByCat}
+        onExploreCategory={handleExploreCategory}
+      />
+
+      {/* Compact Recent Tools bar placed cleanly below the Deck */}
       {recentTools.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
           <span className="font-semibold text-ink-muted">Recent Tools:</span>
           {recentTools.map((rt) => (
             <Link
@@ -125,14 +133,6 @@ export function SearchIndex({ categories, tools }: SearchIndexProps) {
           ))}
         </div>
       ) : null}
-
-      {/* Approved Mobile-First Dynamic Auto-Animating Studio Deck */}
-      <StudioDeck
-        categories={categories}
-        totalTools={tools.length}
-        countByCategory={countByCat}
-        onExploreCategory={handleExploreCategory}
-      />
 
       {/* Tool Directory: Search + Category Pill Filter + Popular / Filtered Grid */}
       <section ref={directoryRef} id="tool-directory" className="scroll-mt-20 space-y-6">

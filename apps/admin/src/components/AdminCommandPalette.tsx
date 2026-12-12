@@ -17,7 +17,9 @@ const ITEMS: readonly PaletteItem[] = [
   { label: 'CMS & SEO Redirects', group: 'Content & Billing', href: '/cms', keywords: 'pages markdown 301 302 redirects seo' },
   { label: 'Plans & Billing', group: 'Content & Billing', href: '/plans', keywords: 'pricing paddle subscription limits' },
   { label: 'Support Queue', group: 'Operations', href: '/support', keywords: 'tickets help messages open' },
+  { label: 'Monitoring & Health', group: 'Operations', href: '/monitoring', keywords: 'health api db r2 latency probes alerts' },
   { label: 'Audit Logs', group: 'Operations', href: '/audit', keywords: 'security logs immutable events' },
+  { label: 'Profile & MFA', group: 'Account', href: '/profile', keywords: 'account mfa totp recovery codes security' },
   { label: 'Admin Sign In', group: 'Account', href: '/login', keywords: 'login auth mfa' },
 ];
 
