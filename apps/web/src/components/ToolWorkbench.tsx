@@ -2,29 +2,47 @@
 
 import {
   base64Tool,
+  blurRedactImageTool,
   caseConverterTool,
   chmodCalculatorTool,
   colorConverterTool,
+  compressImageTool,
   compressPdfTool,
+  convertImageTool,
   cronExplainerTool,
+  cropImageTool,
   csvJsonTool,
   hashGeneratorTool,
   htmlMarkdownTool,
+  imagesToPdfTool,
   jsonFormatterTool,
   jwtDecoderTool,
+  loanEmiCalculatorTool,
   markdownPreviewTool,
   mergePdfTool,
+  metaTagGeneratorTool,
   pageNumbersPdfTool,
   passwordGeneratorTool,
+  percentageCalculatorTool,
   qrGeneratorTool,
   regexTesterTool,
+  resizeImageTool,
   robotsSitemapValidatorTool,
+  rotateReorderPdfTool,
+  serpPreviewTool,
   slugGeneratorTool,
+  splitPdfTool,
   sqlFormatterTool,
+  stripExifTool,
   stripPdfMetadataTool,
+  svgToPngTool,
+  textDiffTool,
   timestampConverterTool,
+  unitConverterTool,
   urlEncodeTool,
+  utmBuilderTool,
   uuidGeneratorTool,
+  watermarkImageTool,
   watermarkPdfTool,
   wordCounterTool,
   xmlFormatterTool,
@@ -48,6 +66,28 @@ function recordRecentTool(slug: string): void {
   } catch {
     // Ignore storage quota or private-mode errors
   }
+}
+
+function parsePageRanges(spec: string): number[] {
+  const indices: number[] = [];
+  for (const part of spec.split(',').map((s) => s.trim()).filter(Boolean)) {
+    const dash = part.indexOf('-');
+    if (dash !== -1) {
+      const start = Number.parseInt(part.slice(0, dash).trim(), 10);
+      const end = Number.parseInt(part.slice(dash + 1).trim(), 10);
+      if (Number.isFinite(start) && Number.isFinite(end) && start >= 1 && end >= start) {
+        for (let p = start; p <= Math.min(end, 500); p++) indices.push(p - 1);
+      }
+    } else {
+      const page = Number.parseInt(part, 10);
+      if (Number.isFinite(page) && page >= 1) indices.push(page - 1);
+    }
+  }
+  return Array.from(new Set(indices));
+}
+
+function extFromMime(mime: 'image/webp' | 'image/jpeg' | 'image/png'): string {
+  return mime === 'image/jpeg' ? 'jpg' : mime === 'image/webp' ? 'webp' : 'png';
 }
 
 function formatBytes(bytes: number): string {
@@ -88,27 +128,64 @@ const SAMPLE_BY_SLUG: Record<string, string> = {
   'ai-email-writer': 'Follow up with client about Q1 launch timeline, confirm Friday review call at 2pm.',
   'ai-seo-meta-writer': 'Compress, merge, and split PDFs locally in your browser without uploading sensitive files to external servers.',
   'ai-code-explainer': 'const res = await Promise.all(items.map((x) => fetch(x.url).then((r) => r.json())));',
+  'percentage-calculator': JSON.stringify({ mode: 'percent_of', a: 15, b: 240 }, null, 2),
+  'loan-emi-calculator': JSON.stringify({ principal: 250000, annualRatePercent: 7.5, months: 60 }, null, 2),
+  'unit-converter': JSON.stringify({ value: 5, from: 'km', to: 'mi' }, null, 2),
+  'text-diff-checker': JSON.stringify({ original: 'line one\nline two\nline three', modified: 'line one\nline 2 updated\nline three' }, null, 2),
+  'serp-snippet-preview': JSON.stringify({ title: 'Tool Sphere — Free Browser-First Online Utilities', description: 'Compress PDFs, resize images, and format JSON locally in your browser with zero file uploads.', url: 'https://toolsphere.app/' }, null, 2),
+  'meta-tag-generator': JSON.stringify({ title: 'Tool Sphere', description: 'Privacy-first browser utilities for PDF, Image, and Developer workflows.', canonicalUrl: 'https://toolsphere.app/', robots: 'index, follow' }, null, 2),
+  'utm-link-builder': JSON.stringify({ url: 'https://toolsphere.app/', source: 'newsletter', medium: 'email', campaign: 'spring_launch' }, null, 2),
 };
 
 export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
   const isFileTool = tool.categorySlug === 'pdf-document' || tool.categorySlug === 'image-photography';
+  const isMultiFileTool = tool.canonicalId === 'pdf.merge' || tool.canonicalId === 'pdf.images-to-pdf';
   const isAiTool = tool.executionMethod === 'AI';
   const [input, setInput] = useState(SAMPLE_BY_SLUG[tool.slug] ?? '');
   const [files, setFiles] = useState<File[]>([]);
   const [output, setOutput] = useState('');
   const [downloadBlob, setDownloadBlob] = useState<{ blob: Blob; filename: string } | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'running' | 'complete' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [sizeStats, setSizeStats] = useState<{ beforeBytes: number; afterBytes: number } | null>(null);
+
+  // Per-tool configurable options
+  const [splitPages, setSplitPages] = useState('1');
+  const [rotateDeg, setRotateDeg] = useState<'0' | '90' | '180' | '270'>('90');
+  const [watermarkText, setWatermarkText] = useState('CONFIDENTIAL');
+  const [imageMime, setImageMime] = useState<'image/webp' | 'image/jpeg' | 'image/png'>('image/webp');
+  const [imageQuality, setImageQuality] = useState(0.8);
+  const [resizeW, setResizeW] = useState(800);
+  const [resizeH, setResizeH] = useState(600);
+  const [cropX, setCropX] = useState(0);
+  const [cropY, setCropY] = useState(0);
+  const [textAction, setTextAction] = useState<'encode' | 'decode'>('encode');
+  const [jsonMode, setJsonMode] = useState<'format' | 'minify'>('format');
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     recordRecentTool(tool.slug);
   }, [tool.slug]);
 
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
+  useEffect(() => {
+    if (downloadBlob && downloadBlob.blob.type.startsWith('image/')) {
+      const url = URL.createObjectURL(downloadBlob.blob);
+      setPreviewUrl(url);
+      return () => URL.revokeObjectURL(url);
+    }
+    setPreviewUrl(null);
+    return undefined;
+  }, [downloadBlob]);
+
+  const apiUrl =
+    process.env.NEXT_PUBLIC_API_URL ??
+    (typeof window !== 'undefined' && window.location.hostname !== 'localhost'
+      ? '/api/v1'
+      : 'http://localhost:4000/api/v1');
   const maxMb = tool.categorySlug === 'pdf-document' ? 25 : 15;
 
   function handleFilesSelected(incoming: File[]) {
@@ -119,10 +196,17 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
       setStatus('error');
       return;
     }
-    if (tool.categorySlug === 'image-photography') {
+    if (tool.categorySlug === 'image-photography' || tool.canonicalId === 'pdf.images-to-pdf') {
       const invalidImage = incoming.find((f) => !f.type.startsWith('image/'));
       if (invalidImage) {
         setErrorMsg(`"${invalidImage.name}" is not a supported image file.`);
+        setStatus('error');
+        return;
+      }
+    } else if (tool.categorySlug === 'pdf-document') {
+      const invalidPdf = incoming.find((f) => f.type !== 'application/pdf' && !f.name.toLowerCase().endsWith('.pdf'));
+      if (invalidPdf) {
+        setErrorMsg(`"${invalidPdf.name}" is not a valid .PDF file.`);
         setStatus('error');
         return;
       }
@@ -132,7 +216,19 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
     setOutput('');
     setSizeStats(null);
     setStatus('idle');
-    setFiles(incoming);
+    setFiles((prev) => (isMultiFileTool ? [...prev, ...incoming] : incoming));
+  }
+
+  function moveFile(index: number, delta: -1 | 1) {
+    setFiles((prev) => {
+      const target = index + delta;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      const item = next[index]!;
+      next[index] = next[target]!;
+      next[target] = item;
+      return next;
+    });
   }
 
   function handleReset() {
@@ -159,34 +255,76 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
         }
         // PDF / Image file handling continues below...
         if (tool.canonicalId === 'pdf.merge') {
+          if (files.length < 2) {
+            throw new Error('Add at least 2 PDF files to merge them in order.');
+          }
           const buffers = await Promise.all(files.map(async (f) => new Uint8Array(await f.arrayBuffer())));
           const res = await mergePdfTool.run({ files: buffers });
           const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
           const totalInputBytes = files.reduce((sum, f) => sum + f.size, 0);
           setDownloadBlob({ blob, filename: 'merged.pdf' });
           setSizeStats({ beforeBytes: totalInputBytes, afterBytes: blob.size });
-          setOutput(`Merged ${files.length} files (${res.pageCount} pages, ${blob.size} bytes).`);
+          setOutput(`Merged ${files.length} PDFs (${res.pageCount} total pages, ${formatBytes(blob.size)}).`);
+        } else if (tool.canonicalId === 'pdf.split') {
+          const buf = new Uint8Array(await files[0]!.arrayBuffer());
+          const pageIndices = parsePageRanges(splitPages);
+          if (pageIndices.length === 0) {
+            throw new Error('Enter valid 1-based page numbers or ranges (e.g. 1-2, 4).');
+          }
+          const res = await splitPdfTool.run({ file: buf, pageIndices });
+          const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
+          setDownloadBlob({ blob, filename: `split-${files[0]!.name}` });
+          setSizeStats({ beforeBytes: files[0]!.size, afterBytes: blob.size });
+          setOutput(`Extracted ${res.pageCount} page(s) into split-${files[0]!.name} (${formatBytes(blob.size)}).`);
         } else if (tool.canonicalId === 'pdf.compress') {
           const buf = new Uint8Array(await files[0]!.arrayBuffer());
           const res = await compressPdfTool.run({ file: buf });
           const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
           setDownloadBlob({ blob, filename: `compressed-${files[0]!.name}` });
           setSizeStats({ beforeBytes: res.originalBytes, afterBytes: res.outputBytes });
-          setOutput(`Original: ${res.originalBytes} bytes\nCompressed: ${res.outputBytes} bytes`);
+          setOutput(`Original: ${formatBytes(res.originalBytes)}\nCompressed: ${formatBytes(res.outputBytes)}`);
+        } else if (tool.canonicalId === 'pdf.rotate-reorder') {
+          const buf = new Uint8Array(await files[0]!.arrayBuffer());
+          const res = await rotateReorderPdfTool.run({
+            file: buf,
+            order: Array.from({ length: 100 }, (_, i) => i),
+            rotateDegrees: rotateDeg,
+          });
+          const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
+          setDownloadBlob({ blob, filename: `rotated-${files[0]!.name}` });
+          setSizeStats({ beforeBytes: files[0]!.size, afterBytes: blob.size });
+          setOutput(`Rotated ${res.pageCount} pages by ${rotateDeg}° (${formatBytes(blob.size)}).`);
+        } else if (tool.canonicalId === 'pdf.images-to-pdf') {
+          const images = await Promise.all(
+            files.map(async (f) => ({
+              bytes: new Uint8Array(await f.arrayBuffer()),
+              mime: (f.type === 'image/png' ? 'image/png' : 'image/jpeg') as 'image/png' | 'image/jpeg',
+            })),
+          );
+          const res = await imagesToPdfTool.run({ images });
+          const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
+          const totalInputBytes = files.reduce((sum, f) => sum + f.size, 0);
+          setDownloadBlob({ blob, filename: 'images.pdf' });
+          setSizeStats({ beforeBytes: totalInputBytes, afterBytes: blob.size });
+          setOutput(`Created ${res.pageCount}-page PDF from ${files.length} image(s) (${formatBytes(blob.size)}).`);
         } else if (tool.canonicalId === 'pdf.watermark') {
           const buf = new Uint8Array(await files[0]!.arrayBuffer());
-          const res = await watermarkPdfTool.run({ file: buf, text: 'CONFIDENTIAL', opacity: 0.25 });
+          const res = await watermarkPdfTool.run({
+            file: buf,
+            text: watermarkText.trim() || 'CONFIDENTIAL',
+            opacity: 0.25,
+          });
           const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
           setDownloadBlob({ blob, filename: `watermarked-${files[0]!.name}` });
           setSizeStats({ beforeBytes: files[0]!.size, afterBytes: blob.size });
-          setOutput(`Added watermark across ${res.pageCount} pages (${blob.size} bytes).`);
+          setOutput(`Added "${watermarkText.trim() || 'CONFIDENTIAL'}" watermark across ${res.pageCount} pages.`);
         } else if (tool.canonicalId === 'pdf.page-numbers') {
           const buf = new Uint8Array(await files[0]!.arrayBuffer());
           const res = await pageNumbersPdfTool.run({ file: buf });
           const blob = new Blob([new Uint8Array(res.pdf)], { type: 'application/pdf' });
           setDownloadBlob({ blob, filename: `numbered-${files[0]!.name}` });
           setSizeStats({ beforeBytes: files[0]!.size, afterBytes: blob.size });
-          setOutput(`Numbered ${res.pageCount} pages (${blob.size} bytes).`);
+          setOutput(`Numbered ${res.pageCount} pages (${formatBytes(blob.size)}).`);
         } else if (tool.canonicalId === 'pdf.metadata') {
           const buf = new Uint8Array(await files[0]!.arrayBuffer());
           const res = await stripPdfMetadataTool.run({ file: buf });
@@ -194,8 +332,67 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
           setDownloadBlob({ blob, filename: `clean-${files[0]!.name}` });
           setSizeStats({ beforeBytes: files[0]!.size, afterBytes: blob.size });
           setOutput(`Stripped metadata (previous title: ${res.previousTitle ?? 'none'}, author: ${res.previousAuthor ?? 'none'}).`);
+        } else if (tool.canonicalId === 'image.compress') {
+          const res = await compressImageTool.run({ file: files[0]!, quality: imageQuality, mime: imageMime });
+          setDownloadBlob({ blob: res.file, filename: `compressed.${extFromMime(imageMime)}` });
+          setSizeStats({ beforeBytes: files[0]!.size, afterBytes: res.file.size });
+          setOutput(`Compressed ${res.width}×${res.height} (${formatBytes(files[0]!.size)} → ${formatBytes(res.file.size)})`);
+        } else if (tool.canonicalId === 'image.resize') {
+          const res = await resizeImageTool.run({ file: files[0]!, width: resizeW, height: resizeH, mime: imageMime });
+          setDownloadBlob({ blob: res.file, filename: `resized-${res.width}x${res.height}.${extFromMime(imageMime)}` });
+          setSizeStats({ beforeBytes: files[0]!.size, afterBytes: res.file.size });
+          setOutput(`Resized image to ${res.width}×${res.height} (${formatBytes(res.file.size)}).`);
+        } else if (tool.canonicalId === 'image.convert') {
+          const res = await convertImageTool.run({ file: files[0]!, targetMime: imageMime, quality: imageQuality });
+          setDownloadBlob({ blob: res.file, filename: `converted.${extFromMime(imageMime)}` });
+          setSizeStats({ beforeBytes: files[0]!.size, afterBytes: res.file.size });
+          setOutput(`Converted to ${imageMime} (${res.width}×${res.height}, ${formatBytes(res.file.size)}).`);
+        } else if (tool.canonicalId === 'image.crop') {
+          const res = await cropImageTool.run({
+            file: files[0]!,
+            x: cropX,
+            y: cropY,
+            width: resizeW,
+            height: resizeH,
+            mime: imageMime,
+          });
+          setDownloadBlob({ blob: res.file, filename: `cropped-${res.width}x${res.height}.${extFromMime(imageMime)}` });
+          setSizeStats({ beforeBytes: files[0]!.size, afterBytes: res.file.size });
+          setOutput(`Cropped region ${res.width}×${res.height} at (${cropX}, ${cropY}).`);
+        } else if (tool.canonicalId === 'image.strip-exif') {
+          const res = await stripExifTool.run({ file: files[0]!, mime: 'image/jpeg' });
+          setDownloadBlob({ blob: res.file, filename: `clean-${files[0]!.name}` });
+          setSizeStats({ beforeBytes: files[0]!.size, afterBytes: res.file.size });
+          setOutput(`Stripped EXIF/GPS metadata (${res.width}×${res.height}, ${formatBytes(res.file.size)}).`);
+        } else if (tool.canonicalId === 'image.watermark') {
+          const res = await watermarkImageTool.run({
+            file: files[0]!,
+            text: watermarkText.trim() || 'Tool Sphere',
+            mime: 'image/png',
+          });
+          setDownloadBlob({ blob: res.file, filename: `watermarked-${files[0]!.name}` });
+          setSizeStats({ beforeBytes: files[0]!.size, afterBytes: res.file.size });
+          setOutput(`Added "${watermarkText.trim() || 'Tool Sphere'}" watermark (${res.width}×${res.height}).`);
+        } else if (tool.canonicalId === 'image.blur-redact') {
+          const res = await blurRedactImageTool.run({
+            file: files[0]!,
+            x: cropX,
+            y: cropY,
+            width: resizeW,
+            height: resizeH,
+            mime: 'image/png',
+          });
+          setDownloadBlob({ blob: res.file, filename: `redacted-${files[0]!.name}` });
+          setSizeStats({ beforeBytes: files[0]!.size, afterBytes: res.file.size });
+          setOutput(`Blurred region ${resizeW}×${resizeH} at (${cropX}, ${cropY}).`);
+        } else if (tool.canonicalId === 'image.svg-to-png') {
+          const targetMime = imageMime === 'image/webp' ? 'image/webp' : 'image/png';
+          const res = await svgToPngTool.run({ file: files[0]!, targetMime });
+          setDownloadBlob({ blob: res.file, filename: `rasterized.${extFromMime(targetMime)}` });
+          setSizeStats({ beforeBytes: files[0]!.size, afterBytes: res.file.size });
+          setOutput(`Rasterized SVG to ${res.width}×${res.height} (${formatBytes(res.file.size)}).`);
         } else {
-          setOutput(`Ready: ${files.map((f) => `${f.name} (${f.size} bytes)`).join(', ')}`);
+          throw new Error(`Unsupported file tool: ${tool.canonicalId}`);
         }
         setStatus('complete');
         return;
@@ -228,17 +425,17 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
 
       switch (tool.canonicalId) {
         case 'dev.json-formatter': {
-          const res = await jsonFormatterTool.run({ raw: input, mode: 'format', indent: 2 });
+          const res = await jsonFormatterTool.run({ raw: input, mode: jsonMode, indent: 2 });
           setOutput(res.output);
           break;
         }
         case 'dev.base64': {
-          const res = await base64Tool.run({ text: input, action: 'encode' });
+          const res = await base64Tool.run({ text: input, action: textAction });
           setOutput(res.output);
           break;
         }
         case 'dev.url-encode': {
-          const res = await urlEncodeTool.run({ text: input, action: 'encode' });
+          const res = await urlEncodeTool.run({ text: input, action: textAction });
           setOutput(res.output);
           break;
         }
@@ -344,8 +541,54 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
           setOutput(JSON.stringify(res, null, 2));
           break;
         }
+        case 'dev.text-diff': {
+          const parsed = JSON.parse(input) as { original: string; modified: string };
+          const res = await textDiffTool.run(parsed);
+          setOutput(
+            res.changes
+              .map((c: { type: string; line: string }) => `${c.type === 'added' ? '+' : c.type === 'removed' ? '-' : ' '} ${c.line}`)
+              .join('\n'),
+          );
+          break;
+        }
+        case 'calc.percentage': {
+          const parsed = JSON.parse(input) as { mode: 'percent_of' | 'percent_change'; a: number; b: number };
+          const res = await percentageCalculatorTool.run(parsed);
+          setOutput(JSON.stringify(res, null, 2));
+          break;
+        }
+        case 'calc.loan-emi': {
+          const parsed = JSON.parse(input) as { principal: number; annualRatePercent: number; months: number };
+          const res = await loanEmiCalculatorTool.run(parsed);
+          setOutput(JSON.stringify(res, null, 2));
+          break;
+        }
+        case 'calc.unit-converter': {
+          const parsed = JSON.parse(input) as { value: number; from: string; to: string };
+          const res = await unitConverterTool.run(parsed);
+          setOutput(JSON.stringify(res, null, 2));
+          break;
+        }
+        case 'seo.serp-preview': {
+          const parsed = JSON.parse(input) as { title: string; description: string; url?: string };
+          const res = await serpPreviewTool.run(parsed);
+          setOutput(JSON.stringify(res, null, 2));
+          break;
+        }
+        case 'seo.meta-tag-generator': {
+          const parsed = JSON.parse(input) as { title: string; description: string; canonicalUrl?: string; robots?: string };
+          const res = await metaTagGeneratorTool.run(parsed);
+          setOutput(res.html);
+          break;
+        }
+        case 'seo.utm-builder': {
+          const parsed = JSON.parse(input) as { url: string; source: string; medium: string; campaign: string; term?: string; content?: string };
+          const res = await utmBuilderTool.run(parsed);
+          setOutput(res.url);
+          break;
+        }
         default:
-          setOutput(JSON.stringify({ tool: tool.canonicalId, input }, null, 2));
+          throw new Error(`Unsupported tool: ${tool.canonicalId}`);
       }
       setStatus('complete');
       void fetch(`${apiUrl}/workspace/executions`, {
@@ -534,9 +777,20 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
           <input
             ref={fileInputRef}
             type="file"
-            multiple={tool.canonicalId === 'pdf.merge' || tool.canonicalId === 'pdf.images-to-pdf'}
-            accept={tool.categorySlug === 'pdf-document' ? 'application/pdf,image/*' : 'image/*'}
-            onChange={(e) => handleFilesSelected(Array.from(e.target.files ?? []))}
+            multiple={isMultiFileTool}
+            accept={
+              tool.canonicalId === 'pdf.images-to-pdf'
+                ? 'image/png,image/jpeg'
+                : tool.canonicalId === 'image.svg-to-png'
+                  ? '.svg,image/svg+xml'
+                  : tool.categorySlug === 'pdf-document'
+                    ? 'application/pdf,.pdf'
+                    : 'image/*'
+            }
+            onChange={(e) => {
+              handleFilesSelected(Array.from(e.target.files ?? []));
+              e.target.value = '';
+            }}
             className="hidden"
           />
           <Button
@@ -544,7 +798,13 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
             onClick={() => fileInputRef.current?.click()}
             className="rounded-xl px-8 py-3.5 text-base"
           >
-            {tool.categorySlug === 'pdf-document' ? 'Select PDF File' : 'Select Image'}
+            {tool.canonicalId === 'pdf.merge'
+              ? 'Select PDFs to Merge'
+              : tool.canonicalId === 'pdf.images-to-pdf'
+                ? 'Select PNG / JPEG Images'
+                : tool.categorySlug === 'pdf-document'
+                  ? 'Select PDF File'
+                  : 'Select Image'}
           </Button>
           <p className="text-sm font-medium text-ink-primary">or drag and drop here</p>
           <p className="font-mono text-xs text-ink-muted">
@@ -583,10 +843,33 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
                   {files.map((file, idx) => (
                     <span
                       key={`${file.name}-${idx}`}
-                      className="inline-flex items-center gap-2 rounded-lg border border-hairline bg-surface px-3 py-1.5 font-mono text-xs text-ink-primary"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 font-mono text-xs text-ink-primary"
                     >
-                      <span className="max-w-[200px] truncate">{file.name}</span>
+                      {isMultiFileTool ? <span className="text-ink-muted">{idx + 1}.</span> : null}
+                      <span className="max-w-[180px] truncate">{file.name}</span>
                       <span className="text-ink-muted">({formatBytes(file.size)})</span>
+                      {isMultiFileTool && files.length > 1 ? (
+                        <>
+                          <button
+                            type="button"
+                            aria-label={`Move ${file.name} up`}
+                            disabled={idx === 0}
+                            onClick={() => moveFile(idx, -1)}
+                            className="px-1 text-ink-muted hover:text-ink-primary disabled:opacity-30"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Move ${file.name} down`}
+                            disabled={idx === files.length - 1}
+                            onClick={() => moveFile(idx, 1)}
+                            className="px-1 text-ink-muted hover:text-ink-primary disabled:opacity-30"
+                          >
+                            ↓
+                          </button>
+                        </>
+                      ) : null}
                       <button
                         type="button"
                         aria-label={`Remove ${file.name}`}
@@ -598,17 +881,122 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
                     </span>
                   ))}
                 </div>
+
+                {/* Per-tool options */}
+                {tool.canonicalId === 'pdf.split' ? (
+                  <label className="block text-xs font-medium text-ink-muted">
+                    Pages to extract (1-based, e.g. 1-2, 4)
+                    <input
+                      type="text"
+                      value={splitPages}
+                      onChange={(e) => setSplitPages(e.target.value)}
+                      className="mt-1 w-full rounded-md border border-hairline bg-surface px-3 py-1.5 font-mono text-xs text-ink-primary"
+                    />
+                  </label>
+                ) : null}
+                {tool.canonicalId === 'pdf.rotate-reorder' ? (
+                  <label className="block text-xs font-medium text-ink-muted">
+                    Rotation angle
+                    <select
+                      value={rotateDeg}
+                      onChange={(e) => setRotateDeg(e.target.value as '0' | '90' | '180' | '270')}
+                      className="mt-1 w-full rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs text-ink-primary"
+                    >
+                      <option value="90">90° clockwise</option>
+                      <option value="180">180°</option>
+                      <option value="270">270° clockwise</option>
+                      <option value="0">0° (no rotation)</option>
+                    </select>
+                  </label>
+                ) : null}
+                {(tool.canonicalId === 'pdf.watermark' || tool.canonicalId === 'image.watermark') ? (
+                  <label className="block text-xs font-medium text-ink-muted">
+                    Watermark text
+                    <input
+                      type="text"
+                      value={watermarkText}
+                      onChange={(e) => setWatermarkText(e.target.value)}
+                      className="mt-1 w-full rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs text-ink-primary"
+                    />
+                  </label>
+                ) : null}
+                {(tool.canonicalId === 'image.compress' || tool.canonicalId === 'image.convert' || tool.canonicalId === 'image.resize' || tool.canonicalId === 'image.crop' || tool.canonicalId === 'image.svg-to-png') ? (
+                  <div className="grid grid-cols-2 gap-2 text-xs font-medium text-ink-muted">
+                    <label>
+                      Format
+                      <select
+                        value={imageMime}
+                        onChange={(e) => setImageMime(e.target.value as 'image/webp' | 'image/jpeg' | 'image/png')}
+                        className="mt-1 w-full rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink-primary"
+                      >
+                        <option value="image/webp">WebP</option>
+                        <option value="image/png">PNG</option>
+                        {tool.canonicalId !== 'image.svg-to-png' ? <option value="image/jpeg">JPEG</option> : null}
+                      </select>
+                    </label>
+                    {(tool.canonicalId === 'image.compress' || tool.canonicalId === 'image.convert') ? (
+                      <label>
+                        Quality ({Math.round(imageQuality * 100)}%)
+                        <input
+                          type="range"
+                          min="0.1"
+                          max="1"
+                          step="0.05"
+                          value={imageQuality}
+                          onChange={(e) => setImageQuality(Number(e.target.value))}
+                          className="mt-2 w-full"
+                        />
+                      </label>
+                    ) : null}
+                  </div>
+                ) : null}
+                {(tool.canonicalId === 'image.resize' || tool.canonicalId === 'image.crop' || tool.canonicalId === 'image.blur-redact') ? (
+                  <div className="grid grid-cols-2 gap-2 text-xs font-medium text-ink-muted sm:grid-cols-4">
+                    {(tool.canonicalId === 'image.crop' || tool.canonicalId === 'image.blur-redact') ? (
+                      <>
+                        <label>
+                          X (px)
+                          <input type="number" min={0} value={cropX} onChange={(e) => setCropX(Number(e.target.value))} className="mt-1 w-full rounded-md border border-hairline bg-surface px-2 py-1 font-mono text-xs text-ink-primary" />
+                        </label>
+                        <label>
+                          Y (px)
+                          <input type="number" min={0} value={cropY} onChange={(e) => setCropY(Number(e.target.value))} className="mt-1 w-full rounded-md border border-hairline bg-surface px-2 py-1 font-mono text-xs text-ink-primary" />
+                        </label>
+                      </>
+                    ) : null}
+                    <label>
+                      Width (px)
+                      <input type="number" min={1} value={resizeW} onChange={(e) => setResizeW(Number(e.target.value))} className="mt-1 w-full rounded-md border border-hairline bg-surface px-2 py-1 font-mono text-xs text-ink-primary" />
+                    </label>
+                    <label>
+                      Height (px)
+                      <input type="number" min={1} value={resizeH} onChange={(e) => setResizeH(Number(e.target.value))} className="mt-1 w-full rounded-md border border-hairline bg-surface px-2 py-1 font-mono text-xs text-ink-primary" />
+                    </label>
+                  </div>
+                ) : null}
+
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                   <input
                     ref={fileInputRef}
                     type="file"
-                    multiple={tool.canonicalId === 'pdf.merge' || tool.canonicalId === 'pdf.images-to-pdf'}
-                    accept={tool.categorySlug === 'pdf-document' ? 'application/pdf,image/*' : 'image/*'}
-                    onChange={(e) => handleFilesSelected(Array.from(e.target.files ?? []))}
+                    multiple={isMultiFileTool}
+                    accept={
+                      tool.canonicalId === 'pdf.images-to-pdf'
+                        ? 'image/png,image/jpeg'
+                        : tool.canonicalId === 'image.svg-to-png'
+                          ? '.svg,image/svg+xml'
+                          : tool.categorySlug === 'pdf-document'
+                            ? 'application/pdf,.pdf'
+                            : 'image/*'
+                    }
+                    onChange={(e) => {
+                      handleFilesSelected(Array.from(e.target.files ?? []));
+                      e.target.value = '';
+                    }}
                     className="hidden"
                   />
                   <Button size="sm" onClick={() => fileInputRef.current?.click()}>
-                    Change file
+                    {isMultiFileTool ? '+ Add more files' : 'Change file'}
                   </Button>
                   <Button size="sm" variant="primary" onClick={handleRun} disabled={status === 'running'}>
                     {status === 'running' ? 'Running...' : `Run ${tool.name}`}
@@ -616,13 +1004,35 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
                 </div>
               </div>
             ) : (
-              <textarea
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                aria-label="Tool input"
-                placeholder="Paste input here..."
-                className="min-h-[260px] flex-1 resize-y rounded-sm border border-hairline bg-inset p-3 font-mono text-sm leading-relaxed text-ink-primary outline-none focus:border-signal"
-              />
+              <div className="flex flex-1 flex-col gap-2">
+                {(tool.canonicalId === 'dev.base64' || tool.canonicalId === 'dev.url-encode') ? (
+                  <div className="flex gap-2">
+                    <Button size="sm" variant={textAction === 'encode' ? 'primary' : 'secondary'} onClick={() => setTextAction('encode')}>
+                      Encode
+                    </Button>
+                    <Button size="sm" variant={textAction === 'decode' ? 'primary' : 'secondary'} onClick={() => setTextAction('decode')}>
+                      Decode
+                    </Button>
+                  </div>
+                ) : null}
+                {tool.canonicalId === 'dev.json-formatter' ? (
+                  <div className="flex gap-2">
+                    <Button size="sm" variant={jsonMode === 'format' ? 'primary' : 'secondary'} onClick={() => setJsonMode('format')}>
+                      Format
+                    </Button>
+                    <Button size="sm" variant={jsonMode === 'minify' ? 'primary' : 'secondary'} onClick={() => setJsonMode('minify')}>
+                      Minify
+                    </Button>
+                  </div>
+                ) : null}
+                <textarea
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  aria-label="Tool input"
+                  placeholder="Paste input here..."
+                  className="min-h-[260px] flex-1 resize-y rounded-sm border border-hairline bg-inset p-3 font-mono text-sm leading-relaxed text-ink-primary outline-none focus:border-signal"
+                />
+              </div>
             )}
           </div>
 
@@ -644,13 +1054,20 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
               </div>
             </div>
 
-            <textarea
-              readOnly
-              value={output}
-              aria-label="Tool output"
-              placeholder="Run the tool to view structured output..."
-              className="min-h-[260px] flex-1 resize-y rounded-sm border border-hairline bg-inset p-3 font-mono text-sm leading-relaxed text-ink-primary outline-none"
-            />
+            {previewUrl ? (
+              <div className="flex flex-col items-center gap-2 rounded-lg border border-hairline bg-inset p-3">
+                <img src={previewUrl} alt="Processed output preview" className="max-h-56 rounded-md object-contain" />
+                <span className="font-mono text-xs text-ink-muted">{output}</span>
+              </div>
+            ) : (
+              <textarea
+                readOnly
+                value={output}
+                aria-label="Tool output"
+                placeholder="Run the tool to view structured output..."
+                className="min-h-[260px] flex-1 resize-y rounded-sm border border-hairline bg-inset p-3 font-mono text-sm leading-relaxed text-ink-primary outline-none"
+              />
+            )}
           </div>
         </div>
       )}
