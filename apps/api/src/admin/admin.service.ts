@@ -1,0 +1,431 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+import { AuditService } from '../audit/audit.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+@Injectable()
+export class AdminService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async getOverview() {
+    const [
+      userCount,
+      adminCount,
+      toolCount,
+      liveToolCount,
+      categories,
+      executionCount,
+      openTicketCount,
+      cmsPageCount,
+      redirectCount,
+      storedFileAgg,
+      activeSubCount,
+    ] = await Promise.all([
+      this.prisma.user.count(),
+      this.prisma.adminUser.count(),
+      this.prisma.tool.count(),
+      this.prisma.tool.count({ where: { status: 'LIVE' } }),
+      this.prisma.category.findMany({
+        select: {
+          id: true,
+          minToolsToShow: true,
+          isActive: true,
+          _count: { select: { tools: true } },
+        },
+      }),
+      this.prisma.toolExecution.count(),
+      this.prisma.supportTicket.count({ where: { status: 'OPEN' } }),
+      this.prisma.cmsPage.count(),
+      this.prisma.redirect.count({ where: { isActive: true } }),
+      this.prisma.storedFile.aggregate({ _count: { id: true }, _sum: { sizeBytes: true } }),
+      this.prisma.subscription.count({ where: { status: 'ACTIVE' } }),
+    ]);
+
+    const indexableCategories = categories.filter(
+      (c) => c.isActive && c._count.tools >= c.minToolsToShow,
+    ).length;
+
+    return {
+      users: userCount,
+      admins: adminCount,
+      tools: toolCount,
+      liveTools: liveToolCount,
+      categories: categories.length,
+      indexableCategories,
+      executions: executionCount,
+      openTickets: openTicketCount,
+      cmsPages: cmsPageCount,
+      activeRedirects: redirectCount,
+      activeSubscriptions: activeSubCount,
+      storage: {
+        configured: Boolean(
+          process.env.R2_ACCOUNT_ID && process.env.R2_ACCESS_KEY_ID && process.env.R2_BUCKET_NAME,
+        ),
+        bucket: process.env.R2_BUCKET_NAME ?? null,
+        fileCount: storedFileAgg._count.id,
+        totalBytes: storedFileAgg._sum.sizeBytes ?? 0,
+      },
+      security: {
+        mfaBypass: process.env.ADMIN_BYPASS_MFA === 'true',
+        turnstileConfigured: Boolean(process.env.TURNSTILE_SECRET_KEY),
+      },
+    };
+  }
+
+  async listTools() {
+    return this.prisma.tool.findMany({
+      orderBy: [{ status: 'asc' }, { name: 'asc' }],
+      include: {
+        categories: {
+          include: { category: { select: { slug: true, name: true } } },
+        },
+      },
+    });
+  }
+
+  async updateTool(
+    id: string,
+    data: {
+      name?: string;
+      shortDescription?: string;
+      accessTier?: 'FREE' | 'PRO';
+      status?: 'DRAFT' | 'LIVE' | 'DISABLED';
+    },
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    const updated = await this.prisma.tool.update({
+      where: { id },
+      data,
+    });
+    await this.audit.record({
+      actorId,
+      action: 'admin.tool_updated',
+      entityType: 'tool',
+      entityId: id,
+      metadata: { ...data } as Prisma.InputJsonValue,
+      ipAddress: ipAddress ?? null,
+    });
+    return updated;
+  }
+
+  async listCategories() {
+    return this.prisma.category.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      include: { _count: { select: { tools: true } } },
+    });
+  }
+
+  async updateCategory(
+    id: string,
+    data: {
+      name?: string;
+      description?: string;
+      sortOrder?: number;
+      minToolsToShow?: number;
+      isActive?: boolean;
+    },
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    const updated = await this.prisma.category.update({
+      where: { id },
+      data,
+    });
+    await this.audit.record({
+      actorId,
+      action: 'admin.category_updated',
+      entityType: 'category',
+      entityId: id,
+      metadata: { ...data } as Prisma.InputJsonValue,
+      ipAddress: ipAddress ?? null,
+    });
+    return updated;
+  }
+
+  async listUsers(query?: string) {
+    const q = query?.trim();
+    return this.prisma.user.findMany({
+      ...(q
+        ? {
+            where: {
+              OR: [
+                { email: { contains: q, mode: 'insensitive' as const } },
+                { displayName: { contains: q, mode: 'insensitive' as const } },
+              ],
+            },
+          }
+        : {}),
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: {
+        id: true,
+        email: true,
+        displayName: true,
+        emailVerified: true,
+        isActive: true,
+        accountMode: true,
+        createdAt: true,
+        adminUser: {
+          select: {
+            id: true,
+            role: { select: { id: true, code: true, name: true } },
+          },
+        },
+        _count: { select: { sessions: true, ownedWorkspaces: true } },
+      },
+    });
+  }
+
+  async updateUserStatus(
+    id: string,
+    isActive: boolean,
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    if (id === actorId && !isActive) {
+      throw new BadRequestException('You cannot suspend your own admin account.');
+    }
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: { isActive },
+      select: { id: true, email: true, isActive: true },
+    });
+    if (!isActive) {
+      await this.prisma.session.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+    await this.audit.record({
+      actorId,
+      action: isActive ? 'admin.user_activated' : 'admin.user_suspended',
+      entityType: 'user',
+      entityId: id,
+      ipAddress: ipAddress ?? null,
+    });
+    return updated;
+  }
+
+  async listRoles() {
+    return this.prisma.role.findMany({
+      orderBy: { code: 'asc' },
+      include: {
+        permissions: { include: { permission: { select: { code: true } } } },
+        _count: { select: { adminUsers: true } },
+      },
+    });
+  }
+
+  async assignAdminRole(
+    userId: string,
+    roleCode: string | null,
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    if (!roleCode) {
+      if (userId === actorId) {
+        throw new BadRequestException('You cannot remove your own admin role.');
+      }
+      await this.prisma.adminUser.deleteMany({ where: { userId } });
+      await this.audit.record({
+        actorId,
+        action: 'admin.role_revoked',
+        entityType: 'user',
+        entityId: userId,
+        ipAddress: ipAddress ?? null,
+      });
+      return { ok: true };
+    }
+
+    const role = await this.prisma.role.findUnique({ where: { code: roleCode } });
+    if (!role) throw new NotFoundException(`Role "${roleCode}" not found.`);
+
+    const assigned = await this.prisma.adminUser.upsert({
+      where: { userId },
+      create: { userId, roleId: role.id },
+      update: { roleId: role.id },
+      include: { role: { select: { code: true, name: true } } },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'admin.role_assigned',
+      entityType: 'user',
+      entityId: userId,
+      metadata: { roleCode },
+      ipAddress: ipAddress ?? null,
+    });
+    return assigned;
+  }
+
+  async listCmsPages() {
+    return this.prisma.cmsPage.findMany({ orderBy: { updatedAt: 'desc' } });
+  }
+
+  async createCmsPage(
+    data: { slug: string; title: string; bodyMd: string; status: string },
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    const page = await this.prisma.cmsPage.create({
+      data: {
+        slug: data.slug.trim().toLowerCase(),
+        title: data.title.trim(),
+        bodyMd: data.bodyMd,
+        status: data.status,
+        publishedAt: data.status === 'PUBLISHED' ? new Date() : null,
+      },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'admin.cms_created',
+      entityType: 'cms_page',
+      entityId: page.id,
+      metadata: { slug: page.slug, status: page.status },
+      ipAddress: ipAddress ?? null,
+    });
+    return page;
+  }
+
+  async updateCmsPage(
+    id: string,
+    data: { title?: string; bodyMd?: string; status?: string },
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    const page = await this.prisma.cmsPage.update({
+      where: { id },
+      data: {
+        ...data,
+        ...(data.status === 'PUBLISHED' ? { publishedAt: new Date() } : {}),
+      },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'admin.cms_updated',
+      entityType: 'cms_page',
+      entityId: id,
+      metadata: { ...data } as Prisma.InputJsonValue,
+      ipAddress: ipAddress ?? null,
+    });
+    return page;
+  }
+
+  async deleteCmsPage(id: string, actorId: string, ipAddress?: string) {
+    await this.prisma.cmsPage.delete({ where: { id } });
+    await this.audit.record({
+      actorId,
+      action: 'admin.cms_deleted',
+      entityType: 'cms_page',
+      entityId: id,
+      ipAddress: ipAddress ?? null,
+    });
+    return { ok: true };
+  }
+
+  async listRedirects() {
+    return this.prisma.redirect.findMany({ orderBy: { createdAt: 'desc' } });
+  }
+
+  async createRedirect(
+    data: { fromPath: string; toPath: string; statusCode: number },
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    const created = await this.prisma.redirect.create({
+      data: {
+        fromPath: data.fromPath.trim(),
+        toPath: data.toPath.trim(),
+        statusCode: data.statusCode,
+        isActive: true,
+      },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'admin.redirect_created',
+      entityType: 'redirect',
+      entityId: created.id,
+      metadata: { fromPath: created.fromPath, toPath: created.toPath, statusCode: created.statusCode },
+      ipAddress: ipAddress ?? null,
+    });
+    return created;
+  }
+
+  async deleteRedirect(id: string, actorId: string, ipAddress?: string) {
+    await this.prisma.redirect.delete({ where: { id } });
+    await this.audit.record({
+      actorId,
+      action: 'admin.redirect_deleted',
+      entityType: 'redirect',
+      entityId: id,
+      ipAddress: ipAddress ?? null,
+    });
+    return { ok: true };
+  }
+
+  async listPlans() {
+    return this.prisma.plan.findMany({
+      orderBy: { monthlyPriceMinor: 'asc' },
+      include: { _count: { select: { subscriptions: true } } },
+    });
+  }
+
+  async updatePlan(
+    id: string,
+    data: {
+      name?: string;
+      monthlyPriceMinor?: number;
+      annualPriceMinor?: number;
+      isActive?: boolean;
+      limitsJson?: Prisma.InputJsonValue;
+    },
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    const updated = await this.prisma.plan.update({ where: { id }, data });
+    await this.audit.record({
+      actorId,
+      action: 'admin.plan_updated',
+      entityType: 'plan',
+      entityId: id,
+      ipAddress: ipAddress ?? null,
+    });
+    return updated;
+  }
+
+  async listTickets(status?: string) {
+    return this.prisma.supportTicket.findMany({
+      ...(status && status !== 'ALL' ? { where: { status } } : {}),
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+  }
+
+  async updateTicketStatus(
+    id: string,
+    status: string,
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    const updated = await this.prisma.supportTicket.update({
+      where: { id },
+      data: { status },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'admin.ticket_updated',
+      entityType: 'support_ticket',
+      entityId: id,
+      metadata: { status },
+      ipAddress: ipAddress ?? null,
+    });
+    return updated;
+  }
+}

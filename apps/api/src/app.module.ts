@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AdminModule } from './admin/admin.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { BillingModule } from './billing/billing.module.js';
@@ -20,6 +21,7 @@ import { WorkspaceModule } from './workspace/workspace.module.js';
     PrismaModule,
     QueueModule,
     AuditModule,
+    AdminModule,
     IdentityModule,
     WorkspaceModule,
     DeveloperApiModule,

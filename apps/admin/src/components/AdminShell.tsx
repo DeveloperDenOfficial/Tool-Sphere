@@ -2,7 +2,26 @@
 
 import { Badge, Button, ThemeProvider, useTheme } from '@toolsphere/ui';
 import Link from 'next/link';
-import React from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import React, { useEffect, useState } from 'react';
+import { adminFetch } from '@/lib/adminApi';
+
+interface AdminSessionUser {
+  readonly userId: string;
+  readonly email: string;
+  readonly displayName: string;
+  readonly mfaVerified: boolean;
+}
+
+const NAV_ITEMS = [
+  { href: '/', label: 'Overview' },
+  { href: '/registry', label: 'Registry' },
+  { href: '/users', label: 'Users & Roles' },
+  { href: '/cms', label: 'CMS & SEO' },
+  { href: '/plans', label: 'Plans' },
+  { href: '/support', label: 'Support' },
+  { href: '/audit', label: 'Audit' },
+] as const;
 
 function ThemeCycleButton() {
   const { mode, setMode } = useTheme();
@@ -15,50 +34,95 @@ function ThemeCycleButton() {
 }
 
 export function AdminShell({ children }: { readonly children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [adminUser, setAdminUser] = useState<AdminSessionUser | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    adminFetch<{ user: AdminSessionUser }>('/auth/admin/me')
+      .then((data) => {
+        if (!cancelled) setAdminUser(data.user);
+      })
+      .catch(() => {
+        if (!cancelled) setAdminUser(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
+  async function handleLogout() {
+    setSigningOut(true);
+    try {
+      await adminFetch('/auth/admin/logout', { method: 'POST' });
+    } catch {
+      // Clear client state even if session already expired
+    } finally {
+      setAdminUser(null);
+      setSigningOut(false);
+      router.push('/login');
+      router.refresh();
+    }
+  }
+
   return (
     <ThemeProvider>
       <div className="min-h-screen bg-canvas text-ink-primary">
-        <header className="sticky top-0 z-40 border-b border-hairline bg-canvas/90 backdrop-blur-md shadow-[0_0.375rem_1.5rem_0_rgb(140_152_164_/_13%)]">
+        <header className="sticky top-0 z-40 border-b border-hairline bg-canvas/90 backdrop-blur-md">
           <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 md:px-6">
             <div className="flex items-center gap-3">
-              <Link href="/" className="text-lg font-bold tracking-tight">
+              <Link href="/" className="whitespace-nowrap font-display text-lg font-bold tracking-tight">
                 Tool Sphere · Admin
               </Link>
-              <Badge tone="teal" className="hidden sm:inline-flex">
-                MFA Enforced
-              </Badge>
+              {adminUser ? (
+                <Badge tone={adminUser.mfaVerified ? 'teal' : 'signal'} className="hidden sm:inline-flex">
+                  {adminUser.mfaVerified ? 'MFA Active' : 'MFA Bypassed'}
+                </Badge>
+              ) : null}
             </div>
 
-            <nav className="flex items-center gap-5 overflow-x-auto text-sm font-medium text-ink-muted">
-              <Link href="/" className="hover:text-ink-primary">
-                Overview
-              </Link>
-              <Link href="/registry" className="hover:text-ink-primary">
-                Registry
-              </Link>
-              <Link href="/cms" className="hover:text-ink-primary">
-                CMS
-              </Link>
-              <Link href="/plans" className="hover:text-ink-primary">
-                Plans
-              </Link>
-              <Link href="/audit" className="hover:text-ink-primary">
-                Audit
-              </Link>
+            <nav className="flex items-center gap-4 overflow-x-auto text-sm font-medium text-ink-muted">
+              {NAV_ITEMS.map((item) => {
+                const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`whitespace-nowrap transition-colors hover:text-ink-primary ${
+                      active ? 'font-semibold text-[#2563EB]' : ''
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
             </nav>
 
             <div className="flex items-center gap-2.5">
               <ThemeCycleButton />
-              <Link href="/login">
-                <Button size="sm" variant="primary">
-                  MFA Login
-                </Button>
-              </Link>
+              {adminUser ? (
+                <div className="flex items-center gap-2">
+                  <span className="hidden max-w-[180px] truncate font-mono text-xs text-ink-muted lg:inline">
+                    {adminUser.email}
+                  </span>
+                  <Button size="sm" variant="secondary" onClick={() => void handleLogout()} disabled={signingOut}>
+                    {signingOut ? 'Signing Out...' : 'Sign Out'}
+                  </Button>
+                </div>
+              ) : (
+                <Link href="/login">
+                  <Button size="sm" variant="primary">
+                    Sign In
+                  </Button>
+                </Link>
+              )}
             </div>
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl px-4 py-10 md:px-6">{children}</main>
+        <main className="mx-auto max-w-7xl px-4 py-8 md:px-6">{children}</main>
       </div>
     </ThemeProvider>
   );

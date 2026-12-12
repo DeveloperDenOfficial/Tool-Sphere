@@ -1,0 +1,270 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+import { z } from 'zod';
+import {
+  AdminAuthGuard,
+  type AuthenticatedRequest,
+  RequirePermissions,
+} from '../identity/auth.guard.js';
+import { AdminService } from './admin.service.js';
+
+const UpdateToolSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  shortDescription: z.string().trim().min(5).max(300).optional(),
+  accessTier: z.enum(['FREE', 'PRO']).optional(),
+  status: z.enum(['DRAFT', 'LIVE', 'DISABLED']).optional(),
+});
+
+const UpdateCategorySchema = z.object({
+  name: z.string().trim().min(2).max(80).optional(),
+  description: z.string().trim().min(4).max(300).optional(),
+  sortOrder: z.number().int().min(0).max(999).optional(),
+  minToolsToShow: z.number().int().min(1).max(50).optional(),
+  isActive: z.boolean().optional(),
+});
+
+const UpdateUserStatusSchema = z.object({
+  isActive: z.boolean(),
+});
+
+const AssignRoleSchema = z.object({
+  roleCode: z.string().trim().min(1).nullable(),
+});
+
+const CreateCmsPageSchema = z.object({
+  slug: z.string().trim().min(2).max(120).regex(/^[a-z0-9-]+$/),
+  title: z.string().trim().min(2).max(160),
+  bodyMd: z.string().max(100000),
+  status: z.enum(['DRAFT', 'PUBLISHED']).default('DRAFT'),
+});
+
+const UpdateCmsPageSchema = z.object({
+  title: z.string().trim().min(2).max(160).optional(),
+  bodyMd: z.string().max(100000).optional(),
+  status: z.enum(['DRAFT', 'PUBLISHED']).optional(),
+});
+
+const CreateRedirectSchema = z.object({
+  fromPath: z.string().trim().min(1).startsWith('/'),
+  toPath: z.string().trim().min(1),
+  statusCode: z.enum(['301', '302']).transform((v) => Number(v)),
+});
+
+const UpdatePlanSchema = z.object({
+  name: z.string().trim().min(2).max(80).optional(),
+  monthlyPriceMinor: z.number().int().min(0).optional(),
+  annualPriceMinor: z.number().int().min(0).optional(),
+  isActive: z.boolean().optional(),
+  limitsJson: z.record(z.unknown()).optional(),
+});
+
+const UpdateTicketSchema = z.object({
+  status: z.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']),
+});
+
+function compact<T extends Record<string, unknown>>(obj: T): Partial<{ [K in keyof T]: Exclude<T[K], undefined> }> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) out[k] = v;
+  }
+  return out as Partial<{ [K in keyof T]: Exclude<T[K], undefined> }>;
+}
+
+@Controller('admin')
+@UseGuards(AdminAuthGuard)
+export class AdminController {
+  constructor(private readonly admin: AdminService) {}
+
+  @Get('overview')
+  @RequirePermissions('view')
+  overview() {
+    return this.admin.getOverview();
+  }
+
+  @Get('tools')
+  @RequirePermissions('view')
+  async listTools() {
+    const tools = await this.admin.listTools();
+    return { tools };
+  }
+
+  @Patch('tools/:id')
+  @RequirePermissions('edit')
+  updateTool(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const parsed = UpdateToolSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.updateTool(id, compact(parsed.data), req.principal!.userId, req.ip);
+  }
+
+  @Get('categories')
+  @RequirePermissions('view')
+  async listCategories() {
+    const categories = await this.admin.listCategories();
+    return { categories };
+  }
+
+  @Patch('categories/:id')
+  @RequirePermissions('edit')
+  updateCategory(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const parsed = UpdateCategorySchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.updateCategory(id, compact(parsed.data), req.principal!.userId, req.ip);
+  }
+
+  @Get('users')
+  @RequirePermissions('view')
+  async listUsers(@Query('q') q?: string) {
+    const users = await this.admin.listUsers(q);
+    return { users };
+  }
+
+  @Patch('users/:id/status')
+  @RequirePermissions('edit')
+  updateUserStatus(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const parsed = UpdateUserStatusSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.updateUserStatus(id, parsed.data.isActive, req.principal!.userId, req.ip);
+  }
+
+  @Get('roles')
+  @RequirePermissions('view')
+  async listRoles() {
+    const roles = await this.admin.listRoles();
+    return { roles };
+  }
+
+  @Post('users/:id/role')
+  @RequirePermissions('configure')
+  assignRole(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const parsed = AssignRoleSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.assignAdminRole(id, parsed.data.roleCode, req.principal!.userId, req.ip);
+  }
+
+  @Get('cms/pages')
+  @RequirePermissions('view')
+  async listCmsPages() {
+    const pages = await this.admin.listCmsPages();
+    return { pages };
+  }
+
+  @Post('cms/pages')
+  @RequirePermissions('create')
+  createCmsPage(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = CreateCmsPageSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.createCmsPage(parsed.data, req.principal!.userId, req.ip);
+  }
+
+  @Patch('cms/pages/:id')
+  @RequirePermissions('edit')
+  updateCmsPage(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const parsed = UpdateCmsPageSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.updateCmsPage(id, compact(parsed.data), req.principal!.userId, req.ip);
+  }
+
+  @Delete('cms/pages/:id')
+  @RequirePermissions('delete')
+  deleteCmsPage(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.admin.deleteCmsPage(id, req.principal!.userId, req.ip);
+  }
+
+  @Get('redirects')
+  @RequirePermissions('view')
+  async listRedirects() {
+    const redirects = await this.admin.listRedirects();
+    return { redirects };
+  }
+
+  @Post('redirects')
+  @RequirePermissions('create')
+  createRedirect(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = CreateRedirectSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.createRedirect(parsed.data, req.principal!.userId, req.ip);
+  }
+
+  @Delete('redirects/:id')
+  @RequirePermissions('delete')
+  deleteRedirect(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.admin.deleteRedirect(id, req.principal!.userId, req.ip);
+  }
+
+  @Get('plans')
+  @RequirePermissions('view')
+  async listPlans() {
+    const plans = await this.admin.listPlans();
+    return { plans };
+  }
+
+  @Patch('plans/:id')
+  @RequirePermissions('configure')
+  updatePlan(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const parsed = UpdatePlanSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const data = compact(parsed.data) as {
+      name?: string;
+      monthlyPriceMinor?: number;
+      annualPriceMinor?: number;
+      isActive?: boolean;
+      limitsJson?: Prisma.InputJsonValue;
+    };
+    return this.admin.updatePlan(id, data, req.principal!.userId, req.ip);
+  }
+
+  @Get('tickets')
+  @RequirePermissions('view')
+  async listTickets(@Query('status') status?: string) {
+    const tickets = await this.admin.listTickets(status);
+    return { tickets };
+  }
+
+  @Patch('tickets/:id')
+  @RequirePermissions('edit')
+  updateTicket(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const parsed = UpdateTicketSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.updateTicketStatus(id, parsed.data.status, req.principal!.userId, req.ip);
+  }
+}
