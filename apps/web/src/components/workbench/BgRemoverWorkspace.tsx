@@ -3,48 +3,31 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@toolsphere/ui';
 import { BeforeAfterCompare } from './ImageVisualWorkspace';
+import { detectSolidBackground, hexToRgb, removeSolidBackground } from './logoBgKey';
 
 export type BgStudioMode = 'transparent' | 'solid' | 'blur';
+export type BgEngineMode = 'logo' | 'ai';
 
 const MAX_INFERENCE_DIM = 1280;
 
-async function detectPreferredDevice(): Promise<'gpu' | 'cpu'> {
-  if (typeof navigator === 'undefined') return 'cpu';
+async function detectPreferredDevice(): Promise<'webgpu' | 'wasm'> {
+  if (typeof navigator === 'undefined') return 'wasm';
   const nav = navigator as Navigator & {
     gpu?: { requestAdapter?: () => Promise<unknown | null> };
   };
   if (nav.gpu?.requestAdapter) {
     try {
       const adapter = await nav.gpu.requestAdapter();
-      if (adapter) return 'gpu';
+      if (adapter) return 'webgpu';
     } catch {
-      return 'cpu';
+      return 'wasm';
     }
   }
-  return 'cpu';
+  return 'wasm';
 }
 
-let preloadStarted = false;
-
 export function preloadBgModel(): void {
-  if (preloadStarted || typeof window === 'undefined') return;
-  preloadStarted = true;
-  void (async () => {
-    try {
-      const [{ preload }, device] = await Promise.all([
-        import('@imgly/background-removal'),
-        detectPreferredDevice(),
-      ]);
-      await preload({
-        model: 'isnet_quint8',
-        device,
-        proxyToWorker: true,
-      });
-    } catch {
-      // Non-fatal: runRemoval will load/retry when the user picks an image
-      preloadStarted = false;
-    }
-  })();
+  // Lazy-loaded only when Photo AI mode is used so Logo / Solid BG stays instant with zero download
 }
 
 async function createInferenceProxy(bitmap: ImageBitmap): Promise<Blob | null> {
@@ -61,7 +44,7 @@ async function createInferenceProxy(bitmap: ImageBitmap): Promise<Blob | null> {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmap, 0, 0, w, h);
-  return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+  return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
 }
 
 interface BgRemoverWorkspaceProps {
@@ -71,10 +54,19 @@ interface BgRemoverWorkspaceProps {
 }
 
 export function BgRemoverWorkspace({ file, onResultReady, onError }: BgRemoverWorkspaceProps) {
-  const [phase, setPhase] = useState<'idle' | 'processing' | 'ready'>('idle');
+  const [engineMode, setEngineMode] = useState<BgEngineMode | null>(null);
+  const [autoDetectedNote, setAutoDetectedNote] = useState<string>('');
+  const [phase, setPhase] = useState<'loading' | 'processing' | 'ready'>('loading');
   const [progressText, setProgressText] = useState('');
   const [progressPct, setProgressPct] = useState(0);
 
+  // Logo / Solid BG controls
+  const [keyHex, setKeyHex] = useState('#ffffff');
+  const [tolerance, setTolerance] = useState(28);
+  const [feather, setFeather] = useState(14);
+  const [removeInterior, setRemoveInterior] = useState(true);
+
+  // Studio output controls
   const [studioMode, setStudioMode] = useState<BgStudioMode>('transparent');
   const [bgColor, setBgColor] = useState('#FFFFFF');
   const [blurAmount, setBlurAmount] = useState(16);
@@ -84,171 +76,284 @@ export function BgRemoverWorkspace({ file, onResultReady, onError }: BgRemoverWo
   const [viewCompare, setViewCompare] = useState(false);
 
   const [composedUrl, setComposedUrl] = useState<string | null>(null);
+  const origCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const origImgRef = useRef<HTMLImageElement | null>(null);
   const maskCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef(false);
 
-  const composeOutput = useCallback(async () => {
-    const orig = origImgRef.current;
-    const cutout = maskCanvasRef.current;
-    if (!orig || !cutout) return;
+  const composeOutput = useCallback(
+    async (labelPrefix?: string) => {
+      const orig = origImgRef.current;
+      const cutout = maskCanvasRef.current;
+      if (!orig || !cutout) return;
 
-    const w = cutout.width;
-    const h = cutout.height;
-    const outCanvas = document.createElement('canvas');
-    outCanvas.width = w;
-    outCanvas.height = h;
-    const ctx = outCanvas.getContext('2d');
-    if (!ctx) return;
+      const w = cutout.width;
+      const h = cutout.height;
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = w;
+      outCanvas.height = h;
+      const ctx = outCanvas.getContext('2d');
+      if (!ctx) return;
 
-    const effectiveMime = studioMode === 'transparent' && exportMime === 'image/jpeg' ? 'image/png' : exportMime;
+      const effectiveMime = studioMode === 'transparent' && exportMime === 'image/jpeg' ? 'image/png' : exportMime;
 
-    if (studioMode === 'solid' || effectiveMime === 'image/jpeg') {
-      ctx.fillStyle = bgColor;
-      ctx.fillRect(0, 0, w, h);
-    } else if (studioMode === 'blur') {
-      ctx.save();
-      ctx.filter = `blur(${blurAmount}px)`;
-      ctx.drawImage(orig, -blurAmount, -blurAmount, w + blurAmount * 2, h + blurAmount * 2);
-      ctx.restore();
-    }
-
-    ctx.drawImage(cutout, 0, 0);
-
-    // Sync visible preview canvas
-    const visible = previewCanvasRef.current;
-    if (visible) {
-      visible.width = w;
-      visible.height = h;
-      const vctx = visible.getContext('2d');
-      if (vctx) {
-        vctx.clearRect(0, 0, w, h);
-        vctx.drawImage(outCanvas, 0, 0);
+      if (studioMode === 'solid' || effectiveMime === 'image/jpeg') {
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, w, h);
+      } else if (studioMode === 'blur') {
+        ctx.save();
+        ctx.filter = `blur(${blurAmount}px)`;
+        ctx.drawImage(orig, -blurAmount, -blurAmount, w + blurAmount * 2, h + blurAmount * 2);
+        ctx.restore();
       }
-    }
 
-    const blob = await new Promise<Blob | null>((resolve) => outCanvas.toBlob(resolve, effectiveMime, 0.94));
-    if (!blob) return;
+      ctx.drawImage(cutout, 0, 0);
 
-    setComposedUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return URL.createObjectURL(blob);
-    });
+      const visible = previewCanvasRef.current;
+      if (visible) {
+        visible.width = w;
+        visible.height = h;
+        const vctx = visible.getContext('2d');
+        if (vctx) {
+          vctx.clearRect(0, 0, w, h);
+          vctx.drawImage(outCanvas, 0, 0);
+        }
+      }
 
-    const ext = effectiveMime === 'image/jpeg' ? 'jpg' : effectiveMime === 'image/webp' ? 'webp' : 'png';
-    const baseName = file.name.replace(/\.[^.]+$/, '');
-    onResultReady(
-      blob,
-      `${baseName}-nobg.${ext}`,
-      `Full-res cutout ${w}×${h} (${(blob.size / 1024).toFixed(1)} KB)`,
-    );
-  }, [bgColor, blurAmount, exportMime, file.name, onResultReady, studioMode]);
+      const blob = await new Promise<Blob | null>((resolve) => outCanvas.toBlob(resolve, effectiveMime, 0.94));
+      if (!blob) return;
 
-  const runRemoval = useCallback(async () => {
+      setComposedUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(blob);
+      });
+
+      const ext = effectiveMime === 'image/jpeg' ? 'jpg' : effectiveMime === 'image/webp' ? 'webp' : 'png';
+      const baseName = file.name.replace(/\.[^.]+$/, '');
+      const tag = labelPrefix ?? (engineMode === 'logo' ? 'Logo / Solid BG' : 'BiRefNet Photo AI');
+      onResultReady(
+        blob,
+        `${baseName}-nobg.${ext}`,
+        `${tag} · ${w}×${h} (${(blob.size / 1024).toFixed(1)} KB)`,
+      );
+    },
+    [bgColor, blurAmount, engineMode, exportMime, file.name, onResultReady, studioMode],
+  );
+
+  const runLogoMode = useCallback(
+    async (overrideHex?: string) => {
+      const origCanvas = origCanvasRef.current;
+      if (!origCanvas) return;
+      const targetHex = overrideHex ?? keyHex;
+      maskCanvasRef.current = removeSolidBackground(
+        origCanvas,
+        hexToRgb(targetHex),
+        tolerance,
+        feather,
+        removeInterior,
+      );
+      setPhase('ready');
+      setProgressPct(100);
+      await composeOutput('Logo / Solid BG (Instant)');
+    },
+    [composeOutput, feather, keyHex, removeInterior, tolerance],
+  );
+
+  const runPhotoAiMode = useCallback(async () => {
+    const origCanvas = origCanvasRef.current;
+    if (!origCanvas) return;
+
     setPhase('processing');
-    setProgressPct(5);
-    setProgressText('Preparing fast AI engine (WebGPU / quantized IS-Net)...');
+    setProgressPct(8);
+    setProgressText('Loading MIT BiRefNet-lite AI engine (cached after first run)...');
+
     try {
-      const [{ removeBackground }, preferredDevice, origBitmap] = await Promise.all([
-        import('@imgly/background-removal'),
-        detectPreferredDevice(),
-        createImageBitmap(file),
-      ]);
+      const device = await detectPreferredDevice();
+      const origBitmap = await createImageBitmap(origCanvas);
 
+      // 1. Primary: @huggingface/transformers + MIT-licensed Xenova/BiRefNet-general-lite
+      try {
+        const transformers = await import('@huggingface/transformers');
+        transformers.env.allowLocalModels = false;
+
+        setProgressText(`Initializing BiRefNet-lite (${device === 'webgpu' ? 'WebGPU' : 'WASM'})...`);
+        const segmenter = await transformers.pipeline('image-segmentation', 'Xenova/BiRefNet-general-lite', {
+          device,
+          progress_callback: (info: { status?: string; progress?: number }) => {
+            if (typeof info.progress === 'number') {
+              const pct = Math.min(95, Math.round(info.progress));
+              setProgressPct(pct);
+              if (info.status === 'downloading') {
+                setProgressText(`Downloading BiRefNet-lite (${pct}%) · cached locally...`);
+              }
+            }
+          },
+        });
+
+        setProgressText('Isolating subject at high precision...');
+        const proxyBlob = await createInferenceProxy(origBitmap);
+        const inputUrl = URL.createObjectURL(proxyBlob ?? file);
+        let maskCanvas: HTMLCanvasElement | null = null;
+
+        try {
+          const output = (await segmenter(inputUrl)) as Array<{
+            mask?: { toCanvas?: () => HTMLCanvasElement };
+          }>;
+          const first = output?.[0];
+          if (first?.mask && typeof first.mask.toCanvas === 'function') {
+            maskCanvas = first.mask.toCanvas();
+          }
+        } finally {
+          URL.revokeObjectURL(inputUrl);
+        }
+
+        if (maskCanvas) {
+          const cutoutCanvas = document.createElement('canvas');
+          cutoutCanvas.width = origBitmap.width;
+          cutoutCanvas.height = origBitmap.height;
+          const ctx = cutoutCanvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(origBitmap, 0, 0);
+            ctx.globalCompositeOperation = 'destination-in';
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(maskCanvas, 0, 0, origBitmap.width, origBitmap.height);
+            ctx.globalCompositeOperation = 'source-over';
+          }
+          maskCanvasRef.current = cutoutCanvas;
+          origBitmap.close();
+          setPhase('ready');
+          setProgressPct(100);
+          await composeOutput(`BiRefNet-lite (${device.toUpperCase()})`);
+          return;
+        }
+      } catch {
+        setProgressText('Switching to fallback IS-Net AI engine...');
+      }
+
+      // 2. Fallback: @imgly/background-removal (isnet_quint8)
+      const { removeBackground } = await import('@imgly/background-removal');
       const proxyBlob = await createInferenceProxy(origBitmap);
-      const inferenceInput: Blob = proxyBlob ?? file;
-
-      const makeConfig = (device: 'gpu' | 'cpu') => ({
-        model: 'isnet_quint8' as const,
-        device,
+      const resultBlob = await removeBackground(proxyBlob ?? file, {
+        model: 'isnet_quint8',
+        device: device === 'webgpu' ? 'gpu' : 'cpu',
         proxyToWorker: true,
-        output: { format: 'image/png' as const, quality: 1 },
-        progress: (key: string, current: number, total: number) => {
-          const pct = total > 0 ? Math.min(99, Math.round((current / total) * 100)) : 25;
+        output: { format: 'image/png', quality: 1 },
+        progress: (key, current, total) => {
+          const pct = total > 0 ? Math.min(99, Math.round((current / total) * 100)) : 30;
           setProgressPct(pct);
           setProgressText(
-            key.includes('fetch')
-              ? `Downloading fast AI model (${pct}%) · cached for future runs...`
-              : `Isolating subject via ${device === 'gpu' ? 'WebGPU' : 'WASM'} (${pct}%)...`,
+            key.includes('fetch') ? `Downloading fallback AI (${pct}%)...` : `Isolating subject (${pct}%)...`,
           );
         },
       });
 
-      let resultBlob: Blob;
-      try {
-        resultBlob = await removeBackground(inferenceInput, makeConfig(preferredDevice));
-      } catch (firstErr) {
-        if (preferredDevice === 'gpu') {
-          setProgressText('WebGPU unavailable — falling back to WASM...');
-          resultBlob = await removeBackground(inferenceInput, makeConfig('cpu'));
-        } else {
-          throw firstErr;
-        }
-      }
-
       const cutoutBitmap = await createImageBitmap(resultBlob);
-
-      // Keep 100% original resolution for compositing & restore brush
-      const origCanvas = document.createElement('canvas');
-      origCanvas.width = origBitmap.width;
-      origCanvas.height = origBitmap.height;
-      origCanvas.getContext('2d')?.drawImage(origBitmap, 0, 0);
-      const origImg = new Image();
-      origImg.src = origCanvas.toDataURL('image/png');
-      await new Promise<void>((res) => {
-        origImg.onload = () => res();
-      });
-      origImgRef.current = origImg;
-
-      // Apply AI alpha mask at 100% full original resolution
       const cutoutCanvas = document.createElement('canvas');
       cutoutCanvas.width = origBitmap.width;
       cutoutCanvas.height = origBitmap.height;
-      const cutoutCtx = cutoutCanvas.getContext('2d');
-      if (cutoutCtx) {
-        if (cutoutBitmap.width === origBitmap.width && cutoutBitmap.height === origBitmap.height) {
-          cutoutCtx.drawImage(cutoutBitmap, 0, 0);
-        } else {
-          cutoutCtx.drawImage(origBitmap, 0, 0);
-          cutoutCtx.globalCompositeOperation = 'destination-in';
-          cutoutCtx.imageSmoothingEnabled = true;
-          cutoutCtx.imageSmoothingQuality = 'high';
-          cutoutCtx.drawImage(cutoutBitmap, 0, 0, origBitmap.width, origBitmap.height);
-          cutoutCtx.globalCompositeOperation = 'source-over';
-        }
+      const ctx = cutoutCanvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(origBitmap, 0, 0);
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(cutoutBitmap, 0, 0, origBitmap.width, origBitmap.height);
+        ctx.globalCompositeOperation = 'source-over';
       }
       maskCanvasRef.current = cutoutCanvas;
-
       origBitmap.close();
       cutoutBitmap.close();
 
       setPhase('ready');
       setProgressPct(100);
-      await composeOutput();
+      await composeOutput('IS-Net Photo AI');
     } catch (err) {
-      setPhase('idle');
-      onError(err instanceof Error ? err.message : 'Background removal failed in this browser.');
+      setPhase('ready');
+      onError(err instanceof Error ? err.message : 'Photo AI background removal failed in this browser.');
     }
   }, [composeOutput, file, onError]);
 
+  // Load original image once & auto-detect Logo/Solid BG vs Photo
   useEffect(() => {
-    void runRemoval();
+    let cancelled = false;
+    setPhase('loading');
+    setProgressPct(0);
+    setEngineMode(null);
+
+    void (async () => {
+      try {
+        const bitmap = await createImageBitmap(file);
+        if (cancelled) {
+          bitmap.close();
+          return;
+        }
+        const origCanvas = document.createElement('canvas');
+        origCanvas.width = bitmap.width;
+        origCanvas.height = bitmap.height;
+        origCanvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        origCanvasRef.current = origCanvas;
+
+        const origImg = new Image();
+        origImg.src = origCanvas.toDataURL('image/png');
+        await new Promise<void>((res) => {
+          origImg.onload = () => res();
+        });
+        if (cancelled) return;
+        origImgRef.current = origImg;
+
+        const detection = detectSolidBackground(origCanvas);
+        setKeyHex(detection.hex);
+        if (detection.isSolidBg) {
+          setAutoDetectedNote(`Solid background detected (${detection.hex}) — using instant Logo mode`);
+          setEngineMode('logo');
+        } else {
+          setAutoDetectedNote('Complex photo detected — using MIT BiRefNet-lite Photo AI');
+          setEngineMode('ai');
+        }
+      } catch (err) {
+        if (!cancelled) onError(err instanceof Error ? err.message : 'Could not decode image.');
+      }
+    })();
+
     return () => {
+      cancelled = true;
       setComposedUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev);
         return null;
       });
     };
-    // Run automatically once when file changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file]);
 
+  // Trigger selected engine once chosen or when mode switches
+  useEffect(() => {
+    if (!engineMode || !origCanvasRef.current) return;
+    if (engineMode === 'logo') {
+      void runLogoMode();
+    } else {
+      void runPhotoAiMode();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engineMode]);
+
+  // Live re-key on Logo slider changes (instant < 100ms)
+  useEffect(() => {
+    if (engineMode === 'logo' && phase === 'ready' && origCanvasRef.current) {
+      void runLogoMode();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyHex, tolerance, feather, removeInterior]);
+
+  // Re-compose studio background / export format
   useEffect(() => {
     if (phase === 'ready') {
       void composeOutput();
     }
-  }, [phase, studioMode, bgColor, blurAmount, exportMime, composeOutput]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studioMode, bgColor, blurAmount, exportMime]);
 
   function applyBrush(clientX: number, clientY: number) {
     if (brushMode === 'off') return;
@@ -277,7 +382,6 @@ export function BgRemoverWorkspace({ file, onResultReady, onError }: BgRemoverWo
     }
     ctx.restore();
 
-    // Fast live redraw onto visible canvas
     const vctx = visible.getContext('2d');
     if (vctx) {
       vctx.clearRect(0, 0, visible.width, visible.height);
@@ -296,16 +400,39 @@ export function BgRemoverWorkspace({ file, onResultReady, onError }: BgRemoverWo
 
   return (
     <div className="space-y-4">
-      {phase === 'processing' ? (
+      {/* 2-Mode Engine Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-surface px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant={engineMode === 'logo' ? 'primary' : 'secondary'}
+            onClick={() => setEngineMode('logo')}
+          >
+            Logo / Solid BG (Instant)
+          </Button>
+          <Button
+            size="sm"
+            variant={engineMode === 'ai' ? 'primary' : 'secondary'}
+            onClick={() => setEngineMode('ai')}
+          >
+            Photo AI (BiRefNet-lite)
+          </Button>
+        </div>
+        {autoDetectedNote ? (
+          <span className="font-mono text-[11px] text-ink-muted">{autoDetectedNote}</span>
+        ) : null}
+      </div>
+
+      {phase === 'processing' || phase === 'loading' ? (
         <div className="space-y-2 rounded-xl border border-hairline bg-surface p-5">
           <div className="flex items-center justify-between text-xs font-medium text-ink-primary">
-            <span>{progressText}</span>
+            <span>{progressText || 'Analyzing image...'}</span>
             <span className="font-mono">{progressPct}%</span>
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-inset">
             <div
               className="h-full rounded-full bg-[#2563EB] transition-all duration-200"
-              style={{ width: `${progressPct}%` }}
+              style={{ width: `${Math.max(8, progressPct)}%` }}
             />
           </div>
         </div>
@@ -313,6 +440,51 @@ export function BgRemoverWorkspace({ file, onResultReady, onError }: BgRemoverWo
 
       {phase === 'ready' ? (
         <div className="space-y-3 rounded-xl border border-hairline bg-surface p-4">
+          {engineMode === 'logo' ? (
+            <div className="grid grid-cols-1 gap-3 rounded-lg border border-hairline bg-inset p-3 text-xs sm:grid-cols-4">
+              <label className="flex flex-col gap-1 font-medium text-ink-muted">
+                <span>BG Color to Remove</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={keyHex}
+                    onChange={(e) => setKeyHex(e.target.value)}
+                    className="h-7 w-10 cursor-pointer rounded border border-hairline bg-transparent"
+                  />
+                  <span className="font-mono text-ink-primary">{keyHex}</span>
+                </div>
+              </label>
+              <label className="flex flex-col gap-1 font-medium text-ink-muted">
+                <span>Tolerance ({tolerance})</span>
+                <input
+                  type="range"
+                  min={5}
+                  max={100}
+                  value={tolerance}
+                  onChange={(e) => setTolerance(Number(e.target.value))}
+                />
+              </label>
+              <label className="flex flex-col gap-1 font-medium text-ink-muted">
+                <span>Edge Smooth ({feather})</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={40}
+                  value={feather}
+                  onChange={(e) => setFeather(Number(e.target.value))}
+                />
+              </label>
+              <label className="flex items-center gap-2 self-end pb-1 font-medium text-ink-primary">
+                <input
+                  type="checkbox"
+                  checked={removeInterior}
+                  onChange={(e) => setRemoveInterior(e.target.checked)}
+                />
+                <span>Remove inside holes</span>
+              </label>
+            </div>
+          ) : null}
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-1.5">
               {(['transparent', 'solid', 'blur'] as const).map((m) => (
@@ -326,11 +498,9 @@ export function BgRemoverWorkspace({ file, onResultReady, onError }: BgRemoverWo
                 </Button>
               ))}
             </div>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant={viewCompare ? 'primary' : 'secondary'} onClick={() => setViewCompare((v) => !v)}>
-                {viewCompare ? 'Studio Canvas' : 'Before / After Slider'}
-              </Button>
-            </div>
+            <Button size="sm" variant={viewCompare ? 'primary' : 'secondary'} onClick={() => setViewCompare((v) => !v)}>
+              {viewCompare ? 'Studio Canvas' : 'Before / After Slider'}
+            </Button>
           </div>
 
           {studioMode === 'solid' ? (
@@ -372,7 +542,6 @@ export function BgRemoverWorkspace({ file, onResultReady, onError }: BgRemoverWo
             </label>
           ) : null}
 
-          {/* Manual Edge Refine Brush */}
           <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-2.5 text-xs">
             <span className="font-medium text-ink-muted">Edge Brush:</span>
             <Button size="sm" variant={brushMode === 'off' ? 'primary' : 'secondary'} onClick={() => setBrushMode('off')}>
