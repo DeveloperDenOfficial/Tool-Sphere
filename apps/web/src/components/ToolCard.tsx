@@ -3,7 +3,7 @@
 import type { ToolMetadata } from '@toolsphere/tools';
 import Link from 'next/link';
 import React, { useEffect, useRef, useState } from 'react';
-import { CategoryIcon } from './CategoryIcon';
+import { ToolLiveIcon } from './LiveToolSvg';
 import { getExecutionNote, getToolGuide } from './toolGuides';
 
 const CATEGORY_LABEL_STYLE: Record<string, { label: string; color: string }> = {
@@ -64,7 +64,7 @@ export function ToolCard({ tool }: { readonly tool: ToolMetadata }) {
         {/* TinyWow-inspired clean horizontal header */}
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-3">
-            <CategoryIcon categorySlug={tool.categorySlug} />
+            <ToolLiveIcon slug={tool.slug} categorySlug={tool.categorySlug} />
             <div className="min-w-0">
               <h3 className="truncate font-display text-[15px] font-bold leading-snug text-ink-primary transition-colors group-hover:text-[#2563EB]">
                 {tool.name}

@@ -54,3 +54,36 @@ html.dark .ts-hero-grid-mask,
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Live interactive SVG micro-animations (GPU-composited, reduced-motion safe) */
+@keyframes ts-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes ts-scan {
+  0%, 100% { transform: translateX(-28px); opacity: 0.45; }
+  50% { transform: translateX(46px); opacity: 1; }
+}
+@keyframes ts-blink {
+  0%, 48% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+@keyframes ts-bar-wave {
+  0%, 100% { transform: scaleY(0.75); }
+  50% { transform: scaleY(1); }
+}
+.ts-anim-float { animation: ts-float 3.2s ease-in-out infinite; }
+.ts-anim-float-slow { animation: ts-float 4.2s ease-in-out infinite; }
+.ts-anim-scan { animation: ts-scan 2.8s ease-in-out infinite; }
+.ts-anim-blink { animation: ts-blink 1.1s steps(1) infinite; }
+.ts-anim-wave { transform-origin: bottom; animation: ts-bar-wave 2.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-anim-float,
+  .ts-anim-float-slow,
+  .ts-anim-scan,
+  .ts-anim-blink,
+  .ts-anim-wave {
+    animation: none !important;
+  }
+}

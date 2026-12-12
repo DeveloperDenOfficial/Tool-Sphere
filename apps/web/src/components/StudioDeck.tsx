@@ -2,6 +2,7 @@
 
 import type { CategorySeed } from '@toolsphere/tools';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { StudioLiveSvg } from './LiveToolSvg';
 
 const DECK_GRADIENTS = [
   'from-[#DC2626] to-[#EA580C]',
@@ -15,54 +16,6 @@ const DECK_GRADIENTS = [
 ] as const;
 
 const AUTO_ADVANCE_MS = 3500;
-
-function renderCategoryPreview(slug: string): React.ReactNode {
-  if (slug.includes('pdf')) {
-    return (
-      <div className="flex h-28 flex-col justify-center gap-2 rounded-2xl border border-white/25 bg-white/15 p-3.5">
-        <div className="h-2 w-full rounded-full bg-white/85" />
-        <div className="h-2 w-2/3 rounded-full bg-white/70" />
-        <div className="h-2 w-5/12 rounded-full bg-white/50" />
-      </div>
-    );
-  }
-  if (slug.includes('image')) {
-    return (
-      <div className="flex h-28 items-center gap-3 rounded-2xl border border-white/25 bg-white/15 p-3.5">
-        <div className="h-12 w-12 shrink-0 rounded-xl bg-white/90 shadow-xs" />
-        <div className="flex flex-1 flex-col gap-2">
-          <div className="h-2 w-full rounded-full bg-white/85" />
-          <div className="h-2 w-2/3 rounded-full bg-white/65" />
-        </div>
-      </div>
-    );
-  }
-  if (slug.includes('developer') || slug.includes('seo')) {
-    return (
-      <div className="flex h-28 flex-col justify-center rounded-2xl border border-white/25 bg-white/15 p-3.5 font-mono text-[11px] leading-relaxed text-white/95">
-        <span>{'{ "upload": false,'}</span>
-        <span className="pl-2">{'"speed": "instant",'}</span>
-        <span className="pl-2">{'"privacy": "local" }'}</span>
-      </div>
-    );
-  }
-  if (slug.includes('math') || slug.includes('productivity')) {
-    return (
-      <div className="grid h-28 grid-cols-2 gap-2 rounded-2xl border border-white/25 bg-white/15 p-3.5">
-        <div className="rounded-lg bg-white/30" />
-        <div className="rounded-lg bg-white/30" />
-        <div className="col-span-2 rounded-lg bg-white/25" />
-      </div>
-    );
-  }
-  return (
-    <div className="flex h-28 flex-col justify-center gap-2 rounded-2xl border border-white/25 bg-white/15 p-3.5">
-      <div className="h-2 w-full rounded-full bg-white/85" />
-      <div className="h-2 w-11/12 rounded-full bg-white/75" />
-      <div className="h-2 w-3/5 rounded-full bg-white/55" />
-    </div>
-  );
-}
 
 interface StudioDeckProps {
   readonly categories: readonly CategorySeed[];
@@ -189,7 +142,7 @@ export function StudioDeck({ categories, totalTools, countByCategory, onExploreC
                 </span>
               </div>
 
-              {renderCategoryPreview(cat.slug)}
+              <StudioLiveSvg categorySlug={cat.slug} />
 
               <div>
                 <h2 className="font-display text-2xl font-extrabold tracking-tight">{cat.name}</h2>
@@ -253,7 +206,7 @@ export function StudioDeck({ categories, totalTools, countByCategory, onExploreC
                 </span>
               </div>
 
-              {renderCategoryPreview(cat.slug)}
+              <StudioLiveSvg categorySlug={cat.slug} />
 
               <div>
                 <h2 className="font-display text-2xl font-extrabold tracking-tight">{cat.name}</h2>
