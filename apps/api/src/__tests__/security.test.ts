@@ -139,7 +139,7 @@ describe('AdminAuthGuard MFA onboarding & strict enforcement', () => {
       getClass: () => ({}),
     } as never;
 
-    return { guard: new AdminAuthGuard(prisma as never, reflector), ctx };
+    return { guard: new AdminAuthGuard(prisma as never, reflector), ctx, req };
   }
 
   it('allows freshly bootstrapped admin with unverified MFA onto MFA setup routes', async () => {
@@ -184,6 +184,32 @@ describe('AdminAuthGuard MFA onboarding & strict enforcement', () => {
         allowPendingMfaSetup: true,
       });
       await expect(guard.canActivate(ctx)).rejects.toThrow(UnauthorizedException);
+    } finally {
+      if (prev === undefined) delete process.env.ADMIN_BYPASS_MFA;
+      else process.env.ADMIN_BYPASS_MFA = prev;
+    }
+  });
+
+  it('blocks state-changing admin requests from non-admin origins (CSRF isolation)', async () => {
+    const prev = process.env.ADMIN_BYPASS_MFA;
+    process.env.ADMIN_BYPASS_MFA = 'true';
+    try {
+      const { guard, ctx, req } = makeGuard({
+        mfaVerified: true,
+        totpVerified: true,
+        allowPendingMfaSetup: false,
+      });
+      Object.assign(req, {
+        method: 'POST',
+        headers: { origin: 'https://toolsphere.app' },
+      });
+      await expect(guard.canActivate(ctx)).rejects.toThrow(ForbiddenException);
+
+      Object.assign(req, {
+        method: 'POST',
+        headers: { origin: 'https://admin.toolsphere.app' },
+      });
+      await expect(guard.canActivate(ctx)).resolves.toBe(true);
     } finally {
       if (prev === undefined) delete process.env.ADMIN_BYPASS_MFA;
       else process.env.ADMIN_BYPASS_MFA = prev;

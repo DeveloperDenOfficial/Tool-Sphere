@@ -1,9 +1,12 @@
-import { getToolMetadataBySlug, LAUNCH_TOOL_METADATA } from '@toolsphere/tools';
+import { LAUNCH_TOOL_METADATA } from '@toolsphere/tools';
 import { Badge } from '@toolsphere/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ToolWorkbench } from '@/components/ToolWorkbench';
+import { fetchLiveCatalog } from '@/lib/publicCatalog';
+
+export const dynamic = 'force-dynamic';
 
 interface PageProps {
   readonly params: Promise<{ readonly slug: string }>;
@@ -15,7 +18,8 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const tool = getToolMetadataBySlug(slug);
+  const catalog = await fetchLiveCatalog();
+  const tool = catalog.tools.find((t) => t.slug === slug);
   if (!tool) return {};
   return {
     title: tool.name,
@@ -26,12 +30,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ToolPage({ params }: PageProps) {
   const { slug } = await params;
-  const tool = getToolMetadataBySlug(slug);
+  const catalog = await fetchLiveCatalog();
+  const tool = catalog.tools.find((t) => t.slug === slug);
   if (!tool) notFound();
 
-  const relatedTools = LAUNCH_TOOL_METADATA.filter(
-    (t) => t.categorySlug === tool.categorySlug && t.slug !== tool.slug,
-  ).slice(0, 4);
+  const relatedTools = catalog.tools
+    .filter((t) => t.categorySlug === tool.categorySlug && t.slug !== tool.slug)
+    .slice(0, 4);
 
   return (
     <div className="space-y-12">

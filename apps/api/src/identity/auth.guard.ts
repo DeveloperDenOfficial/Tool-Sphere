@@ -35,6 +35,48 @@ export const RequirePermissions = (...permissions: string[]) =>
 export const ALLOW_UNVERIFIED_MFA_KEY = 'allow_unverified_mfa';
 export const AllowUnverifiedMfa = () => SetMetadata(ALLOW_UNVERIFIED_MFA_KEY, true);
 
+const SAFE_HTTP_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+function getAllowedAdminOrigins(): Set<string> {
+  const raw =
+    process.env.ADMIN_APP_ORIGINS ??
+    process.env.ADMIN_ORIGIN ??
+    'https://admin.toolsphere.app,http://localhost:3001';
+  return new Set(
+    raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => {
+        try {
+          return new URL(s).origin;
+        } catch {
+          return s;
+        }
+      }),
+  );
+}
+
+function extractRequestOrigin(req: Request): string | null {
+  const originHeader = req.headers?.origin;
+  if (typeof originHeader === 'string' && originHeader.trim()) {
+    try {
+      return new URL(originHeader.trim()).origin;
+    } catch {
+      return null;
+    }
+  }
+  const refererHeader = req.headers?.referer;
+  if (typeof refererHeader === 'string' && refererHeader.trim()) {
+    try {
+      return new URL(refererHeader.trim()).origin;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(private readonly prisma: PrismaService) {}
@@ -92,6 +134,15 @@ export class AdminAuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const method = (req.method ?? 'GET').toUpperCase();
+    if (!SAFE_HTTP_METHODS.has(method) && req.headers) {
+      const origin = extractRequestOrigin(req);
+      const allowed = getAllowedAdminOrigins();
+      if (!origin || !allowed.has(origin)) {
+        throw new ForbiddenException('Admin mutation requires a verified Admin origin.');
+      }
+    }
+
     const rawToken = req.cookies?.[ADMIN_SESSION_COOKIE] as string | undefined;
     if (!rawToken) {
       throw new UnauthorizedException('Admin authentication required');

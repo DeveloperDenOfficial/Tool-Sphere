@@ -22,6 +22,7 @@ import {
   WB_HINT_COOKIE,
   WEB_SESSION_COOKIE,
 } from './auth.guard.js';
+import { SystemSettingsService } from '../admin/system-settings.service.js';
 import { IdentityService } from './identity.service.js';
 
 const AdminLoginSchema = LoginRequestSchema.extend({
@@ -66,11 +67,18 @@ function setWebAuthCookies(
 
 @Controller('auth')
 export class IdentityController {
-  constructor(private readonly identity: IdentityService) {}
+  constructor(
+    private readonly identity: IdentityService,
+    private readonly settings?: SystemSettingsService,
+  ) {}
 
   @Get('config')
-  authConfig() {
-    const turnstileConfigured = Boolean(process.env.TURNSTILE_SECRET_KEY?.trim());
+  async authConfig() {
+    const turnstileSecret =
+      (await this.settings?.getDecryptedSecret('TURNSTILE_SECRET_KEY')) ??
+      process.env.TURNSTILE_SECRET_KEY?.trim() ??
+      null;
+    const turnstileConfigured = Boolean(turnstileSecret);
     const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || null;
     return {
       turnstileEnabled: turnstileConfigured && Boolean(turnstileSiteKey),

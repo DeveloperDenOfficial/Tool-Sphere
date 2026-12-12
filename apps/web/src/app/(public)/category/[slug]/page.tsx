@@ -1,8 +1,11 @@
-import { LAUNCH_CATEGORIES, LAUNCH_TOOL_METADATA } from '@toolsphere/tools';
+import { LAUNCH_CATEGORIES } from '@toolsphere/tools';
 import { Badge } from '@toolsphere/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ToolCard } from '@/components/ToolCard';
+import { fetchLiveCatalog } from '@/lib/publicCatalog';
+
+export const dynamic = 'force-dynamic';
 
 interface PageProps {
   readonly params: Promise<{ readonly slug: string }>;
@@ -14,9 +17,10 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const cat = LAUNCH_CATEGORIES.find((c) => c.slug === slug);
+  const catalog = await fetchLiveCatalog();
+  const cat = catalog.categories.find((c) => c.slug === slug);
   if (!cat) return {};
-  const tools = LAUNCH_TOOL_METADATA.filter((t) => t.categorySlug === cat.slug);
+  const tools = catalog.tools.filter((t) => t.categorySlug === cat.slug);
   const isIndexable = tools.length >= cat.minToolsToShow;
   return {
     title: cat.name,
@@ -28,10 +32,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function CategoryPage({ params }: PageProps) {
   const { slug } = await params;
-  const cat = LAUNCH_CATEGORIES.find((c) => c.slug === slug);
+  const catalog = await fetchLiveCatalog();
+  const cat = catalog.categories.find((c) => c.slug === slug);
   if (!cat) notFound();
 
-  const tools = LAUNCH_TOOL_METADATA.filter((t) => t.categorySlug === cat.slug);
+  const tools = catalog.tools.filter((t) => t.categorySlug === cat.slug);
   const isIndexable = tools.length >= cat.minToolsToShow;
 
   return (

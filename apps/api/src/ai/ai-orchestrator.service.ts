@@ -1,7 +1,8 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { getAiToolBySlug } from '@toolsphere/tools';
 import { createHash, randomUUID } from 'node:crypto';
+import { SystemSettingsService } from '../admin/system-settings.service.js';
 import { LedgerService } from '../ledger/ledger.service.js';
 import { AiProvider } from './ai.provider.js';
 
@@ -19,6 +20,7 @@ export class AiOrchestratorService {
   constructor(
     private readonly aiProvider: AiProvider,
     private readonly ledger: LedgerService,
+    private readonly settings?: SystemSettingsService,
   ) {}
 
   private computeRequestHash(workspaceId: string | undefined, toolSlug: string, prompt: string): string {
@@ -33,6 +35,13 @@ export class AiOrchestratorService {
     readonly workspaceId?: string;
     readonly idempotencyKey?: string;
   }): Promise<AiRunResult> {
+    if (this.settings) {
+      const vars = await this.settings.getVariables();
+      if (!vars.enableAiTools) {
+        throw new ServiceUnavailableException('AI tools are temporarily disabled by an administrator.');
+      }
+    }
+
     const spec = getAiToolBySlug(params.toolSlug);
     if (!spec) {
       throw new NotFoundException(`AI tool '${params.toolSlug}' not found`);
@@ -77,9 +86,17 @@ export class AiOrchestratorService {
           };
         }
 
+        const releaseEntry = await this.ledger.findEntryByKey(releaseKey);
+        if (releaseEntry) {
+          throw new ConflictException({
+            code: 'OPERATION_FAILED',
+            message: 'The previous attempt with this idempotency key failed and credits were released. Use a new key to retry.',
+          });
+        }
+
         throw new ConflictException({
           code: 'OPERATION_IN_PROGRESS',
-          message: 'An operation with this idempotency key is already in progress or failed.',
+          message: 'An operation with this idempotency key is already in progress.',
         });
       }
     }

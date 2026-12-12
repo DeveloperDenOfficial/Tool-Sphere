@@ -1,12 +1,15 @@
 import { Injectable, Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { SystemSettingsService } from '../admin/system-settings.service.js';
 
 @Injectable()
 export class TurnstileService {
   private readonly logger = new Logger(TurnstileService.name);
   private warnedMissing = false;
 
+  constructor(private readonly settings: SystemSettingsService) {}
+
   async verify(token?: string, remoteIp?: string): Promise<void> {
-    const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
+    const secret = await this.settings.getDecryptedSecret('TURNSTILE_SECRET_KEY');
     const enforced = process.env.TURNSTILE_ENFORCE === 'true';
 
     if (!secret) {

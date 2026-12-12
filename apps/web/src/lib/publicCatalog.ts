@@ -1,0 +1,189 @@
+import {
+  LAUNCH_CATEGORIES,
+  LAUNCH_TOOL_METADATA,
+  type CategorySeed,
+  type ToolMetadata,
+} from '@toolsphere/tools';
+import type { ExecutionMethod, ToolAccessTier, ToolClassification } from '@toolsphere/types';
+
+export interface PublicPlatformVariables {
+  readonly siteName: string;
+  readonly supportEmail: string;
+  readonly maintenanceMode: boolean;
+  readonly maintenanceMessage: string;
+  readonly allowRegistrations: boolean;
+  readonly announcementEnabled: boolean;
+  readonly announcementText: string;
+  readonly freeMaxUploadMb: number;
+  readonly proMaxUploadMb: number;
+  readonly defaultFreeDailyRuns: number;
+  readonly enableAiTools: boolean;
+  readonly enablePdfTools: boolean;
+  readonly enableImageTools: boolean;
+  readonly enablePricingPage: boolean;
+}
+
+export interface PublicRedirectRule {
+  readonly fromPath: string;
+  readonly toPath: string;
+  readonly statusCode: number;
+}
+
+export interface PublicRuntimeConfig {
+  readonly variables: PublicPlatformVariables;
+  readonly redirects: readonly PublicRedirectRule[];
+}
+
+export interface PublicCmsPage {
+  readonly slug: string;
+  readonly title: string;
+  readonly bodyMd: string;
+  readonly updatedAt: string;
+}
+
+export const DEFAULT_PUBLIC_VARIABLES: PublicPlatformVariables = {
+  siteName: 'Tool Sphere',
+  supportEmail: 'support@toolsphere.app',
+  maintenanceMode: false,
+  maintenanceMessage: 'We are performing brief maintenance. Back shortly.',
+  allowRegistrations: true,
+  announcementEnabled: false,
+  announcementText: '',
+  freeMaxUploadMb: 25,
+  proMaxUploadMb: 100,
+  defaultFreeDailyRuns: 50,
+  enableAiTools: true,
+  enablePdfTools: true,
+  enableImageTools: true,
+  enablePricingPage: true,
+};
+
+function getServerApiBase(): string {
+  const upstream = process.env.API_UPSTREAM_URL?.trim();
+  if (upstream) {
+    return upstream.endsWith('/api/v1') ? upstream : `${upstream.replace(/\/$/, '')}/api/v1`;
+  }
+  const pub = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (pub && pub.startsWith('http')) {
+    return pub.endsWith('/api/v1') ? pub : `${pub.replace(/\/$/, '')}/api/v1`;
+  }
+  return 'http://localhost:4000/api/v1';
+}
+
+interface ApiToolRow {
+  canonicalId: string;
+  slug: string;
+  name: string;
+  shortDescription: string;
+  classification: ToolClassification;
+  executionMethod: ExecutionMethod;
+  accessTier: ToolAccessTier;
+  version: string;
+  tags: string[];
+  synonyms: string[];
+  categories?: Array<{ category: { slug: string } }>;
+}
+
+interface ApiCategoryRow {
+  slug: string;
+  name: string;
+  description: string;
+}
+
+export async function fetchLiveCatalog(): Promise<{
+  readonly tools: readonly ToolMetadata[];
+  readonly categories: readonly CategorySeed[];
+}> {
+  const base = getServerApiBase();
+  try {
+    const [toolsRes, catsRes] = await Promise.all([
+      fetch(`${base}/registry/tools`, { cache: 'no-store', signal: AbortSignal.timeout(3000) }),
+      fetch(`${base}/registry/categories`, { cache: 'no-store', signal: AbortSignal.timeout(3000) }),
+    ]);
+
+    if (!toolsRes.ok || !catsRes.ok) {
+      return { tools: LAUNCH_TOOL_METADATA, categories: LAUNCH_CATEGORIES };
+    }
+
+    const toolsJson = (await toolsRes.json()) as { tools?: ApiToolRow[] };
+    const catsJson = (await catsRes.json()) as { categories?: ApiCategoryRow[] };
+
+    if (!Array.isArray(toolsJson.tools) || toolsJson.tools.length === 0) {
+      return { tools: LAUNCH_TOOL_METADATA, categories: LAUNCH_CATEGORIES };
+    }
+
+    const staticBySlug = new Map(LAUNCH_TOOL_METADATA.map((t) => [t.slug, t]));
+    const liveTools: ToolMetadata[] = toolsJson.tools.map((row) => {
+      const fallback = staticBySlug.get(row.slug);
+      return {
+        canonicalId: row.canonicalId,
+        slug: row.slug,
+        name: row.name,
+        shortDescription: row.shortDescription,
+        categorySlug: row.categories?.[0]?.category.slug ?? fallback?.categorySlug ?? 'developer-programming',
+        classification: row.classification,
+        executionMethod: row.executionMethod,
+        accessTier: row.accessTier,
+        version: row.version,
+        tags: row.tags ?? fallback?.tags ?? [],
+        synonyms: row.synonyms ?? fallback?.synonyms ?? [],
+      };
+    });
+
+    const staticCatBySlug = new Map(LAUNCH_CATEGORIES.map((c) => [c.slug, c]));
+    const liveCategories: CategorySeed[] = Array.isArray(catsJson.categories) && catsJson.categories.length > 0
+      ? catsJson.categories.map((c, idx) => {
+          const fallback = staticCatBySlug.get(c.slug);
+          return {
+            slug: c.slug,
+            name: c.name,
+            description: c.description,
+            sortOrder: fallback?.sortOrder ?? idx + 1,
+            minToolsToShow: fallback?.minToolsToShow ?? 1,
+          };
+        })
+      : [...LAUNCH_CATEGORIES];
+
+    return { tools: liveTools, categories: liveCategories };
+  } catch {
+    return { tools: LAUNCH_TOOL_METADATA, categories: LAUNCH_CATEGORIES };
+  }
+}
+
+export async function fetchRuntimeConfig(): Promise<PublicRuntimeConfig> {
+  const base = getServerApiBase();
+  try {
+    const res = await fetch(`${base}/registry/runtime`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!res.ok) {
+      return { variables: DEFAULT_PUBLIC_VARIABLES, redirects: [] };
+    }
+    const data = (await res.json()) as {
+      variables?: Partial<PublicPlatformVariables>;
+      redirects?: PublicRedirectRule[];
+    };
+    return {
+      variables: { ...DEFAULT_PUBLIC_VARIABLES, ...(data.variables ?? {}) },
+      redirects: Array.isArray(data.redirects) ? data.redirects : [],
+    };
+  } catch {
+    return { variables: DEFAULT_PUBLIC_VARIABLES, redirects: [] };
+  }
+}
+
+export async function fetchPublishedCmsPage(slug: string): Promise<PublicCmsPage | null> {
+  const base = getServerApiBase();
+  try {
+    const res = await fetch(`${base}/registry/cms/${encodeURIComponent(slug)}`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { page?: PublicCmsPage };
+    return data.page ?? null;
+  } catch {
+    return null;
+  }
+}

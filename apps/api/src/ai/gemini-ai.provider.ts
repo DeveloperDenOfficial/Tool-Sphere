@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { SystemSettingsService } from '../admin/system-settings.service.js';
 import { AiProvider, type AiGenerateRequest, type AiGenerateResponse } from './ai.provider.js';
 
 @Injectable()
@@ -7,13 +8,13 @@ export class GeminiAiProvider extends AiProvider {
   readonly providerName = 'gemini';
   private readonly model: string;
 
-  constructor() {
+  constructor(private readonly settings: SystemSettingsService) {
     super();
     this.model = process.env.GEMINI_MODEL ?? 'gemini-2.5-flash';
   }
 
   async generateStructuredJson(req: AiGenerateRequest): Promise<AiGenerateResponse> {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = await this.settings.getDecryptedSecret('GEMINI_API_KEY');
     if (!apiKey || apiKey === 'pending') {
       throw new ServiceUnavailableException('AI provider is not configured (GEMINI_API_KEY missing).');
     }

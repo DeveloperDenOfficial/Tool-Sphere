@@ -1,35 +1,48 @@
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Injectable } from '@nestjs/common';
+import { SystemSettingsService } from '../admin/system-settings.service.js';
 import { StorageProvider } from './storage.provider.js';
 
 @Injectable()
 export class R2StorageProvider extends StorageProvider {
-  private readonly client: S3Client | null;
-  private readonly bucket: string;
+  private cachedKey = '';
+  private cachedClient: S3Client | null = null;
 
-  constructor() {
+  constructor(private readonly settings?: SystemSettingsService) {
     super();
-    const accountId = process.env.R2_ACCOUNT_ID;
-    const accessKeyId = process.env.R2_ACCESS_KEY_ID;
-    const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
-    this.bucket = process.env.R2_BUCKET_NAME ?? 'toolsphere-dev';
-
-    this.client =
-      accountId && accessKeyId && secretAccessKey
-        ? new S3Client({
-            region: 'auto',
-            endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
-            credentials: { accessKeyId, secretAccessKey },
-          })
-        : null;
   }
 
-  private requireClient(): S3Client {
-    if (!this.client) {
+  private async resolveConfig(): Promise<{ client: S3Client; bucket: string }> {
+    const [vaultEndpoint, vaultBucket, vaultAccessKey, vaultSecretKey] = await Promise.all([
+      this.settings?.getDecryptedSecret('R2_ENDPOINT'),
+      this.settings?.getDecryptedSecret('R2_BUCKET'),
+      this.settings?.getDecryptedSecret('R2_ACCESS_KEY_ID'),
+      this.settings?.getDecryptedSecret('R2_SECRET_ACCESS_KEY'),
+    ]);
+
+    const accountId = process.env.R2_ACCOUNT_ID?.trim();
+    const endpoint =
+      vaultEndpoint?.trim() || (accountId ? `https://${accountId}.r2.cloudflarestorage.com` : '');
+    const bucket = vaultBucket?.trim() || process.env.R2_BUCKET_NAME?.trim() || 'toolsphere-dev';
+    const accessKeyId = vaultAccessKey?.trim() || process.env.R2_ACCESS_KEY_ID?.trim() || '';
+    const secretAccessKey = vaultSecretKey?.trim() || process.env.R2_SECRET_ACCESS_KEY?.trim() || '';
+
+    if (!endpoint || !accessKeyId || !secretAccessKey) {
       throw new Error('Cloudflare R2 credentials are not configured');
     }
-    return this.client;
+
+    const cacheSig = `${endpoint}|${accessKeyId}|${secretAccessKey}`;
+    if (!this.cachedClient || this.cachedKey !== cacheSig) {
+      this.cachedClient = new S3Client({
+        region: 'auto',
+        endpoint,
+        credentials: { accessKeyId, secretAccessKey },
+      });
+      this.cachedKey = cacheSig;
+    }
+
+    return { client: this.cachedClient, bucket };
   }
 
   async createSignedUploadUrl(params: {
@@ -38,13 +51,14 @@ export class R2StorageProvider extends StorageProvider {
     readonly maxBytes: number;
     readonly expiresInSeconds: number;
   }): Promise<string> {
+    const { client, bucket } = await this.resolveConfig();
     const command = new PutObjectCommand({
-      Bucket: this.bucket,
+      Bucket: bucket,
       Key: params.key,
       ContentType: params.contentType,
       ContentLength: params.maxBytes,
     });
-    return getSignedUrl(this.requireClient(), command, { expiresIn: params.expiresInSeconds });
+    return getSignedUrl(client, command, { expiresIn: params.expiresInSeconds });
   }
 
   async createSignedDownloadUrl(params: {
@@ -52,15 +66,17 @@ export class R2StorageProvider extends StorageProvider {
     readonly filename: string;
     readonly expiresInSeconds: number;
   }): Promise<string> {
+    const { client, bucket } = await this.resolveConfig();
     const command = new GetObjectCommand({
-      Bucket: this.bucket,
+      Bucket: bucket,
       Key: params.key,
       ResponseContentDisposition: `attachment; filename="${params.filename.replace(/"/g, '')}"`,
     });
-    return getSignedUrl(this.requireClient(), command, { expiresIn: params.expiresInSeconds });
+    return getSignedUrl(client, command, { expiresIn: params.expiresInSeconds });
   }
 
   async deleteObject(key: string): Promise<void> {
-    await this.requireClient().send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+    const { client, bucket } = await this.resolveConfig();
+    await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
   }
 }

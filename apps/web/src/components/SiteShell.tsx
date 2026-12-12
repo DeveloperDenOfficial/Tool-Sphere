@@ -3,6 +3,7 @@
 import { Button, ThemeProvider, useTheme } from '@toolsphere/ui';
 import Link from 'next/link';
 import React from 'react';
+import type { PublicPlatformVariables } from '@/lib/publicCatalog';
 import { CookieConsent } from './CookieConsent';
 
 function ThemeToggle() {
@@ -29,10 +30,25 @@ function ThemeToggle() {
   );
 }
 
-export function SiteShell({ children }: { readonly children: React.ReactNode }) {
+export function SiteShell({
+  children,
+  runtimeVars,
+}: {
+  readonly children: React.ReactNode;
+  readonly runtimeVars?: PublicPlatformVariables;
+}) {
   return (
     <ThemeProvider>
       <div className="min-h-screen bg-canvas text-ink-primary">
+        {runtimeVars?.maintenanceMode ? (
+          <div className="border-b border-amber-500/30 bg-amber-500/15 px-4 py-2 text-center text-xs font-medium text-amber-900 dark:text-amber-200">
+            {runtimeVars.maintenanceMessage || 'Scheduled maintenance is underway.'}
+          </div>
+        ) : runtimeVars?.announcementEnabled && runtimeVars.announcementText ? (
+          <div className="border-b border-[#2563EB]/25 bg-[#2563EB]/10 px-4 py-2 text-center text-xs font-medium text-ink-primary">
+            {runtimeVars.announcementText}
+          </div>
+        ) : null}
         <header className="sticky top-0 z-40 border-b border-hairline bg-surface/95 backdrop-blur-sm">
           <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 md:h-16 md:px-6">
             <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-bold tracking-tight">

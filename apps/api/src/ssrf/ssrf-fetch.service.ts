@@ -7,6 +7,7 @@ import type { LookupAddress } from 'node:dns';
 
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024; // 2 MB hard cap during streaming
 const FETCH_TIMEOUT_MS = 5000;
+const TOTAL_TIMEOUT_MS = 10000;
 const MAX_REDIRECTS = 3;
 const ALLOWED_CONTENT_TYPES = [
   'text/',
@@ -36,9 +37,14 @@ export class SsrfFetchService {
    */
   async fetchPublicText(rawUrl: string): Promise<SafeFetchResult> {
     const visited = new Set<string>();
+    const deadlineAt = Date.now() + TOTAL_TIMEOUT_MS;
     let currentUrl = rawUrl;
 
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      const remainingMs = deadlineAt - Date.now();
+      if (remainingMs <= 0) {
+        throw new BadRequestException('Target request exceeded total timeout');
+      }
       const check = validateExternalFetchUrl(currentUrl);
       if (!check.ok || !check.url) {
         throw new BadRequestException(check.reason ?? 'Invalid URL');
@@ -64,7 +70,7 @@ export class SsrfFetchService {
       }
 
       const pinned = records[0]!;
-      const res = await this.requestPinned(check.url, pinned);
+      const res = await this.requestPinned(check.url, pinned, Math.min(FETCH_TIMEOUT_MS, Math.max(500, deadlineAt - Date.now())));
 
       if (res.status >= 300 && res.status < 400 && res.location) {
         if (hop === MAX_REDIRECTS) {
@@ -96,6 +102,7 @@ export class SsrfFetchService {
   private requestPinned(
     url: URL,
     pinned: LookupAddress,
+    timeoutMs: number,
   ): Promise<{
     status: number;
     location: string | null;
@@ -108,7 +115,7 @@ export class SsrfFetchService {
         url,
         {
           method: 'GET',
-          timeout: FETCH_TIMEOUT_MS,
+          timeout: timeoutMs,
           headers: {
             'User-Agent': 'ToolSphere-Validator/1.0 (+https://toolsphere.app)',
             Accept: 'text/plain,text/html,application/xml,application/json;q=0.9,*/*;q=0.1',

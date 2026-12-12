@@ -1,6 +1,6 @@
-import { LAUNCH_CATEGORIES, LAUNCH_TOOLS } from '@toolsphere/tools';
 import type { MetadataRoute } from 'next';
 import { headers } from 'next/headers';
+import { fetchLiveCatalog } from '@/lib/publicCatalog';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,9 +16,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   const base = 'https://toolsphere.app';
+  const catalog = await fetchLiveCatalog();
 
-  const indexableCategories = LAUNCH_CATEGORIES.filter((cat) => {
-    const count = LAUNCH_TOOLS.filter((t) => t.categorySlug === cat.slug).length;
+  const indexableCategories = catalog.categories.filter((cat) => {
+    const count = catalog.tools.filter((t) => t.categorySlug === cat.slug).length;
     return count >= cat.minToolsToShow;
   });
 
@@ -31,7 +32,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'weekly' as const,
       priority: 0.8,
     })),
-    ...LAUNCH_TOOLS.map((t) => ({
+    ...catalog.tools.map((t) => ({
       url: `${base}/tools/${t.slug}`,
       changeFrequency: 'weekly' as const,
       priority: 0.9,

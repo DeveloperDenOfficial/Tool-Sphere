@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { LoginRequest, RegisterRequest } from '@toolsphere/contracts';
+import { SystemSettingsService } from '../admin/system-settings.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { EmailProvider } from '../notifications/email.provider.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -43,12 +44,20 @@ export class IdentityService {
     private readonly audit: AuditService,
     private readonly turnstile: TurnstileService,
     private readonly emailProvider: EmailProvider,
+    private readonly settings?: SystemSettingsService,
   ) {}
 
   async register(
     input: RegisterRequest,
     meta: { ipAddress?: string; userAgent?: string },
   ): Promise<AuthResult> {
+    if (this.settings) {
+      const vars = await this.settings.getVariables();
+      if (!vars.allowRegistrations) {
+        throw new ForbiddenException('New account registrations are currently paused by an administrator.');
+      }
+    }
+
     await this.turnstile.verify(input.turnstileToken, meta.ipAddress);
 
     const normalizedEmail = input.email.trim().toLowerCase();
@@ -89,11 +98,22 @@ export class IdentityService {
         },
       });
 
-      await tx.creditAccount.create({
+      const creditAccount = await tx.creditAccount.create({
         data: {
           workspaceId: workspace.id,
-          availableBalance: 0,
+          availableBalance: 10,
           reservedBalance: 0,
+        },
+      });
+
+      await tx.creditLedgerEntry.create({
+        data: {
+          creditAccountId: creditAccount.id,
+          entryType: 'GRANT',
+          amount: 10,
+          idempotencyKey: `signup:${workspace.id}`,
+          referenceId: user.id,
+          metadataJson: { reason: 'signup_starter_credits' },
         },
       });
 

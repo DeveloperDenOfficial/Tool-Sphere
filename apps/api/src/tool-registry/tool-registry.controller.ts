@@ -1,10 +1,43 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, NotFoundException, Param, Query } from '@nestjs/common';
 import type { ExecutionMethod } from '@toolsphere/types';
+import { SystemSettingsService } from '../admin/system-settings.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { ToolRegistryService } from './tool-registry.service.js';
 
 @Controller('registry')
 export class ToolRegistryController {
-  constructor(private readonly registry: ToolRegistryService) {}
+  constructor(
+    private readonly registry: ToolRegistryService,
+    private readonly settings: SystemSettingsService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  @Get('runtime')
+  async runtime() {
+    const [variables, redirects] = await Promise.all([
+      this.settings.getVariables(),
+      this.prisma.redirect.findMany({
+        where: { isActive: true },
+        select: { fromPath: true, toPath: true, statusCode: true },
+      }),
+    ]);
+    return { variables, redirects };
+  }
+
+  @Get('cms/:slug')
+  async cmsPage(@Param('slug') slug: string) {
+    if (slug.startsWith('__')) {
+      throw new NotFoundException('Page not found');
+    }
+    const page = await this.prisma.cmsPage.findFirst({
+      where: { slug, status: 'PUBLISHED' },
+      select: { slug: true, title: true, bodyMd: true, updatedAt: true },
+    });
+    if (!page) {
+      throw new NotFoundException('CMS page not found');
+    }
+    return { page };
+  }
 
   @Get('categories')
   async categories() {

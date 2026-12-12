@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { SystemSettingsService } from '../admin/system-settings.service.js';
 import { PaymentProvider } from './payment.provider.js';
 
 const MAX_DRIFT_SECONDS = 300; // 5 minutes
@@ -8,8 +9,14 @@ const MAX_DRIFT_SECONDS = 300; // 5 minutes
 export class PaddlePaymentProvider extends PaymentProvider {
   readonly providerName = 'paddle';
 
-  verifyWebhookSignature(rawBody: string, signatureHeader: string | undefined): boolean {
-    const secret = process.env.PADDLE_WEBHOOK_SECRET;
+  constructor(private readonly settings?: SystemSettingsService) {
+    super();
+  }
+
+  async verifyWebhookSignature(rawBody: string, signatureHeader: string | undefined): Promise<boolean> {
+    const secret =
+      (await this.settings?.getDecryptedSecret('PADDLE_WEBHOOK_SECRET')) ??
+      process.env.PADDLE_WEBHOOK_SECRET;
     if (!secret || !signatureHeader) {
       return false;
     }

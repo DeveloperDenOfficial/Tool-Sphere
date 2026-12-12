@@ -41,7 +41,7 @@ describe('PaddlePaymentProvider webhook verification', () => {
     process.env.PADDLE_WEBHOOK_SECRET = prevSecret;
   });
 
-  it('accepts valid HMAC-SHA256 signatures and rejects tampered/stale ones', () => {
+  it('accepts valid HMAC-SHA256 signatures and rejects tampered/stale ones', async () => {
     process.env.PADDLE_WEBHOOK_SECRET = 'pdl_ntfset_test_secret_123456';
     const provider = new PaddlePaymentProvider();
     const rawBody = JSON.stringify({ event_id: 'evt_123', event_type: 'subscription.activated' });
@@ -50,9 +50,9 @@ describe('PaddlePaymentProvider webhook verification', () => {
       .update(`${ts}:${rawBody}`, 'utf8')
       .digest('hex');
 
-    expect(provider.verifyWebhookSignature(rawBody, `ts=${ts};h1=${h1}`)).toBe(true);
-    expect(provider.verifyWebhookSignature(`${rawBody} `, `ts=${ts};h1=${h1}`)).toBe(false);
-    expect(provider.verifyWebhookSignature(rawBody, `ts=1000000;h1=${h1}`)).toBe(false);
+    await expect(provider.verifyWebhookSignature(rawBody, `ts=${ts};h1=${h1}`)).resolves.toBe(true);
+    await expect(provider.verifyWebhookSignature(`${rawBody} `, `ts=${ts};h1=${h1}`)).resolves.toBe(false);
+    await expect(provider.verifyWebhookSignature(rawBody, `ts=1000000;h1=${h1}`)).resolves.toBe(false);
   });
 });
 

@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { fetchPublishedCmsPage } from '@/lib/publicCatalog';
+
+export const dynamic = 'force-dynamic';
 
 const LEGAL_DOCS: Record<
   string,
@@ -29,15 +32,15 @@ const LEGAL_DOCS: Record<
     sections: [
       {
         heading: '1. Browser-First Processing',
-        body: 'Client-side tools execute locally in your browser. Files processed by client-side PDF, image, and developer tools are never uploaded to our servers.',
+        body: 'Client-side PDF, image, developer, text, and calculator tools execute locally in your browser without uploading your files.',
       },
       {
-        heading: '2. Account & Workspace Data',
-        body: 'Account data is stored in PostgreSQL with tenant isolation. You may export or delete your account and associated personal workspace data at any time.',
+        heading: '2. AI & Server-Assisted Tools',
+        body: 'AI tools send the prompt or text you submit to our API and Google Gemini to generate responses. Server-assisted URL tools fetch only the public URL you specify.',
       },
       {
-        heading: '3. Temporary Server Files',
-        body: 'Files uploaded for server-side tools expire automatically within their disclosed retention window.',
+        heading: '3. Account & Workspace Data',
+        body: 'Account data is stored in PostgreSQL with tenant isolation. You may request account export or deletion through Support or your workspace settings.',
       },
     ],
   },
@@ -95,6 +98,13 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
+  const cms = await fetchPublishedCmsPage(slug);
+  if (cms) {
+    return {
+      title: cms.title,
+      alternates: { canonical: `/legal/${slug}` },
+    };
+  }
   const doc = LEGAL_DOCS[slug];
   if (!doc) return {};
   return {
@@ -106,6 +116,29 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function LegalPage({ params }: PageProps) {
   const { slug } = await params;
+  const cms = await fetchPublishedCmsPage(slug);
+  if (cms) {
+    const paragraphs = cms.bodyMd
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    return (
+      <article className="mx-auto max-w-3xl space-y-6">
+        <div className="border-b border-hairline pb-3">
+          <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Legal</div>
+          <h1 className="font-display text-2xl font-bold tracking-tight">{cms.title}</h1>
+        </div>
+        <div className="space-y-4 rounded-md border border-hairline bg-surface p-5">
+          {paragraphs.map((p, idx) => (
+            <p key={idx} className="whitespace-pre-line text-sm leading-relaxed text-ink-muted">
+              {p}
+            </p>
+          ))}
+        </div>
+      </article>
+    );
+  }
+
   const doc = LEGAL_DOCS[slug];
   if (!doc) notFound();
 
