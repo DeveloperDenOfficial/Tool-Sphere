@@ -14,6 +14,7 @@ const ITEMS: readonly PaletteItem[] = [
   { label: 'System Overview', group: 'Platform', href: '/', keywords: 'home dashboard kpi health stats' },
   { label: 'Tool Registry & Categories', group: 'Platform', href: '/registry', keywords: 'tools categories live draft disable publish' },
   { label: 'Users & RBAC Roles', group: 'Platform', href: '/users', keywords: 'accounts roles super admin permissions' },
+  { label: 'Homepage Hero Section', group: 'Content & Billing', href: '/homepage', keywords: 'hero headline tagline cta preview publish draft' },
   { label: 'CMS & SEO Redirects', group: 'Content & Billing', href: '/cms', keywords: 'pages markdown 301 302 redirects seo' },
   { label: 'Plans & Billing', group: 'Content & Billing', href: '/plans', keywords: 'pricing paddle subscription limits' },
   { label: 'Support Queue', group: 'Operations', href: '/support', keywords: 'tickets help messages open' },

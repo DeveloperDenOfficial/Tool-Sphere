@@ -3,6 +3,7 @@
 import type { CategorySeed, ToolMetadata } from '@toolsphere/tools';
 import Link from 'next/link';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { DEFAULT_HOMEPAGE_HERO, type HomepageHeroConfig } from '@/lib/homepageHero';
 import { HowItWorksSection } from './HowItWorksSection';
 import { StudioDeck } from './StudioDeck';
 import { ToolCard } from './ToolCard';
@@ -11,6 +12,7 @@ interface SearchIndexProps {
   readonly categories: readonly CategorySeed[];
   readonly tools: readonly ToolMetadata[];
   readonly mode?: 'home' | 'directory';
+  readonly heroConfig?: HomepageHeroConfig;
 }
 
 const POPULAR_SLUGS = [
@@ -26,7 +28,12 @@ const POPULAR_SLUGS = [
 
 const RECENT_STORAGE_KEY = 'ts-recent-tool-slugs';
 
-export function SearchIndex({ categories, tools, mode = 'home' }: SearchIndexProps) {
+export function SearchIndex({
+  categories,
+  tools,
+  mode = 'home',
+  heroConfig = DEFAULT_HOMEPAGE_HERO,
+}: SearchIndexProps) {
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [recentSlugs, setRecentSlugs] = useState<string[]>([]);
@@ -209,6 +216,7 @@ export function SearchIndex({ categories, tools, mode = 'home' }: SearchIndexPro
         categories={categories}
         totalTools={tools.length}
         countByCategory={countByCat}
+        heroConfig={heroConfig}
         onExploreCategory={(slug) => {
           window.location.href = `/category/${slug}`;
         }}
@@ -238,7 +246,7 @@ export function SearchIndex({ categories, tools, mode = 'home' }: SearchIndexPro
           ))}
         </div>
 
-        {recentTools.length > 0 ? (
+        {heroConfig.showRecentTools && recentTools.length > 0 ? (
           <div className="flex flex-wrap items-center justify-center gap-2 pt-2 text-xs">
             <span className="font-semibold text-ink-muted">Recent Tools:</span>
             {recentTools.map((rt) => (

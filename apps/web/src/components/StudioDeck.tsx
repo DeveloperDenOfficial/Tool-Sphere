@@ -1,7 +1,9 @@
 'use client';
 
 import type { CategorySeed } from '@toolsphere/tools';
+import Link from 'next/link';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { DEFAULT_HOMEPAGE_HERO, type HomepageHeroConfig } from '@/lib/homepageHero';
 import { StudioLiveSvg } from './LiveToolSvg';
 
 const DECK_GRADIENTS = [
@@ -22,9 +24,15 @@ interface StudioDeckProps {
   readonly totalTools: number;
   readonly countByCategory: ReadonlyMap<string, number>;
   readonly onExploreCategory: (categorySlug: string) => void;
+  readonly heroConfig?: HomepageHeroConfig;
 }
 
-export function StudioDeck({ categories, countByCategory, onExploreCategory }: StudioDeckProps) {
+export function StudioDeck({
+  categories,
+  countByCategory,
+  onExploreCategory,
+  heroConfig = DEFAULT_HOMEPAGE_HERO,
+}: StudioDeckProps) {
   const deckItems = useMemo(() => {
     const active = categories.filter((c) => (countByCategory.get(c.slug) ?? 0) > 0);
     return active.length > 0 ? active : categories;
@@ -63,10 +71,11 @@ export function StudioDeck({ categories, countByCategory, onExploreCategory }: S
     }
   }, [activeIndex]);
 
-  if (count === 0) return null;
+  if (count === 0 || !heroConfig.visible) return null;
 
   const activeCategory = deckItems[activeIndex] ?? deckItems[0]!;
   const step = (delta: number) => setActiveIndex((prev) => (prev + delta + count) % count);
+  const alignLeft = heroConfig.textAlign === 'left' || heroConfig.layout === 'left';
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowRight') {
@@ -95,18 +104,24 @@ export function StudioDeck({ categories, countByCategory, onExploreCategory }: S
         className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(640px_280px_at_50%_0%,rgba(79,70,229,0.12),transparent_72%)] dark:bg-[radial-gradient(640px_280px_at_50%_0%,rgba(99,102,241,0.2),transparent_72%)]"
       />
 
-      <div className="relative mx-auto max-w-2xl space-y-3">
-        <h1 className="font-display text-3xl font-extrabold leading-[1.05] tracking-tight text-ink-primary sm:text-5xl lg:text-6xl">
-          Everything you need
-          <br className="hidden sm:block" /> to finish the tab.
+      <div className={`relative ${alignLeft ? 'mx-auto max-w-5xl text-left' : 'mx-auto max-w-2xl text-center'} space-y-3`}>
+        <h1 className="font-display text-3xl font-extrabold leading-[1.06] tracking-tight text-ink-primary sm:text-5xl lg:text-6xl">
+          {heroConfig.headline}
         </h1>
 
-        <p className="mx-auto max-w-xl text-sm leading-relaxed text-ink-muted sm:text-base">
-          No clutter, no ads, no upload wall. Pick a studio from the deck below to explore its tools.
+        <p className={`${alignLeft ? 'max-w-2xl' : 'mx-auto max-w-xl'} text-sm leading-relaxed text-ink-muted sm:text-base`}>
+          {heroConfig.subheading}
         </p>
+
+        {heroConfig.categoryInstruction ? (
+          <p className="pt-0.5 text-xs font-medium text-ink-muted sm:text-sm">
+            {heroConfig.categoryInstruction}
+          </p>
+        ) : null}
       </div>
 
       {/* MOBILE FIRST (< md): Native touch horizontal snap-scroll carousel */}
+      {heroConfig.showCategoryCards ? (
       <div
         ref={mobileTrackRef}
         className="no-scrollbar relative mt-7 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 md:hidden"
@@ -146,8 +161,10 @@ export function StudioDeck({ categories, countByCategory, onExploreCategory }: S
           );
         })}
       </div>
+      ) : null}
 
       {/* TABLET & DESKTOP (>= md): Auto-animating 3D fanned circular deck */}
+      {heroConfig.showCategoryCards ? (
       <div
         className="relative mx-auto mt-8 hidden h-[372px] max-w-[1120px] items-center justify-center md:flex"
         style={{ perspective: '1500px' }}
@@ -210,8 +227,10 @@ export function StudioDeck({ categories, countByCategory, onExploreCategory }: S
           );
         })}
       </div>
+      ) : null}
 
       {/* Controls: Prev / Dots / Next (no progress bar, no auto text clutter) */}
+      {heroConfig.showCategoryCards ? (
       <div className="relative mt-5 flex items-center justify-center gap-3">
         <button
           type="button"
@@ -249,17 +268,22 @@ export function StudioDeck({ categories, countByCategory, onExploreCategory }: S
           ›
         </button>
       </div>
+      ) : null}
 
-      {/* Active Category CTA */}
-      <div className="relative mt-4">
-        <button
-          type="button"
-          onClick={() => onExploreCategory(activeCategory.slug)}
+      {/* Active Category / Admin-Configured CTA */}
+      <div className={`relative mt-5 flex flex-col gap-3 ${alignLeft ? 'mx-auto max-w-5xl items-start' : 'items-center'}`}>
+        <Link
+          href={heroConfig.ctaHref || `/category/${activeCategory.slug}`}
           className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#4F46E5] px-6 py-2.5 font-display text-sm font-bold text-white shadow-[0_10px_26px_rgba(79,70,229,0.28)] transition-all hover:bg-[#4338CA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2"
         >
-          <span>Explore {activeCategory.name}</span>
+          <span>{heroConfig.ctaText || `Explore ${activeCategory.name}`}</span>
           <span aria-hidden="true">→</span>
-        </button>
+        </Link>
+        {heroConfig.tagline ? (
+          <div className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-ink-muted">
+            {heroConfig.tagline}
+          </div>
+        ) : null}
       </div>
     </section>
   );

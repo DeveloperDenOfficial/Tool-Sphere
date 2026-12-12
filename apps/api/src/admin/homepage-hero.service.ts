@@ -1,0 +1,241 @@
+import { Injectable } from '@nestjs/common';
+import { z } from 'zod';
+import { AuditService } from '../audit/audit.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+export const HOMEPAGE_HERO_CMS_SLUG = '__homepage_hero__';
+
+export const HomepageHeroConfigSchema = z.object({
+  headline: z.string().trim().min(3).max(120),
+  subheading: z.string().trim().min(5).max(320),
+  categoryInstruction: z.string().trim().min(3).max(180),
+  tagline: z.string().trim().max(80),
+  visible: z.boolean(),
+  layout: z.enum(['centered', 'left']),
+  textAlign: z.enum(['center', 'left']),
+  showCategoryCards: z.boolean(),
+  showRecentTools: z.boolean(),
+  ctaText: z.string().trim().min(1).max(40),
+  ctaHref: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .refine(
+      (v) => v.startsWith('/') && !v.startsWith('//') && !v.includes('javascript:'),
+      'CTA destination must be a safe internal path starting with /',
+    ),
+});
+
+export type HomepageHeroConfig = z.infer<typeof HomepageHeroConfigSchema>;
+
+export const DEFAULT_HOMEPAGE_HERO: HomepageHeroConfig = {
+  headline: 'Every tool you need. One place.',
+  subheading:
+    'Discover simple, powerful tools for everyday tasks. From PDFs and images to developer utilities and productivity tools — find what you need and get things done.',
+  categoryInstruction: 'Explore a category below to discover the tools you need.',
+  tagline: 'Discover • Use • Achieve',
+  visible: true,
+  layout: 'centered',
+  textAlign: 'center',
+  showCategoryCards: true,
+  showRecentTools: true,
+  ctaText: 'Explore Tools',
+  ctaHref: '/tools',
+};
+
+interface StoredHeroPayload {
+  draft: HomepageHeroConfig;
+  published: HomepageHeroConfig;
+  previousPublished: HomepageHeroConfig | null;
+}
+
+@Injectable()
+export class HomepageHeroService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  private parseStored(bodyMd: string | null | undefined): StoredHeroPayload {
+    if (!bodyMd) {
+      return {
+        draft: DEFAULT_HOMEPAGE_HERO,
+        published: DEFAULT_HOMEPAGE_HERO,
+        previousPublished: null,
+      };
+    }
+    try {
+      const raw = JSON.parse(bodyMd) as Partial<StoredHeroPayload>;
+      const draft = HomepageHeroConfigSchema.safeParse(raw.draft);
+      const published = HomepageHeroConfigSchema.safeParse(raw.published);
+      const prev = HomepageHeroConfigSchema.safeParse(raw.previousPublished);
+      return {
+        draft: draft.success ? draft.data : DEFAULT_HOMEPAGE_HERO,
+        published: published.success ? published.data : DEFAULT_HOMEPAGE_HERO,
+        previousPublished: prev.success ? prev.data : null,
+      };
+    } catch {
+      return {
+        draft: DEFAULT_HOMEPAGE_HERO,
+        published: DEFAULT_HOMEPAGE_HERO,
+        previousPublished: null,
+      };
+    }
+  }
+
+  private async upsertPayload(payload: StoredHeroPayload, status: 'DRAFT' | 'PUBLISHED') {
+    const serialized = JSON.stringify(payload);
+    return this.prisma.cmsPage.upsert({
+      where: { slug: HOMEPAGE_HERO_CMS_SLUG },
+      create: {
+        slug: HOMEPAGE_HERO_CMS_SLUG,
+        title: 'Homepage Hero Configuration',
+        bodyMd: serialized,
+        status,
+      },
+      update: {
+        bodyMd: serialized,
+        status,
+      },
+    });
+  }
+
+  private async triggerRevalidate() {
+    const url = process.env.WEB_REVALIDATE_URL;
+    const secret = process.env.REVALIDATE_SECRET;
+    if (!url || !secret) return;
+    try {
+      await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-revalidate-secret': secret,
+        },
+        body: JSON.stringify({ path: '/' }),
+      });
+    } catch {
+      // Non-fatal: web ISR fallback (revalidate: 30s) still updates automatically
+    }
+  }
+
+  async getPublicHero(): Promise<HomepageHeroConfig> {
+    try {
+      const row = await this.prisma.cmsPage.findUnique({
+        where: { slug: HOMEPAGE_HERO_CMS_SLUG },
+        select: { bodyMd: true },
+      });
+      return this.parseStored(row?.bodyMd).published;
+    } catch {
+      return DEFAULT_HOMEPAGE_HERO;
+    }
+  }
+
+  async getAdminHero() {
+    const row = await this.prisma.cmsPage.findUnique({
+      where: { slug: HOMEPAGE_HERO_CMS_SLUG },
+      select: { bodyMd: true, updatedAt: true },
+    });
+    const parsed = this.parseStored(row?.bodyMd);
+    return {
+      ...parsed,
+      defaults: DEFAULT_HOMEPAGE_HERO,
+      updatedAt: row?.updatedAt ?? null,
+    };
+  }
+
+  async saveDraft(input: HomepageHeroConfig, actorId: string, ipAddress?: string) {
+    const row = await this.prisma.cmsPage.findUnique({
+      where: { slug: HOMEPAGE_HERO_CMS_SLUG },
+      select: { bodyMd: true },
+    });
+    const current = this.parseStored(row?.bodyMd);
+    const next: StoredHeroPayload = { ...current, draft: input };
+    const saved = await this.upsertPayload(next, 'DRAFT');
+
+    await this.audit.record({
+      actorId,
+      action: 'homepage.hero.draft_saved',
+      entityType: 'cms_page',
+      entityId: saved.id,
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+
+    return { ...next, defaults: DEFAULT_HOMEPAGE_HERO, updatedAt: saved.updatedAt };
+  }
+
+  async publish(actorId: string, ipAddress?: string) {
+    const row = await this.prisma.cmsPage.findUnique({
+      where: { slug: HOMEPAGE_HERO_CMS_SLUG },
+      select: { bodyMd: true },
+    });
+    const current = this.parseStored(row?.bodyMd);
+    const next: StoredHeroPayload = {
+      draft: current.draft,
+      published: current.draft,
+      previousPublished: current.published,
+    };
+    const saved = await this.upsertPayload(next, 'PUBLISHED');
+    await this.triggerRevalidate();
+
+    await this.audit.record({
+      actorId,
+      action: 'homepage.hero.published',
+      entityType: 'cms_page',
+      entityId: saved.id,
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+
+    return { ...next, defaults: DEFAULT_HOMEPAGE_HERO, updatedAt: saved.updatedAt };
+  }
+
+  async revert(actorId: string, ipAddress?: string) {
+    const row = await this.prisma.cmsPage.findUnique({
+      where: { slug: HOMEPAGE_HERO_CMS_SLUG },
+      select: { bodyMd: true },
+    });
+    const current = this.parseStored(row?.bodyMd);
+    const target = current.previousPublished ?? DEFAULT_HOMEPAGE_HERO;
+    const next: StoredHeroPayload = {
+      draft: target,
+      published: target,
+      previousPublished: current.published,
+    };
+    const saved = await this.upsertPayload(next, 'PUBLISHED');
+    await this.triggerRevalidate();
+
+    await this.audit.record({
+      actorId,
+      action: 'homepage.hero.reverted',
+      entityType: 'cms_page',
+      entityId: saved.id,
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+
+    return { ...next, defaults: DEFAULT_HOMEPAGE_HERO, updatedAt: saved.updatedAt };
+  }
+
+  async restoreDefaults(actorId: string, ipAddress?: string) {
+    const row = await this.prisma.cmsPage.findUnique({
+      where: { slug: HOMEPAGE_HERO_CMS_SLUG },
+      select: { bodyMd: true },
+    });
+    const current = this.parseStored(row?.bodyMd);
+    const next: StoredHeroPayload = {
+      draft: DEFAULT_HOMEPAGE_HERO,
+      published: current.published,
+      previousPublished: current.previousPublished,
+    };
+    const saved = await this.upsertPayload(next, 'DRAFT');
+
+    await this.audit.record({
+      actorId,
+      action: 'homepage.hero.defaults_restored',
+      entityType: 'cms_page',
+      entityId: saved.id,
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+
+    return { ...next, defaults: DEFAULT_HOMEPAGE_HERO, updatedAt: saved.updatedAt };
+  }
+}
