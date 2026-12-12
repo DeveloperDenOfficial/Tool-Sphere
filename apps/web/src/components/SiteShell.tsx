@@ -46,7 +46,7 @@ export function SiteShell({ children }: { readonly children: React.ReactNode }) 
             </Link>
 
             <nav className="hidden items-center gap-6 text-sm font-medium text-ink-muted md:flex">
-              <Link href="/" className="transition-colors hover:text-ink-primary">
+              <Link href="/tools" className="transition-colors hover:text-ink-primary">
                 All Tools
               </Link>
               <Link href="/category/pdf-document" className="transition-colors hover:text-ink-primary">
