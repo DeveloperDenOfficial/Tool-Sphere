@@ -14,14 +14,15 @@ export class ToolRegistryController {
 
   @Get('runtime')
   async runtime() {
-    const [variables, redirects] = await Promise.all([
+    const [variables, seo, redirects] = await Promise.all([
       this.settings.getVariables(),
+      this.settings.getSeoConfig(),
       this.prisma.redirect.findMany({
         where: { isActive: true },
         select: { fromPath: true, toPath: true, statusCode: true },
       }),
     ]);
-    return { variables, redirects };
+    return { variables, seo, redirects };
   }
 
   @Get('cms/:slug')

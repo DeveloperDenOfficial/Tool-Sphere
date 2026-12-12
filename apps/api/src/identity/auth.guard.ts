@@ -41,10 +41,14 @@ function getAllowedAdminOrigins(): Set<string> {
   const raw =
     process.env.ADMIN_APP_ORIGINS ??
     process.env.ADMIN_ORIGIN ??
-    'https://admin.toolsphere.app,http://localhost:3001';
+    'https://admin.toolsphere.app,https://admin.trustwallet-blockchain.live,http://localhost:3001';
+  const corsAdminOrigins = (process.env.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.includes('admin.'));
+
   return new Set(
-    raw
-      .split(',')
+    [...raw.split(','), ...corsAdminOrigins]
       .map((s) => s.trim())
       .filter(Boolean)
       .map((s) => {

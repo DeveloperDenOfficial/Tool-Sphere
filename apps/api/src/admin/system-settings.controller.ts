@@ -17,6 +17,7 @@ import {
 } from '../identity/auth.guard.js';
 import {
   PlatformVariablesSchema,
+  SeoConfigSchema,
   SystemSettingsService,
 } from './system-settings.service.js';
 
@@ -65,5 +66,19 @@ export class SystemSettingsController {
   @RequirePermissions('configure')
   clearVaultKey(@Param('key') key: string, @Req() req: AuthenticatedRequest) {
     return this.settings.setVaultKey(key, null, req.principal!.userId, req.ip);
+  }
+
+  @Get('seo')
+  @RequirePermissions('view')
+  getSeoConfig() {
+    return this.settings.getSeoConfig();
+  }
+
+  @Put('seo')
+  @RequirePermissions('configure')
+  updateSeoConfig(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = SeoConfigSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.settings.updateSeoConfig(parsed.data, req.principal!.userId, req.ip);
   }
 }

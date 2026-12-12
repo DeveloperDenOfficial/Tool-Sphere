@@ -476,4 +476,110 @@ export class AdminService {
     });
     return updated;
   }
+
+  async getAiOperationsOverview() {
+    const [totalAiRuns, creditAgg, openTickets, recentAiRuns, recentGrants] = await Promise.all([
+      this.prisma.toolExecution.count({ where: { tool: { executionMethod: 'AI' } } }),
+      this.prisma.creditAccount.aggregate({
+        _sum: { availableBalance: true, reservedBalance: true },
+        _count: { id: true },
+      }),
+      this.prisma.supportTicket.count({ where: { status: { in: ['OPEN', 'IN_PROGRESS'] } } }),
+      this.prisma.toolExecution.findMany({
+        where: { tool: { executionMethod: 'AI' } },
+        orderBy: { createdAt: 'desc' },
+        take: 40,
+        select: {
+          id: true,
+          status: true,
+          durationMs: true,
+          createdAt: true,
+          tool: { select: { slug: true, name: true } },
+          workspace: { select: { id: true, name: true } },
+        },
+      }),
+      this.prisma.creditLedgerEntry.findMany({
+        where: { entryType: 'GRANT' },
+        orderBy: { createdAt: 'desc' },
+        take: 25,
+        select: {
+          id: true,
+          amount: true,
+          idempotencyKey: true,
+          createdAt: true,
+          metadataJson: true,
+          creditAccount: {
+            select: {
+              workspace: {
+                select: {
+                  owner: { select: { email: true, displayName: true } },
+                },
+              },
+            },
+          },
+        },
+      }),
+    ]);
+
+    return {
+      totalAiRuns,
+      totalAccounts: creditAgg._count.id,
+      totalAvailableCredits: creditAgg._sum.availableBalance ?? 0,
+      totalReservedCredits: creditAgg._sum.reservedBalance ?? 0,
+      openTickets,
+      model: process.env.GEMINI_MODEL ?? 'gemini-2.5-flash',
+      recentAiRuns,
+      recentGrants,
+    };
+  }
+
+  async grantWorkspaceCredits(
+    email: string,
+    amount: number,
+    reason: string,
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      include: { ownedWorkspaces: { where: { type: 'PERSONAL' }, take: 1 } },
+    });
+    const workspace = user?.ownedWorkspaces[0];
+    if (!user || !workspace) {
+      throw new NotFoundException(`No user or personal workspace found for ${normalizedEmail}`);
+    }
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const account = await tx.creditAccount.upsert({
+        where: { workspaceId: workspace.id },
+        create: { workspaceId: workspace.id, availableBalance: amount, reservedBalance: 0 },
+        update: { availableBalance: { increment: amount } },
+      });
+
+      const entry = await tx.creditLedgerEntry.create({
+        data: {
+          creditAccountId: account.id,
+          entryType: 'GRANT',
+          amount,
+          idempotencyKey: `admin_grant:${actorId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
+          referenceId: user.id,
+          metadataJson: { reason: reason.trim(), grantedBy: actorId },
+        },
+      });
+
+      return { availableBalance: account.availableBalance, entryId: entry.id };
+    });
+
+    await this.audit.record({
+      actorId,
+      action: 'admin.ai_credits.granted',
+      entityType: 'workspace',
+      entityId: workspace.id,
+      metadata: { email: normalizedEmail, amount, reason: reason.trim() },
+      ipAddress: ipAddress ?? null,
+    });
+
+    return { email: normalizedEmail, workspaceId: workspace.id, ...result };
+  }
 }

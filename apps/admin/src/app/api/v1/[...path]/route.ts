@@ -19,10 +19,13 @@ async function proxyRequest(
   targetUrl.search = req.nextUrl.search;
 
   const headers = new Headers();
-  const forwardHeaders = ['accept', 'content-type', 'cookie', 'authorization', 'user-agent'];
+  const forwardHeaders = ['accept', 'content-type', 'cookie', 'authorization', 'user-agent', 'origin', 'referer'];
   for (const name of forwardHeaders) {
     const val = req.headers.get(name);
     if (val) headers.set(name, val);
+  }
+  if (!headers.has('origin') && req.nextUrl.origin) {
+    headers.set('origin', req.nextUrl.origin);
   }
 
   const method = req.method.toUpperCase();

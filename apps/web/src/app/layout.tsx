@@ -12,16 +12,40 @@ export async function generateMetadata(): Promise<Metadata> {
   const hdrs = await headers();
   const host = (hdrs.get('host') ?? '').split(':')[0]?.toLowerCase() ?? '';
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://toolsphere.app';
-  const isProdCanonical = CANONICAL_HOSTS.has(host) && siteUrl === 'https://toolsphere.app';
+  const runtime = await fetchRuntimeConfig();
+  const seo = runtime.seo;
+  const isProdCanonical =
+    CANONICAL_HOSTS.has(host) && siteUrl === 'https://toolsphere.app' && seo.robotsAllowIndexing;
 
   return {
     title: {
-      default: 'Tool Sphere — Precision Online Utilities',
-      template: '%s · Tool Sphere',
+      default: seo.siteTitleDefault,
+      template: seo.titleTemplate,
     },
-    description:
-      'Fast, private, browser-first developer, PDF, image, text, calculator, and SEO utilities.',
-    metadataBase: new URL(siteUrl),
+    description: seo.metaDescription,
+    metadataBase: new URL(seo.canonicalDomain || siteUrl),
+    ...(seo.ogImageUrl
+      ? {
+          openGraph: {
+            images: [{ url: seo.ogImageUrl }],
+          },
+          twitter: {
+            card: 'summary_large_image',
+            ...(seo.twitterHandle ? { site: seo.twitterHandle } : {}),
+            images: [seo.ogImageUrl],
+          },
+        }
+      : {}),
+    ...(seo.googleSiteVerification || seo.bingSiteVerification
+      ? {
+          verification: {
+            ...(seo.googleSiteVerification ? { google: seo.googleSiteVerification } : {}),
+            ...(seo.bingSiteVerification
+              ? { other: { 'msvalidate.01': seo.bingSiteVerification } }
+              : {}),
+          },
+        }
+      : {}),
     ...(!isProdCanonical ? { robots: { index: false, follow: false } } : {}),
   };
 }

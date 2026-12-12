@@ -6,6 +6,38 @@ import { PrismaService } from '../prisma/prisma.service.js';
 
 const VARS_CMS_SLUG = '__system_variables__';
 const VAULT_CMS_SLUG = '__api_keys_vault__';
+const SEO_CMS_SLUG = '__seo_config__';
+
+export const SeoConfigSchema = z.object({
+  siteTitleDefault: z.string().trim().min(3).max(80),
+  titleTemplate: z.string().trim().min(2).max(60),
+  metaDescription: z.string().trim().min(10).max(200),
+  canonicalDomain: z.string().trim().url().max(200),
+  ogImageUrl: z.string().trim().max(300),
+  twitterHandle: z.string().trim().max(40),
+  googleSiteVerification: z.string().trim().max(120),
+  bingSiteVerification: z.string().trim().max(120),
+  robotsAllowIndexing: z.boolean(),
+  robotsExtraDisallow: z.string().trim().max(500),
+  enableStructuredData: z.boolean(),
+});
+
+export type SeoConfig = z.infer<typeof SeoConfigSchema>;
+
+export const DEFAULT_SEO_CONFIG: SeoConfig = {
+  siteTitleDefault: 'Tool Sphere — Precision Online Utilities',
+  titleTemplate: '%s · Tool Sphere',
+  metaDescription:
+    'Fast, private, browser-first developer, PDF, image, text, calculator, and SEO utilities.',
+  canonicalDomain: 'https://toolsphere.app',
+  ogImageUrl: '',
+  twitterHandle: '@toolsphere',
+  googleSiteVerification: '',
+  bingSiteVerification: '',
+  robotsAllowIndexing: true,
+  robotsExtraDisallow: '/dashboard\n/auth\n/api/',
+  enableStructuredData: true,
+};
 
 export const VAULT_KEY_DEFS = [
   { key: 'GEMINI_API_KEY', group: 'AI Providers', label: 'Gemini API Key', envFallback: true },
@@ -125,6 +157,46 @@ export class SystemSettingsService {
     await this.audit.record({
       actorId,
       action: 'settings.variables.updated',
+      entityType: 'cms_page',
+      entityId: saved.id,
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+
+    return input;
+  }
+
+  async getSeoConfig(): Promise<SeoConfig> {
+    const row = await this.prisma.cmsPage.findUnique({
+      where: { slug: SEO_CMS_SLUG },
+      select: { bodyMd: true },
+    });
+    if (!row?.bodyMd) return DEFAULT_SEO_CONFIG;
+    try {
+      const parsed = SeoConfigSchema.safeParse(JSON.parse(row.bodyMd));
+      return parsed.success ? parsed.data : DEFAULT_SEO_CONFIG;
+    } catch {
+      return DEFAULT_SEO_CONFIG;
+    }
+  }
+
+  async updateSeoConfig(input: SeoConfig, actorId: string, ipAddress?: string): Promise<SeoConfig> {
+    const saved = await this.prisma.cmsPage.upsert({
+      where: { slug: SEO_CMS_SLUG },
+      create: {
+        slug: SEO_CMS_SLUG,
+        title: 'Global SEO Configuration',
+        bodyMd: JSON.stringify(input),
+        status: 'PUBLISHED',
+      },
+      update: {
+        bodyMd: JSON.stringify(input),
+        status: 'PUBLISHED',
+      },
+    });
+
+    await this.audit.record({
+      actorId,
+      action: 'settings.seo.updated',
       entityType: 'cms_page',
       entityId: saved.id,
       ...(ipAddress ? { ipAddress } : {}),

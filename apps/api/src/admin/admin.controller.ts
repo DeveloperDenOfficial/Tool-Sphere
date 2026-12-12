@@ -74,6 +74,12 @@ const UpdateTicketSchema = z.object({
   status: z.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']),
 });
 
+const GrantCreditsSchema = z.object({
+  email: z.string().trim().email().max(254),
+  amount: z.number().int().min(1).max(10000),
+  reason: z.string().trim().min(2).max(200),
+});
+
 function compact<T extends Record<string, unknown>>(obj: T): Partial<{ [K in keyof T]: Exclude<T[K], undefined> }> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) {
@@ -266,5 +272,25 @@ export class AdminController {
     const parsed = UpdateTicketSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return this.admin.updateTicketStatus(id, parsed.data.status, req.principal!.userId, req.ip);
+  }
+
+  @Get('ai/overview')
+  @RequirePermissions('view')
+  aiOverview() {
+    return this.admin.getAiOperationsOverview();
+  }
+
+  @Post('ai/grant-credits')
+  @RequirePermissions('configure')
+  grantCredits(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = GrantCreditsSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.grantWorkspaceCredits(
+      parsed.data.email,
+      parsed.data.amount,
+      parsed.data.reason,
+      req.principal!.userId,
+      req.ip,
+    );
   }
 }

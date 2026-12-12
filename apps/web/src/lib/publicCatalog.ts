@@ -29,10 +29,40 @@ export interface PublicRedirectRule {
   readonly statusCode: number;
 }
 
+export interface PublicSeoConfig {
+  readonly siteTitleDefault: string;
+  readonly titleTemplate: string;
+  readonly metaDescription: string;
+  readonly canonicalDomain: string;
+  readonly ogImageUrl: string;
+  readonly twitterHandle: string;
+  readonly googleSiteVerification: string;
+  readonly bingSiteVerification: string;
+  readonly robotsAllowIndexing: boolean;
+  readonly robotsExtraDisallow: string;
+  readonly enableStructuredData: boolean;
+}
+
 export interface PublicRuntimeConfig {
   readonly variables: PublicPlatformVariables;
+  readonly seo: PublicSeoConfig;
   readonly redirects: readonly PublicRedirectRule[];
 }
+
+export const DEFAULT_PUBLIC_SEO: PublicSeoConfig = {
+  siteTitleDefault: 'Tool Sphere — Precision Online Utilities',
+  titleTemplate: '%s · Tool Sphere',
+  metaDescription:
+    'Fast, private, browser-first developer, PDF, image, text, calculator, and SEO utilities.',
+  canonicalDomain: 'https://toolsphere.app',
+  ogImageUrl: '',
+  twitterHandle: '@toolsphere',
+  googleSiteVerification: '',
+  bingSiteVerification: '',
+  robotsAllowIndexing: true,
+  robotsExtraDisallow: '/dashboard\n/auth\n/api/',
+  enableStructuredData: true,
+};
 
 export interface PublicCmsPage {
   readonly slug: string;
@@ -158,18 +188,20 @@ export async function fetchRuntimeConfig(): Promise<PublicRuntimeConfig> {
       signal: AbortSignal.timeout(2000),
     });
     if (!res.ok) {
-      return { variables: DEFAULT_PUBLIC_VARIABLES, redirects: [] };
+      return { variables: DEFAULT_PUBLIC_VARIABLES, seo: DEFAULT_PUBLIC_SEO, redirects: [] };
     }
     const data = (await res.json()) as {
       variables?: Partial<PublicPlatformVariables>;
+      seo?: Partial<PublicSeoConfig>;
       redirects?: PublicRedirectRule[];
     };
     return {
       variables: { ...DEFAULT_PUBLIC_VARIABLES, ...(data.variables ?? {}) },
+      seo: { ...DEFAULT_PUBLIC_SEO, ...(data.seo ?? {}) },
       redirects: Array.isArray(data.redirects) ? data.redirects : [],
     };
   } catch {
-    return { variables: DEFAULT_PUBLIC_VARIABLES, redirects: [] };
+    return { variables: DEFAULT_PUBLIC_VARIABLES, seo: DEFAULT_PUBLIC_SEO, redirects: [] };
   }
 }
 
