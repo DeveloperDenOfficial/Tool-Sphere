@@ -30,6 +30,8 @@ export function AdminAnnouncementsClient() {
   const [linkUrl, setLinkUrl] = useState('');
   const [linkLabel, setLinkLabel] = useState('');
   const [type, setType] = useState<AnnouncementRow['type']>('INFO');
+  const [targetAudience, setTargetAudience] = useState<'ALL' | 'GUESTS' | 'SIGNED_IN'>('ALL');
+  const [expiresAt, setExpiresAt] = useState('');
   const [priority, setPriority] = useState(10);
   const [isDismissible, setIsDismissible] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<AnnouncementRow | null>(null);
@@ -67,7 +69,8 @@ export function AdminAnnouncementsClient() {
           ...(linkLabel.trim() ? { linkLabel: linkLabel.trim() } : {}),
           type,
           priority: Number(priority),
-          targetAudience: 'ALL',
+          targetAudience,
+          expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
           isDismissible,
           isActive: true,
         }),
@@ -75,6 +78,7 @@ export function AdminAnnouncementsClient() {
       setText('');
       setLinkUrl('');
       setLinkLabel('');
+      setExpiresAt('');
       pushAdminToast('success', 'Announcement published live.');
       await load();
     } catch (err) {
@@ -134,6 +138,18 @@ export function AdminAnnouncementsClient() {
           <label className="block space-y-1 text-xs">
             <span className="font-semibold text-ink-muted">Priority (0–100)</span>
             <input type="number" min={0} max={100} value={priority} onChange={(e) => setPriority(Number(e.target.value))} className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs" />
+          </label>
+          <label className="block space-y-1 text-xs">
+            <span className="font-semibold text-ink-muted">Target Audience</span>
+            <select value={targetAudience} onChange={(e) => setTargetAudience(e.target.value as 'ALL' | 'GUESTS' | 'SIGNED_IN')} className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-xs">
+              <option value="ALL">All Visitors</option>
+              <option value="GUESTS">Guests Only</option>
+              <option value="SIGNED_IN">Signed-In Users Only</option>
+            </select>
+          </label>
+          <label className="block space-y-1 text-xs">
+            <span className="font-semibold text-ink-muted">Expires At (optional)</span>
+            <input type="datetime-local" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs" />
           </label>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">

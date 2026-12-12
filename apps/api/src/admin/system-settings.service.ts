@@ -859,6 +859,11 @@ export class SystemSettingsService {
     actorId: string,
     ipAddress?: string,
   ): Promise<TwoFaPolicy> {
+    if (process.env.NODE_ENV === 'production' && !next.enforceForAllAdmins) {
+      throw new BadRequestException(
+        'Admin 2FA policy cannot be weakened in production. Use environment break-glass controls only if authorized.',
+      );
+    }
     await this.prisma.cmsPage.upsert({
       where: { slug: TWOFA_POLICY_CMS_SLUG },
       create: { slug: TWOFA_POLICY_CMS_SLUG, title: 'Admin 2FA Policy', bodyMd: JSON.stringify(next), status: 'PUBLISHED' },

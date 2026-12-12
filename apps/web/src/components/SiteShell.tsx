@@ -56,11 +56,18 @@ export function SiteShell({
   readonly tools?: readonly ToolMetadata[];
 }) {
   const [dismissedIds, setDismissedIds] = React.useState<string[]>([]);
+  const [isSignedIn, setIsSignedIn] = React.useState<boolean | null>(null);
   const [locale, setLocale] = React.useState<string>(languages.defaultLocale || 'en');
-  const activeAnnouncement = announcements.find((a) => !dismissedIds.includes(a.id));
+  const activeAnnouncement = announcements.find((a) => {
+    if (dismissedIds.includes(a.id)) return false;
+    if (a.targetAudience === 'SIGNED_IN' && isSignedIn !== true) return false;
+    if (a.targetAudience === 'GUESTS' && isSignedIn === true) return false;
+    return true;
+  });
 
   React.useEffect(() => {
     try {
+      setIsSignedIn(document.cookie.includes('ts_wb_hint='));
       const saved = window.localStorage.getItem('ts-locale');
       if (saved && languages.enabledLocales.includes(saved)) {
         setLocale(saved);
@@ -73,8 +80,13 @@ export function SiteShell({
       // Ignore storage errors
     }
 
+    const reported = new Set<string>();
     const onWinError = (event: ErrorEvent) => {
-      if (!event.message) return;
+      if (!event.message || reported.size >= 5) return;
+      if (event.message.includes('client-error')) return;
+      const key = `${event.message}:${window.location.pathname}`;
+      if (reported.has(key)) return;
+      reported.add(key);
       const apiBase =
         process.env.NEXT_PUBLIC_API_URL ??
         (window.location.hostname !== 'localhost' ? '/api/v1' : 'http://localhost:4000/api/v1');

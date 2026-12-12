@@ -20,7 +20,12 @@ export class AdminService {
     @Optional() private readonly settings?: SystemSettingsService,
   ) {}
 
-  async getOverview() {
+  async getOverview(daysRaw = 7) {
+    const days = daysRaw === 14 ? 14 : daysRaw === 30 ? 30 : 7;
+    const since = new Date();
+    since.setUTCHours(0, 0, 0, 0);
+    since.setUTCDate(since.getUTCDate() - (days - 1));
+
     const [
       userCount,
       adminCount,
@@ -33,6 +38,8 @@ export class AdminService {
       redirectCount,
       storedFileAgg,
       activeSubCount,
+      recentExecDates,
+      recentUserDates,
     ] = await Promise.all([
       this.prisma.user.count(),
       this.prisma.adminUser.count(),
@@ -52,7 +59,32 @@ export class AdminService {
       this.prisma.redirect.count({ where: { isActive: true } }),
       this.prisma.storedFile.aggregate({ _count: { id: true }, _sum: { sizeBytes: true } }),
       this.prisma.subscription.count({ where: { status: 'ACTIVE' } }),
+      this.prisma.toolExecution.findMany({
+        where: { createdAt: { gte: since } },
+        select: { createdAt: true },
+      }),
+      this.prisma.user.findMany({
+        where: { createdAt: { gte: since } },
+        select: { createdAt: true },
+      }),
     ]);
+
+    const bucketMap = new Map<string, { date: string; executions: number; users: number }>();
+    for (let i = 0; i < days; i++) {
+      const d = new Date(since);
+      d.setUTCDate(since.getUTCDate() + i);
+      const key = d.toISOString().slice(0, 10);
+      bucketMap.set(key, { date: key, executions: 0, users: 0 });
+    }
+    for (const row of recentExecDates) {
+      const b = bucketMap.get(row.createdAt.toISOString().slice(0, 10));
+      if (b) b.executions += 1;
+    }
+    for (const row of recentUserDates) {
+      const b = bucketMap.get(row.createdAt.toISOString().slice(0, 10));
+      if (b) b.users += 1;
+    }
+    const series = Array.from(bucketMap.values());
 
     const indexableCategories = categories.filter(
       (c) => c.isActive && c._count.tools >= c.minToolsToShow,
@@ -81,6 +113,8 @@ export class AdminService {
       cmsPages: cmsPageCount,
       activeRedirects: redirectCount,
       activeSubscriptions: activeSubCount,
+      days,
+      series,
       storage: {
         configured: r2.configured,
         bucket: r2.bucket,

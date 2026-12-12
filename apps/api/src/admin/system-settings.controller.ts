@@ -11,6 +11,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { randomUUID } from 'node:crypto';
 import {
   AdminAuthGuard,
   type AuthenticatedRequest,
@@ -32,6 +35,12 @@ import { PrismaService } from '../prisma/prisma.service.js';
 
 const TestEmailSchema = z.object({
   toEmail: z.string().trim().email().max(254),
+});
+
+const BrandingAssetUploadSchema = z.object({
+  kind: z.enum(['logo', 'favicon']),
+  contentType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'image/x-icon']),
+  sizeBytes: z.number().int().min(1).max(2 * 1024 * 1024),
 });
 
 const SetVaultKeySchema = z.object({
@@ -149,6 +158,42 @@ export class SystemSettingsController {
     return this.settings.rollbackBranding(req.principal!.userId, req.ip);
   }
 
+  @Post('branding/asset')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
+  @RequirePermissions('configure')
+  async createBrandingAssetUpload(@Body() body: unknown) {
+    const parsed = BrandingAssetUploadSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const r2 = await this.settings.getR2ConfigStatus();
+    if (!r2.configured || !r2.endpoint || !r2.bucket || !r2.accessKeyId || !r2.secretAccessKey) {
+      throw new BadRequestException('Configure R2 storage credentials in the API Keys Vault before uploading branding assets.');
+    }
+    const extMap: Record<string, string> = {
+      'image/png': 'png',
+      'image/jpeg': 'jpg',
+      'image/webp': 'webp',
+      'image/svg+xml': 'svg',
+      'image/x-icon': 'ico',
+    };
+    const key = `branding/${parsed.data.kind}-${randomUUID()}.${extMap[parsed.data.contentType] ?? 'png'}`;
+    const client = new S3Client({
+      region: 'auto',
+      endpoint: r2.endpoint,
+      credentials: { accessKeyId: r2.accessKeyId, secretAccessKey: r2.secretAccessKey },
+    });
+    const uploadUrl = await getSignedUrl(
+      client,
+      new PutObjectCommand({
+        Bucket: r2.bucket,
+        Key: key,
+        ContentType: parsed.data.contentType,
+        ContentLength: parsed.data.sizeBytes,
+      }),
+      { expiresIn: 300 },
+    );
+    return { uploadUrl, key, expiresInSeconds: 300 };
+  }
+
   @Get('ai-governance')
   @RequirePermissions('view')
   getAiGovernance() {
@@ -199,6 +244,20 @@ export class SystemSettingsController {
   async sendTestEmail(@Body() body: unknown) {
     const parsed = TestEmailSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const cfg = await this.settings.getEmailConfig();
+    if (cfg.provider === 'smtp') {
+      const errorMsg = 'SMTP transport is not installed in this deployment; switch provider to Resend and configure RESEND_API_KEY in Vault.';
+      await this.prisma.deliveryLog.create({
+        data: {
+          channel: 'EMAIL',
+          recipient: parsed.data.toEmail,
+          subject: 'Tool Sphere Admin — Test Email',
+          status: 'FAILED',
+          error: errorMsg,
+        },
+      });
+      return { ok: false, error: errorMsg };
+    }
     try {
       const sent = await this.email.send({
         to: parsed.data.toEmail,

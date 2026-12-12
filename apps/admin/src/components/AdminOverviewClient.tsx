@@ -17,6 +17,8 @@ interface OverviewStats {
   readonly cmsPages: number;
   readonly activeRedirects: number;
   readonly activeSubscriptions: number;
+  readonly days?: number;
+  readonly series?: ReadonlyArray<{ readonly date: string; readonly executions: number; readonly users: number }>;
   readonly storage: {
     readonly configured: boolean;
     readonly bucket: string | null;
@@ -48,18 +50,19 @@ const QUICK_ACTIONS = [
 
 export function AdminOverviewClient() {
   const [stats, setStats] = useState<OverviewStats | null>(null);
+  const [days, setDays] = useState<7 | 14 | 30>(7);
   const [logs, setLogs] = useState<AuditLogRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [unauth, setUnauth] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (rangeDays: 7 | 14 | 30 = days) => {
     setLoading(true);
     setError(null);
     setUnauth(false);
     try {
       const [overviewData, auditData] = await Promise.all([
-        adminFetch<OverviewStats>('/admin/overview'),
+        adminFetch<OverviewStats>(`/admin/overview?days=${rangeDays}`),
         adminFetch<{ logs?: AuditLogRow[] }>('/audit/logs?limit=8').catch(() => ({ logs: [] })),
       ]);
       setStats(overviewData);
@@ -73,11 +76,11 @@ export function AdminOverviewClient() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [days]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void load(days);
+  }, [load, days]);
 
   if (unauth) {
     return (
@@ -146,10 +149,55 @@ export function AdminOverviewClient() {
             {stats.storage.configured ? `R2: ${stats.storage.bucket}` : 'R2 Not Configured'}
           </Badge>
         </div>
-        <Button size="sm" variant="secondary" onClick={() => void load()}>
-          Refresh Telemetry
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {([7, 14, 30] as const).map((d) => (
+            <button
+              key={d}
+              type="button"
+              onClick={() => setDays(d)}
+              className={`cursor-pointer rounded-md px-2.5 py-1 font-mono text-xs font-semibold ${
+                days === d ? 'bg-[#2563EB] text-white' : 'border border-hairline bg-surface text-ink-muted hover:text-ink-primary'
+              }`}
+            >
+              {d}d
+            </button>
+          ))}
+          <Button size="sm" variant="secondary" onClick={() => void load(days)}>
+            Refresh Telemetry
+          </Button>
+        </div>
       </div>
+
+      {stats.series && stats.series.length > 0 ? (
+        <div className="rounded-2xl border border-hairline bg-surface p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-sm font-bold text-ink-primary">
+              Historical Activity (Last {days} Days — Live PostgreSQL)
+            </h2>
+            <span className="font-mono text-[11px] text-ink-muted">Executions (blue) · New Users (teal)</span>
+          </div>
+          <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${stats.series.length}, minmax(0, 1fr))` }}>
+            {(() => {
+              const maxVal = Math.max(1, ...stats.series!.map((p) => Math.max(p.executions, p.users)));
+              return stats.series!.map((pt) => (
+                <div key={pt.date} className="flex flex-col items-center gap-1" title={`${pt.date}: ${pt.executions} execs, ${pt.users} users`}>
+                  <div className="flex h-24 w-full items-end justify-center gap-0.5 rounded bg-inset/60 p-1">
+                    <div
+                      className="w-1/2 rounded-t bg-[#2563EB]"
+                      style={{ height: `${Math.max(4, Math.round((pt.executions / maxVal) * 100))}%` }}
+                    />
+                    <div
+                      className="w-1/2 rounded-t bg-teal-500"
+                      style={{ height: `${Math.max(4, Math.round((pt.users / maxVal) * 100))}%` }}
+                    />
+                  </div>
+                  <span className="hidden font-mono text-[9px] text-ink-muted sm:block">{pt.date.slice(5)}</span>
+                </div>
+              ));
+            })()}
+          </div>
+        </div>
+      ) : null}
 
       {/* Primary KPI Row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

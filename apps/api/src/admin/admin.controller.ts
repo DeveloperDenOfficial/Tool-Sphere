@@ -174,8 +174,9 @@ export class AdminController {
 
   @Get('overview')
   @RequirePermissions('view')
-  overview() {
-    return this.admin.getOverview();
+  overview(@Query('days') daysRaw?: string) {
+    const days = daysRaw ? Number.parseInt(daysRaw, 10) : 7;
+    return this.admin.getOverview(Number.isFinite(days) ? days : 7);
   }
 
   @Get('tools')

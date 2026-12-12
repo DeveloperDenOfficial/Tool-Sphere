@@ -40,6 +40,7 @@ export class ToolRegistryController {
           linkUrl: true,
           linkLabel: true,
           type: true,
+          targetAudience: true,
           isDismissible: true,
         },
       }),

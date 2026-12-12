@@ -73,6 +73,7 @@ export interface PublicAnnouncement {
   readonly linkUrl: string | null;
   readonly linkLabel: string | null;
   readonly type: string;
+  readonly targetAudience?: 'ALL' | 'GUESTS' | 'SIGNED_IN';
   readonly isDismissible: boolean;
 }
 
