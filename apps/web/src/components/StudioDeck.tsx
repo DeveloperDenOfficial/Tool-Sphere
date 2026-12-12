@@ -1,7 +1,7 @@
 'use client';
 
 import type { CategorySeed } from '@toolsphere/tools';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_HOMEPAGE_HERO, type HomepageHeroConfig } from '@/lib/homepageHero';
 import { StudioLiveSvg } from './LiveToolSvg';
 
@@ -32,10 +32,7 @@ export function StudioDeck({
   onExploreCategory,
   heroConfig = DEFAULT_HOMEPAGE_HERO,
 }: StudioDeckProps) {
-  const deckItems = useMemo(() => {
-    const active = categories.filter((c) => (countByCategory.get(c.slug) ?? 0) > 0);
-    return active.length > 0 ? active : categories;
-  }, [categories, countByCategory]);
+  const deckItems = categories;
 
   const count = deckItems.length;
   const [activeIndex, setActiveIndex] = useState(() => (count > 2 ? 2 : 0));
@@ -136,7 +133,18 @@ export function StudioDeck({
   };
 
   const alignLeft = heroConfig.textAlign === 'left' || heroConfig.layout === 'left';
-  const spreadPx = viewportWidth < 900 ? 116 : viewportWidth < 1024 ? 140 : 178;
+  const spreadPx =
+    count > 6
+      ? viewportWidth < 900
+        ? 78
+        : viewportWidth < 1024
+          ? 96
+          : 118
+      : viewportWidth < 900
+        ? 116
+        : viewportWidth < 1024
+          ? 140
+          : 178;
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowRight') {
@@ -282,14 +290,14 @@ export function StudioDeck({
             const grad = DECK_GRADIENTS[index % DECK_GRADIENTS.length]!;
 
             const translateX = delta * spreadPx;
-            const translateZ = isActive ? 48 : -abs * 110;
-            const baseRotateY = delta * -10;
+            const translateZ = isActive ? 48 : -abs * 88;
+            const baseRotateY = delta * -8;
             const rotateY = isActive ? baseRotateY + pointerTilt.ry : baseRotateY;
             const rotateX = isActive ? pointerTilt.rx : 0;
-            const rotateZ = delta * 5;
-            const scale = isActive ? 1.04 : abs === 1 ? 0.84 : 0.70;
-            const isHidden = abs > 2;
-            const cardOpacity = isHidden ? 0 : isActive ? 1 : abs === 1 ? 0.74 : 0.42;
+            const rotateZ = delta * 3.5;
+            const scale = isActive ? 1.04 : abs === 1 ? 0.86 : abs === 2 ? 0.72 : abs === 3 ? 0.58 : 0.48;
+            const isHidden = false;
+            const cardOpacity = isActive ? 1 : abs === 1 ? 0.86 : abs === 2 ? 0.68 : abs === 3 ? 0.48 : 0.34;
 
             return (
               <button
@@ -400,7 +408,7 @@ export function StudioDeck({
             </div>
 
             <span className="hidden pr-1 font-mono text-[11px] font-semibold text-ink-muted sm:inline">
-              0{activeIndex + 1} / 0{count}
+              {String(activeIndex + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
             </span>
 
             <button
