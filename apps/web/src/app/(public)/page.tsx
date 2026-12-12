@@ -2,7 +2,7 @@ import { LAUNCH_CATEGORIES, LAUNCH_TOOL_METADATA } from '@toolsphere/tools';
 import { SearchIndex } from '@/components/SearchIndex';
 import { fetchPublishedHomepageHero } from '@/lib/homepageHero';
 
-export const revalidate = 30;
+export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
   const heroConfig = await fetchPublishedHomepageHero();

@@ -30,7 +30,7 @@ export async function fetchPublishedHomepageHero(): Promise<HomepageHeroConfig> 
     : `${base}/api/v1/public/homepage-hero`;
 
   try {
-    const res = await fetch(endpoint, { next: { revalidate: 30 } });
+    const res = await fetch(endpoint, { cache: 'no-store' });
     if (!res.ok) return DEFAULT_HOMEPAGE_HERO;
     const raw = (await res.json()) as Partial<HomepageHeroConfig>;
     return {
