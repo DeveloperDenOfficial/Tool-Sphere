@@ -4,7 +4,11 @@ import { Badge, Button, Notice } from '@toolsphere/ui';
 import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ??
+  (typeof window !== 'undefined' && window.location.hostname !== 'localhost'
+    ? '/api/v1'
+    : 'http://localhost:4000/api/v1');
 
 interface Principal {
   readonly userId: string;
