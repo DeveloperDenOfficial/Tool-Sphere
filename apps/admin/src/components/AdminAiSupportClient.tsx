@@ -41,11 +41,26 @@ interface VaultSummary {
   readonly keys: ReadonlyArray<{ key: string; configured: boolean; source: string }>;
 }
 
+interface AiGovVariant {
+  defaultModel: string;
+  systemPreamble: string;
+  maxPromptChars: number;
+}
+
+interface AiGovState {
+  draft: AiGovVariant;
+  published: AiGovVariant;
+  previousPublished: AiGovVariant | null;
+  updatedAt: string | null;
+}
+
 export function AdminAiSupportClient() {
   const [overview, setOverview] = useState<AiOverview | null>(null);
   const [aiEnabled, setAiEnabled] = useState(true);
   const [geminiConfigured, setGeminiConfigured] = useState(false);
   const [varsSnapshot, setVarsSnapshot] = useState<PlatformVars | null>(null);
+  const [gov, setGov] = useState<AiGovState | null>(null);
+  const [govBusy, setGovBusy] = useState(false);
   const [grantEmail, setGrantEmail] = useState('');
   const [grantAmount, setGrantAmount] = useState(25);
   const [grantReason, setGrantReason] = useState('Support courtesy credit grant');
@@ -57,14 +72,16 @@ export function AdminAiSupportClient() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [ov, vars, vault] = await Promise.all([
+      const [ov, vars, vault, govRes] = await Promise.all([
         adminFetch<AiOverview>('/admin/ai/overview'),
         adminFetch<PlatformVars>('/admin/settings/variables'),
         adminFetch<VaultSummary>('/admin/settings/vault').catch(() => ({ keys: [] })),
+        adminFetch<AiGovState>('/admin/settings/ai-governance').catch(() => null),
       ]);
       setOverview(ov);
       setVarsSnapshot(vars);
       setAiEnabled(Boolean(vars.enableAiTools));
+      if (govRes) setGov(govRes);
       const gemini = vault.keys.find((k) => k.key === 'GEMINI_API_KEY');
       setGeminiConfigured(Boolean(gemini?.configured));
     } catch (err) {
@@ -292,6 +309,122 @@ export function AdminAiSupportClient() {
           onPageChange={runsPage.setPage}
         />
       </div>
+
+      {gov ? (
+        <div className="space-y-4 rounded-xl border border-hairline bg-surface p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-sm font-bold">AI Prompt &amp; Model Governance</h2>
+              <p className="text-xs text-ink-muted">
+                Published model: <code className="font-mono">{gov.published.defaultModel}</code> · Max prompt: {gov.published.maxPromptChars} chars
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={govBusy}
+                onClick={async () => {
+                  setGovBusy(true);
+                  try {
+                    const next = await adminFetch<AiGovState>('/admin/settings/ai-governance/draft', {
+                      method: 'PUT',
+                      body: JSON.stringify(gov.draft),
+                    });
+                    setGov(next);
+                    pushAdminToast('success', 'AI governance draft saved.');
+                  } catch (err) {
+                    pushAdminToast('error', err instanceof Error ? err.message : 'Failed to save draft.');
+                  } finally {
+                    setGovBusy(false);
+                  }
+                }}
+              >
+                Save Draft
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={govBusy}
+                onClick={async () => {
+                  setGovBusy(true);
+                  try {
+                    await adminFetch('/admin/settings/ai-governance/draft', {
+                      method: 'PUT',
+                      body: JSON.stringify(gov.draft),
+                    });
+                    const next = await adminFetch<AiGovState>('/admin/settings/ai-governance/publish', {
+                      method: 'POST',
+                    });
+                    setGov(next);
+                    pushAdminToast('success', 'AI governance published to runtime.');
+                  } catch (err) {
+                    pushAdminToast('error', err instanceof Error ? err.message : 'Publish failed.');
+                  } finally {
+                    setGovBusy(false);
+                  }
+                }}
+              >
+                Publish Live
+              </Button>
+              {gov.previousPublished ? (
+                <Button
+                  size="sm"
+                  disabled={govBusy}
+                  onClick={async () => {
+                    setGovBusy(true);
+                    try {
+                      const next = await adminFetch<AiGovState>('/admin/settings/ai-governance/rollback', {
+                        method: 'POST',
+                      });
+                      setGov(next);
+                      pushAdminToast('success', 'Rolled back AI governance.');
+                    } catch (err) {
+                      pushAdminToast('error', err instanceof Error ? err.message : 'Rollback failed.');
+                    } finally {
+                      setGovBusy(false);
+                    }
+                  }}
+                >
+                  Rollback
+                </Button>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-ink-muted">Default Gemini Model</span>
+              <input
+                type="text"
+                value={gov.draft.defaultModel}
+                onChange={(e) => setGov({ ...gov, draft: { ...gov.draft, defaultModel: e.target.value } })}
+                className="w-full rounded-md border border-hairline bg-inset px-3 py-1.5 font-mono text-xs"
+              />
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-ink-muted">Max Prompt Characters</span>
+              <input
+                type="number"
+                min={500}
+                max={32000}
+                value={gov.draft.maxPromptChars}
+                onChange={(e) => setGov({ ...gov, draft: { ...gov.draft, maxPromptChars: Number(e.target.value) } })}
+                className="w-full rounded-md border border-hairline bg-inset px-3 py-1.5 font-mono text-xs"
+              />
+            </label>
+          </div>
+          <label className="block space-y-1 text-xs">
+            <span className="font-semibold text-ink-muted">Global System Preamble</span>
+            <textarea
+              rows={2}
+              value={gov.draft.systemPreamble}
+              onChange={(e) => setGov({ ...gov, draft: { ...gov.draft, systemPreamble: e.target.value } })}
+              className="w-full rounded-md border border-hairline bg-inset px-3 py-1.5 text-xs"
+            />
+          </label>
+        </div>
+      ) : null}
     </div>
   );
 }

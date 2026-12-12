@@ -911,4 +911,201 @@ export class AdminService {
 
     return { email: normalizedEmail, workspaceId: workspace.id, ...result };
   }
+
+  async getTicketThread(ticketId: string) {
+    const ticket = await this.prisma.supportTicket.findUnique({
+      where: { id: ticketId },
+      include: {
+        messages: { orderBy: { createdAt: 'asc' } },
+      },
+    });
+    if (!ticket) throw new NotFoundException('Support ticket not found.');
+    return ticket;
+  }
+
+  async replyToTicket(
+    ticketId: string,
+    body: string,
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    const ticket = await this.prisma.supportTicket.findUnique({ where: { id: ticketId } });
+    if (!ticket) throw new NotFoundException('Support ticket not found.');
+
+    const msg = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.supportMessage.create({
+        data: {
+          ticketId,
+          senderRole: 'ADMIN',
+          senderId: actorId,
+          body: body.trim(),
+        },
+      });
+      if (ticket.status === 'OPEN') {
+        await tx.supportTicket.update({
+          where: { id: ticketId },
+          data: { status: 'IN_PROGRESS' },
+        });
+      }
+      return created;
+    });
+
+    await this.audit.record({
+      actorId,
+      action: 'admin.ticket_replied',
+      entityType: 'support_ticket',
+      entityId: ticketId,
+      ipAddress: ipAddress ?? null,
+    });
+    return msg;
+  }
+
+  async listIncidents(params?: { page?: number; pageSize?: number; status?: string }) {
+    const page = Math.max(1, params?.page ?? 1);
+    const pageSize = Math.min(Math.max(1, params?.pageSize ?? 10), 50);
+    const where: Prisma.MonitoringIncidentWhereInput =
+      params?.status && params.status !== 'ALL' ? { status: params.status } : {};
+    const [incidents, total] = await Promise.all([
+      this.prisma.monitoringIncident.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.monitoringIncident.count({ where }),
+    ]);
+    return { incidents, total, page, pageSize };
+  }
+
+  async createIncident(
+    data: { severity: string; source: string; title: string; details?: string },
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    const created = await this.prisma.monitoringIncident.create({
+      data: {
+        severity: data.severity,
+        source: data.source.trim(),
+        title: data.title.trim(),
+        ...(data.details ? { details: data.details.trim() } : {}),
+        status: 'OPEN',
+      },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'admin.incident_created',
+      entityType: 'monitoring_incident',
+      entityId: created.id,
+      metadata: { severity: data.severity, source: data.source },
+      ipAddress: ipAddress ?? null,
+    });
+    return created;
+  }
+
+  async updateIncidentStatus(
+    id: string,
+    status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED',
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    const updated = await this.prisma.monitoringIncident.update({
+      where: { id },
+      data: {
+        status,
+        resolvedAt: status === 'RESOLVED' ? new Date() : null,
+      },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'admin.incident_updated',
+      entityType: 'monitoring_incident',
+      entityId: id,
+      metadata: { status },
+      ipAddress: ipAddress ?? null,
+    });
+    return updated;
+  }
+
+  async updateToolSeo(
+    id: string,
+    data: { metaTitle?: string; metaDescription?: string; noIndex?: boolean },
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    const updated = await this.prisma.tool.update({
+      where: { id },
+      data: { seoJson: data as Prisma.InputJsonValue },
+      select: { id: true, slug: true, name: true, seoJson: true },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'admin.tool_seo_updated',
+      entityType: 'tool',
+      entityId: id,
+      metadata: data as Prisma.InputJsonValue,
+      ipAddress: ipAddress ?? null,
+    });
+    return updated;
+  }
+
+  async runSeoAudit() {
+    const [tools, categories] = await Promise.all([
+      this.prisma.tool.findMany({
+        where: { status: 'LIVE' },
+        select: { id: true, slug: true, name: true, shortDescription: true, seoJson: true },
+      }),
+      this.prisma.category.findMany({
+        where: { isActive: true },
+        select: {
+          slug: true,
+          name: true,
+          minToolsToShow: true,
+          _count: { select: { tools: { where: { tool: { status: 'LIVE' } } } } },
+        },
+      }),
+    ]);
+
+    const issues: Array<{ type: 'ERROR' | 'WARN'; target: string; message: string }> = [];
+    const seenTitles = new Map<string, string>();
+
+    for (const t of tools) {
+      const seo = (t.seoJson ?? {}) as { metaTitle?: string; metaDescription?: string; noIndex?: boolean };
+      const title = (seo.metaTitle || t.name).trim().toLowerCase();
+      if (seenTitles.has(title)) {
+        issues.push({
+          type: 'ERROR',
+          target: `/tools/${t.slug}`,
+          message: `Duplicate title '${seo.metaTitle || t.name}' (also used by /tools/${seenTitles.get(title)}).`,
+        });
+      } else {
+        seenTitles.set(title, t.slug);
+      }
+      const desc = (seo.metaDescription || t.shortDescription || '').trim();
+      if (desc.length < 25) {
+        issues.push({
+          type: 'WARN',
+          target: `/tools/${t.slug}`,
+          message: `Meta description is very short (${desc.length} chars). Aim for 50-155 chars.`,
+        });
+      }
+    }
+
+    for (const c of categories) {
+      if (c._count.tools < c.minToolsToShow) {
+        issues.push({
+          type: 'WARN',
+          target: `/category/${c.slug}`,
+          message: `Category '${c.name}' has ${c._count.tools} live tools (below minToolsToShow=${c.minToolsToShow}, noindex).`,
+        });
+      }
+    }
+
+    return {
+      auditedAt: new Date().toISOString(),
+      liveTools: tools.length,
+      activeCategories: categories.length,
+      issueCount: issues.length,
+      issues,
+    };
+  }
 }

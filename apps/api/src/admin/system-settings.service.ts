@@ -8,6 +8,28 @@ const VARS_CMS_SLUG = '__system_variables__';
 const VAULT_CMS_SLUG = '__api_keys_vault__';
 const SEO_CMS_SLUG = '__seo_config__';
 const BRANDING_CMS_SLUG = '__branding_config__';
+const AI_GOV_CMS_SLUG = '__ai_governance__';
+
+export const AiGovVariantSchema = z.object({
+  defaultModel: z.string().trim().min(3).max(80),
+  systemPreamble: z.string().trim().max(2000),
+  maxPromptChars: z.number().int().min(500).max(32000),
+});
+
+export type AiGovVariant = z.infer<typeof AiGovVariantSchema>;
+
+export interface AiGovernanceState {
+  readonly draft: AiGovVariant;
+  readonly published: AiGovVariant;
+  readonly previousPublished: AiGovVariant | null;
+  readonly updatedAt: string | null;
+}
+
+export const DEFAULT_AI_GOV_VARIANT: AiGovVariant = {
+  defaultModel: 'gemini-2.5-flash',
+  systemPreamble: 'You are a concise, accurate utility assistant inside Tool Sphere. Return clean output without filler.',
+  maxPromptChars: 16000,
+};
 
 export const BrandingConfigSchema = z.object({
   brandName: z.string().trim().min(2).max(60),
@@ -367,5 +389,186 @@ export class SystemSettingsService {
       ...(ipAddress ? { ipAddress } : {}),
     });
     return next;
+  }
+
+  async testVaultKey(
+    keyName: string,
+    actorId: string,
+    ipAddress?: string,
+  ): Promise<{ readonly ok: boolean; readonly key: string; readonly message: string; readonly latencyMs: number }> {
+    if (!ALLOWED_VAULT_KEYS.has(keyName)) {
+      throw new BadRequestException(`Unsupported vault key '${keyName}'.`);
+    }
+    const val = await this.getDecryptedSecret(keyName);
+    if (!val) {
+      return { ok: false, key: keyName, message: 'Credential is not configured in Vault or environment.', latencyMs: 0 };
+    }
+    const t0 = Date.now();
+    let ok = false;
+    let message = 'Connection check failed.';
+
+    try {
+      if (keyName === 'GEMINI_API_KEY') {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=${encodeURIComponent(val)}`,
+          { signal: AbortSignal.timeout(5000) },
+        );
+        ok = res.ok;
+        message = res.ok ? 'Gemini API reachable and key accepted.' : `Gemini API returned HTTP ${res.status}.`;
+      } else if (keyName === 'RESEND_API_KEY') {
+        const res = await fetch('https://api.resend.com/domains', {
+          headers: { Authorization: `Bearer ${val}` },
+          signal: AbortSignal.timeout(5000),
+        });
+        ok = res.ok;
+        message = res.ok ? 'Resend API reachable and key accepted.' : `Resend API returned HTTP ${res.status}.`;
+      } else if (keyName === 'PADDLE_API_KEY') {
+        const res = await fetch('https://api.paddle.com/prices?per_page=1', {
+          headers: { Authorization: `Bearer ${val}` },
+          signal: AbortSignal.timeout(5000),
+        });
+        ok = res.ok;
+        message = res.ok ? 'Paddle API reachable and key accepted.' : `Paddle API returned HTTP ${res.status}.`;
+      } else if (keyName === 'TURNSTILE_SECRET_KEY') {
+        const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ secret: val, response: 'probe-token' }),
+          signal: AbortSignal.timeout(5000),
+        });
+        const json = (await res.json().catch(() => ({}))) as { 'error-codes'?: string[] };
+        const codes = json['error-codes'] ?? [];
+        ok = res.ok && !codes.includes('invalid-input-secret');
+        message = ok ? 'Turnstile secret accepted by Cloudflare.' : `Turnstile check failed (${codes.join(', ') || res.status}).`;
+      } else if (keyName.startsWith('R2_')) {
+        const endpoint = await this.getDecryptedSecret('R2_ENDPOINT');
+        const bucket = await this.getDecryptedSecret('R2_BUCKET');
+        const access = await this.getDecryptedSecret('R2_ACCESS_KEY_ID');
+        const secret = await this.getDecryptedSecret('R2_SECRET_ACCESS_KEY');
+        if (!endpoint || !bucket || !access || !secret) {
+          ok = false;
+          message = 'All 4 R2 keys (ENDPOINT, BUCKET, ACCESS_KEY_ID, SECRET_ACCESS_KEY) must be configured.';
+        } else {
+          const parsedUrl = new URL(endpoint);
+          ok = parsedUrl.protocol === 'https:';
+          message = ok ? `R2 configuration valid for bucket '${bucket}'.` : 'R2_ENDPOINT must use HTTPS.';
+        }
+      } else {
+        ok = val.length >= 8;
+        message = ok ? 'Secret is present and non-empty.' : 'Secret value looks too short.';
+      }
+    } catch (err) {
+      ok = false;
+      message = err instanceof Error ? err.message : 'Network error during provider test.';
+    }
+
+    const latencyMs = Date.now() - t0;
+    await this.audit.record({
+      actorId,
+      action: 'settings.vault_key.tested',
+      entityType: 'vault_key',
+      entityId: keyName,
+      metadata: { ok, latencyMs },
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+
+    return { ok, key: keyName, message, latencyMs };
+  }
+
+  async getAiGovernance(): Promise<AiGovernanceState> {
+    const row = await this.prisma.cmsPage.findUnique({ where: { slug: AI_GOV_CMS_SLUG } });
+    const fallback: AiGovernanceState = {
+      draft: DEFAULT_AI_GOV_VARIANT,
+      published: DEFAULT_AI_GOV_VARIANT,
+      previousPublished: null,
+      updatedAt: null,
+    };
+    if (!row) return fallback;
+    try {
+      const parsed = JSON.parse(row.bodyMd) as Partial<AiGovernanceState>;
+      const draftRes = AiGovVariantSchema.safeParse(parsed.draft);
+      const pubRes = AiGovVariantSchema.safeParse(parsed.published);
+      const prevRes = parsed.previousPublished ? AiGovVariantSchema.safeParse(parsed.previousPublished) : null;
+      return {
+        draft: draftRes.success ? draftRes.data : DEFAULT_AI_GOV_VARIANT,
+        published: pubRes.success ? pubRes.data : DEFAULT_AI_GOV_VARIANT,
+        previousPublished: prevRes?.success ? prevRes.data : null,
+        updatedAt: row.updatedAt.toISOString(),
+      };
+    } catch {
+      return fallback;
+    }
+  }
+
+  async saveAiGovernanceDraft(
+    draft: AiGovVariant,
+    actorId: string,
+    ipAddress?: string,
+  ): Promise<AiGovernanceState> {
+    const current = await this.getAiGovernance();
+    const next: AiGovernanceState = { ...current, draft };
+    await this.prisma.cmsPage.upsert({
+      where: { slug: AI_GOV_CMS_SLUG },
+      create: { slug: AI_GOV_CMS_SLUG, title: 'AI Governance', bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+      update: { bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'settings.ai_gov_draft_saved',
+      entityType: 'system_settings',
+      entityId: AI_GOV_CMS_SLUG,
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+    return this.getAiGovernance();
+  }
+
+  async publishAiGovernance(actorId: string, ipAddress?: string): Promise<AiGovernanceState> {
+    const current = await this.getAiGovernance();
+    const next: AiGovernanceState = {
+      draft: current.draft,
+      published: current.draft,
+      previousPublished: current.published,
+      updatedAt: new Date().toISOString(),
+    };
+    await this.prisma.cmsPage.upsert({
+      where: { slug: AI_GOV_CMS_SLUG },
+      create: { slug: AI_GOV_CMS_SLUG, title: 'AI Governance', bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+      update: { bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'settings.ai_gov_published',
+      entityType: 'system_settings',
+      entityId: AI_GOV_CMS_SLUG,
+      metadata: { model: next.published.defaultModel },
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+    return this.getAiGovernance();
+  }
+
+  async rollbackAiGovernance(actorId: string, ipAddress?: string): Promise<AiGovernanceState> {
+    const current = await this.getAiGovernance();
+    if (!current.previousPublished) {
+      throw new BadRequestException('No previous published AI governance version to roll back to.');
+    }
+    const next: AiGovernanceState = {
+      draft: current.previousPublished,
+      published: current.previousPublished,
+      previousPublished: current.published,
+      updatedAt: new Date().toISOString(),
+    };
+    await this.prisma.cmsPage.upsert({
+      where: { slug: AI_GOV_CMS_SLUG },
+      create: { slug: AI_GOV_CMS_SLUG, title: 'AI Governance', bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+      update: { bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'settings.ai_gov_rolled_back',
+      entityType: 'system_settings',
+      entityId: AI_GOV_CMS_SLUG,
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+    return this.getAiGovernance();
   }
 }

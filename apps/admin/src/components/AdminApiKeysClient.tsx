@@ -75,6 +75,21 @@ export function AdminApiKeysClient() {
     }
   }
 
+  async function testKey(keyName: string) {
+    setBusyKey(keyName);
+    try {
+      const res = await adminFetch<{ ok: boolean; message: string; latencyMs: number }>(
+        `/admin/settings/vault/${encodeURIComponent(keyName)}/test`,
+        { method: 'POST' },
+      );
+      pushAdminToast(res.ok ? 'success' : 'error', `${keyName}: ${res.message} (${res.latencyMs}ms)`);
+    } catch (err) {
+      pushAdminToast('error', err instanceof Error ? err.message : 'Connection test failed.');
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
   async function clearKey(row: VaultKeyRow) {
     setBusyKey(row.key);
     try {
@@ -159,6 +174,16 @@ export function AdminApiKeysClient() {
                     >
                       {busyKey === row.key ? 'Saving...' : 'Save'}
                     </Button>
+                    {row.configured ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={busyKey === row.key}
+                        onClick={() => void testKey(row.key)}
+                      >
+                        Test
+                      </Button>
+                    ) : null}
                     {row.source === 'vault' ? (
                       <Button
                         size="sm"

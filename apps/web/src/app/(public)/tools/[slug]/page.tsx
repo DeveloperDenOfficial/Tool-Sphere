@@ -22,8 +22,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const tool = catalog.tools.find((t) => t.slug === slug);
   if (!tool) return {};
   return {
-    title: tool.name,
-    description: tool.shortDescription,
+    title: tool.seoJson?.metaTitle?.trim() || tool.name,
+    description: tool.seoJson?.metaDescription?.trim() || tool.shortDescription,
+    ...(tool.seoJson?.noIndex ? { robots: { index: false, follow: true } } : {}),
     alternates: { canonical: `/tools/${tool.slug}` },
   };
 }

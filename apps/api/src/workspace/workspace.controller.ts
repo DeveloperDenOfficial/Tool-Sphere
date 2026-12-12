@@ -27,6 +27,15 @@ const CreateSavedItemSchema = z.object({
   isFavorite: z.boolean().optional(),
 });
 
+const CreateTicketSchema = z.object({
+  subject: z.string().trim().min(3).max(160),
+  message: z.string().trim().min(5).max(4000),
+});
+
+const UserTicketReplySchema = z.object({
+  body: z.string().trim().min(1).max(4000),
+});
+
 const CreateWorkspaceSchema = z.object({
   name: z.string().trim().min(2).max(80),
 });
@@ -138,5 +147,40 @@ export class WorkspaceController {
       ...(parsed.data.isFavorite !== undefined ? { isFavorite: parsed.data.isFavorite } : {}),
     });
     return { item };
+  }
+
+  @Get('support/tickets')
+  async listSupportTickets(@Req() req: AuthenticatedRequest) {
+    const tickets = await this.workspace.listUserSupportTickets(req.principal!.userId);
+    return { tickets };
+  }
+
+  @Post('support/tickets')
+  async createSupportTicket(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    const parsed = CreateTicketSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const ticket = await this.workspace.createUserSupportTicket({
+      userId: req.principal!.userId,
+      email: req.principal!.email,
+      subject: parsed.data.subject,
+      message: parsed.data.message,
+    });
+    return { ticket };
+  }
+
+  @Post('support/tickets/:id/reply')
+  async replySupportTicket(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+  ) {
+    const parsed = UserTicketReplySchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const message = await this.workspace.replyUserSupportTicket({
+      userId: req.principal!.userId,
+      ticketId: id,
+      body: parsed.data.body,
+    });
+    return { message };
   }
 }

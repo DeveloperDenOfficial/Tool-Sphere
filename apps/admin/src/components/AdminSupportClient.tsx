@@ -6,6 +6,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/adminApi';
 import { pushAdminToast } from './AdminToastHost';
 
+interface SupportMessageRow {
+  readonly id: string;
+  readonly senderRole: string;
+  readonly body: string;
+  readonly createdAt: string;
+}
+
 interface TicketRow {
   readonly id: string;
   readonly email: string;
@@ -13,12 +20,15 @@ interface TicketRow {
   readonly message: string;
   readonly status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
   readonly createdAt: string;
+  readonly messages?: readonly SupportMessageRow[];
 }
 
 export function AdminSupportClient() {
   const [tickets, setTickets] = useState<TicketRow[]>([]);
   const [filter, setFilter] = useState('ALL');
   const [selected, setSelected] = useState<TicketRow | null>(null);
+  const [replyText, setReplyText] = useState('');
+  const [replyBusy, setReplyBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [unauth, setUnauth] = useState(false);
@@ -46,6 +56,36 @@ export function AdminSupportClient() {
   useEffect(() => {
     void load(filter);
   }, [filter, load]);
+
+  async function openTicketThread(t: TicketRow) {
+    setSelected(t);
+    try {
+      const full = await adminFetch<TicketRow>(`/admin/tickets/${t.id}`);
+      setSelected(full);
+    } catch {
+      // Keep summary view if thread fetch fails
+    }
+  }
+
+  async function sendReply(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selected || !replyText.trim()) return;
+    setReplyBusy(true);
+    try {
+      await adminFetch(`/admin/tickets/${selected.id}/reply`, {
+        method: 'POST',
+        body: JSON.stringify({ body: replyText.trim() }),
+      });
+      setReplyText('');
+      pushAdminToast('success', 'Reply sent to ticket thread.');
+      await openTicketThread(selected);
+      await load(filter);
+    } catch (err) {
+      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to send reply.');
+    } finally {
+      setReplyBusy(false);
+    }
+  }
 
   async function updateStatus(id: string, status: TicketRow['status']) {
     try {
@@ -101,8 +141,8 @@ export function AdminSupportClient() {
                   <td className="px-4 py-3 font-mono text-xs">{t.email}</td>
                   <td className="px-4 py-3"><Badge tone={t.status === 'OPEN' ? 'signal' : 'teal'}>{t.status}</Badge></td>
                   <td className="flex flex-wrap items-center gap-2 px-4 py-3">
-                    <Button size="sm" variant="secondary" onClick={() => setSelected(t)}>
-                      View
+                    <Button size="sm" variant="secondary" onClick={() => void openTicketThread(t)}>
+                      Thread
                     </Button>
                     <select
                       value={t.status}
@@ -159,9 +199,41 @@ export function AdminSupportClient() {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto py-5 text-sm leading-relaxed text-ink-primary whitespace-pre-wrap">
-              {selected.message}
+            <div className="flex-1 space-y-3 overflow-y-auto py-4 text-sm">
+              <div className="rounded-xl border border-hairline bg-inset p-3 whitespace-pre-wrap text-ink-primary">
+                <div className="mb-1 font-mono text-[10px] uppercase text-ink-muted">Initial Message · {selected.email}</div>
+                {selected.message}
+              </div>
+              {(selected.messages ?? []).map((m) => (
+                <div
+                  key={m.id}
+                  className={`rounded-xl border p-3 text-xs whitespace-pre-wrap ${
+                    m.senderRole === 'ADMIN'
+                      ? 'ml-4 border-[#2563EB]/30 bg-[#2563EB]/5 text-ink-primary'
+                      : 'mr-4 border-hairline bg-inset text-ink-primary'
+                  }`}
+                >
+                  <div className="mb-1 font-mono text-[10px] uppercase text-ink-muted">
+                    {m.senderRole} · {new Date(m.createdAt).toLocaleString()}
+                  </div>
+                  {m.body}
+                </div>
+              ))}
             </div>
+
+            <form onSubmit={sendReply} className="space-y-2 border-t border-hairline pt-3">
+              <textarea
+                rows={2}
+                required
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                placeholder="Write a reply to the user..."
+                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-xs outline-none focus:border-[#2563EB]"
+              />
+              <Button size="sm" variant="primary" type="submit" disabled={replyBusy}>
+                {replyBusy ? 'Sending...' : 'Send Reply'}
+              </Button>
+            </form>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
               <span className="text-xs font-semibold text-ink-muted">Update Status:</span>

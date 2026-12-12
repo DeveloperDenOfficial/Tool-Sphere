@@ -5,6 +5,7 @@ import {
   Delete,
   Get,
   Param,
+  Post,
   Put,
   Req,
   UseGuards,
@@ -17,6 +18,7 @@ import {
   RequireRoles,
 } from '../identity/auth.guard.js';
 import {
+  AiGovVariantSchema,
   BrandingConfigSchema,
   PlatformVariablesSchema,
   SeoConfigSchema,
@@ -74,6 +76,13 @@ export class SystemSettingsController {
     return this.settings.setVaultKey(key, null, req.principal!.userId, req.ip);
   }
 
+  @Post('vault/:key/test')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
+  testVaultKey(@Param('key') key: string, @Req() req: AuthenticatedRequest) {
+    return this.settings.testVaultKey(key, req.principal!.userId, req.ip);
+  }
+
   @Get('seo')
   @RequirePermissions('view')
   getSeoConfig() {
@@ -102,5 +111,34 @@ export class SystemSettingsController {
     const parsed = BrandingConfigSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return this.settings.updateBrandingConfig(parsed.data, req.principal!.userId, req.ip);
+  }
+
+  @Get('ai-governance')
+  @RequirePermissions('view')
+  getAiGovernance() {
+    return this.settings.getAiGovernance();
+  }
+
+  @Put('ai-governance/draft')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
+  saveAiGovernanceDraft(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = AiGovVariantSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.settings.saveAiGovernanceDraft(parsed.data, req.principal!.userId, req.ip);
+  }
+
+  @Post('ai-governance/publish')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
+  publishAiGovernance(@Req() req: AuthenticatedRequest) {
+    return this.settings.publishAiGovernance(req.principal!.userId, req.ip);
+  }
+
+  @Post('ai-governance/rollback')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
+  rollbackAiGovernance(@Req() req: AuthenticatedRequest) {
+    return this.settings.rollbackAiGovernance(req.principal!.userId, req.ip);
   }
 }

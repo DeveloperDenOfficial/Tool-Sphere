@@ -488,10 +488,40 @@ model SupportTicket {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
 
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user     User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  messages SupportMessage[]
 
   @@index([status, createdAt(sort: Desc)])
   @@map("support_tickets")
+}
+
+model SupportMessage {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ticketId   String   @map("ticket_id") @db.Uuid
+  senderRole String   @map("sender_role")
+  senderId   String?  @map("sender_id") @db.Uuid
+  body       String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@map("support_messages")
+}
+
+model MonitoringIncident {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  severity   String    @default("WARNING")
+  source     String
+  title      String
+  details    String?
+  status     String    @default("OPEN")
+  resolvedAt DateTime? @map("resolved_at") @db.Timestamptz()
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([status, createdAt(sort: Desc)])
+  @@map("monitoring_incidents")
 }
 
 model Notification {

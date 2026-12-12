@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Notice } from '@toolsphere/ui';
+import { ADMIN_MAX_PAGE_SIZE, Badge, Button, Notice, PaginationBar } from '@toolsphere/ui';
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/adminApi';
@@ -35,6 +35,27 @@ const DEFAULT_SEO: SeoConfigState = {
   enableStructuredData: true,
 };
 
+interface ToolSeoRow {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly seoJson?: { metaTitle?: string; metaDescription?: string; noIndex?: boolean };
+}
+
+interface SeoAuditIssue {
+  readonly type: 'ERROR' | 'WARN';
+  readonly target: string;
+  readonly message: string;
+}
+
+interface SeoAuditReport {
+  readonly auditedAt: string;
+  readonly liveTools: number;
+  readonly activeCategories: number;
+  readonly issueCount: number;
+  readonly issues: readonly SeoAuditIssue[];
+}
+
 export function AdminSeoClient() {
   const [form, setForm] = useState<SeoConfigState>(DEFAULT_SEO);
   const [liveStats, setLiveStats] = useState<{ tools: number; categories: number; redirects: number }>({
@@ -42,6 +63,18 @@ export function AdminSeoClient() {
     categories: 0,
     redirects: 0,
   });
+  const [toolRows, setToolRows] = useState<ToolSeoRow[]>([]);
+  const [toolTotal, setToolTotal] = useState(0);
+  const [toolPage, setToolPage] = useState(1);
+  const [editingTool, setEditingTool] = useState<{
+    id: string;
+    name: string;
+    metaTitle: string;
+    metaDescription: string;
+    noIndex: boolean;
+  } | null>(null);
+  const [audit, setAudit] = useState<SeoAuditReport | null>(null);
+  const [auditing, setAuditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [unauth, setUnauth] = useState(false);
@@ -51,13 +84,17 @@ export function AdminSeoClient() {
     try {
       const [seoRes, toolsRes, catsRes, redirRes] = await Promise.all([
         adminFetch<SeoConfigState>('/admin/settings/seo'),
-        adminFetch<{ tools: Array<{ status: string }> }>('/admin/tools'),
+        adminFetch<{ tools: Array<ToolSeoRow & { status: string }>; total?: number }>(
+          `/admin/tools?page=${toolPage}&pageSize=${ADMIN_MAX_PAGE_SIZE}&status=LIVE`,
+        ),
         adminFetch<{ categories: Array<{ isActive: boolean }> }>('/admin/categories'),
         adminFetch<{ redirects: Array<{ isActive: boolean }> }>('/admin/redirects'),
       ]);
       setForm({ ...DEFAULT_SEO, ...seoRes });
+      setToolRows(toolsRes.tools);
+      setToolTotal(toolsRes.total ?? toolsRes.tools.length);
       setLiveStats({
-        tools: toolsRes.tools.filter((t) => t.status === 'LIVE').length,
+        tools: toolsRes.total ?? toolsRes.tools.filter((t) => t.status === 'LIVE').length,
         categories: catsRes.categories.filter((c) => c.isActive).length,
         redirects: redirRes.redirects.filter((r) => r.isActive).length,
       });
@@ -70,7 +107,43 @@ export function AdminSeoClient() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [toolPage]);
+
+  async function runAudit() {
+    setAuditing(true);
+    try {
+      const rep = await adminFetch<SeoAuditReport>('/admin/seo/audit');
+      setAudit(rep);
+      pushAdminToast('success', `SEO audit complete: ${rep.issueCount} issue(s) found.`);
+    } catch (err) {
+      pushAdminToast('error', err instanceof Error ? err.message : 'SEO audit failed.');
+    } finally {
+      setAuditing(false);
+    }
+  }
+
+  async function saveToolSeo(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingTool) return;
+    setSaving(true);
+    try {
+      await adminFetch(`/admin/seo/tools/${editingTool.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          metaTitle: editingTool.metaTitle.trim(),
+          metaDescription: editingTool.metaDescription.trim(),
+          noIndex: editingTool.noIndex,
+        }),
+      });
+      pushAdminToast('success', `Saved SEO override for ${editingTool.name}.`);
+      setEditingTool(null);
+      await load();
+    } catch (err) {
+      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to save tool SEO.');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   useEffect(() => {
     void load();
@@ -296,6 +369,110 @@ export function AdminSeoClient() {
           </div>
         </section>
       </div>
+
+      <section className="space-y-4 rounded-2xl border border-hairline bg-surface p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-sm font-bold text-ink-primary">Per-Tool SEO Overrides &amp; Health Audit</h2>
+            <p className="text-xs text-ink-muted">Customize individual tool meta titles, descriptions, and noIndex flags.</p>
+          </div>
+          <Button size="sm" variant="secondary" type="button" onClick={() => void runAudit()} disabled={auditing}>
+            {auditing ? 'Auditing...' : 'Run SEO Audit'}
+          </Button>
+        </div>
+
+        {audit ? (
+          <div className="space-y-2 rounded-xl border border-hairline bg-inset p-3 text-xs">
+            <div className="font-semibold">
+              Audit Result: {audit.liveTools} live tools · {audit.activeCategories} active categories · {audit.issueCount} issue(s)
+            </div>
+            {audit.issues.slice(0, 10).map((iss, idx) => (
+              <div key={`${iss.target}-${idx}`} className="flex items-center gap-2 font-mono text-[11px]">
+                <Badge tone={iss.type === 'ERROR' ? 'signal' : 'neutral'}>{iss.type}</Badge>
+                <span>{iss.target}</span>
+                <span className="text-ink-muted">— {iss.message}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {editingTool ? (
+          <div className="space-y-3 rounded-xl border border-hairline bg-inset p-4 text-xs">
+            <div className="font-semibold text-ink-primary">Editing SEO Override: {editingTool.name}</div>
+            <input
+              type="text"
+              placeholder="Custom Meta Title (leave blank for default)"
+              value={editingTool.metaTitle}
+              onChange={(e) => setEditingTool({ ...editingTool, metaTitle: e.target.value })}
+              className="w-full rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs"
+            />
+            <textarea
+              rows={2}
+              placeholder="Custom Meta Description"
+              value={editingTool.metaDescription}
+              onChange={(e) => setEditingTool({ ...editingTool, metaDescription: e.target.value })}
+              className="w-full rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs"
+            />
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={editingTool.noIndex}
+                onChange={(e) => setEditingTool({ ...editingTool, noIndex: e.target.checked })}
+              />
+              <span>Set noindex on this tool page</span>
+            </label>
+            <div className="flex gap-2">
+              <Button size="sm" variant="primary" type="button" onClick={(e) => void saveToolSeo(e)} disabled={saving}>
+                Save Override
+              </Button>
+              <Button size="sm" variant="secondary" type="button" onClick={() => setEditingTool(null)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="overflow-x-auto rounded-xl border border-hairline">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-hairline text-[11px] uppercase text-ink-muted">
+                <th className="px-3 py-2">Tool</th>
+                <th className="px-3 py-2">Custom Title</th>
+                <th className="px-3 py-2">Robots</th>
+                <th className="px-3 py-2 text-right">Edit</th>
+              </tr>
+            </thead>
+            <tbody>
+              {toolRows.map((t) => (
+                <tr key={t.id} className="border-b border-hairline last:border-none">
+                  <td className="px-3 py-2 font-semibold">{t.name} <span className="font-mono text-[10px] text-ink-muted">/tools/{t.slug}</span></td>
+                  <td className="px-3 py-2 font-mono text-[11px] text-ink-muted">{t.seoJson?.metaTitle || 'Default'}</td>
+                  <td className="px-3 py-2"><Badge tone={t.seoJson?.noIndex ? 'signal' : 'teal'}>{t.seoJson?.noIndex ? 'noindex' : 'index'}</Badge></td>
+                  <td className="px-3 py-2 text-right">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      type="button"
+                      onClick={() =>
+                        setEditingTool({
+                          id: t.id,
+                          name: t.name,
+                          metaTitle: t.seoJson?.metaTitle ?? '',
+                          metaDescription: t.seoJson?.metaDescription ?? '',
+                          noIndex: Boolean(t.seoJson?.noIndex),
+                        })
+                      }
+                    >
+                      Override
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <PaginationBar page={toolPage} pageSize={ADMIN_MAX_PAGE_SIZE} totalCount={toolTotal} loading={loading} onPageChange={setToolPage} />
+        </div>
+      </section>
     </form>
   );
 }

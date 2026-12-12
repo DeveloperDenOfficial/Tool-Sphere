@@ -121,6 +121,16 @@ export function getServerApiBase(): string {
   return 'http://localhost:4000/api/v1';
 }
 
+interface ToolSeoOverride {
+  readonly metaTitle?: string;
+  readonly metaDescription?: string;
+  readonly noIndex?: boolean;
+}
+
+export type PublicToolMetadata = ToolMetadata & {
+  readonly seoJson?: ToolSeoOverride;
+};
+
 interface ApiToolRow {
   canonicalId: string;
   slug: string;
@@ -132,6 +142,7 @@ interface ApiToolRow {
   version: string;
   tags: string[];
   synonyms: string[];
+  seoJson?: ToolSeoOverride;
   categories?: Array<{ category: { slug: string } }>;
 }
 
@@ -142,7 +153,7 @@ interface ApiCategoryRow {
 }
 
 export async function fetchLiveCatalog(): Promise<{
-  readonly tools: readonly ToolMetadata[];
+  readonly tools: readonly PublicToolMetadata[];
   readonly categories: readonly CategorySeed[];
 }> {
   const base = getServerApiBase();
@@ -164,7 +175,7 @@ export async function fetchLiveCatalog(): Promise<{
     }
 
     const staticBySlug = new Map(LAUNCH_TOOL_METADATA.map((t) => [t.slug, t]));
-    const liveTools: ToolMetadata[] = toolsJson.tools.map((row) => {
+    const liveTools: PublicToolMetadata[] = toolsJson.tools.map((row) => {
       const fallback = staticBySlug.get(row.slug);
       return {
         canonicalId: row.canonicalId,
@@ -178,6 +189,7 @@ export async function fetchLiveCatalog(): Promise<{
         version: row.version,
         tags: row.tags ?? fallback?.tags ?? [],
         synonyms: row.synonyms ?? fallback?.synonyms ?? [],
+        ...(row.seoJson ? { seoJson: row.seoJson } : {}),
       };
     });
 

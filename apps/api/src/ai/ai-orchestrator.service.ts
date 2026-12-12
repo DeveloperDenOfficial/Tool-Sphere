@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -112,9 +113,19 @@ export class AiOrchestratorService {
       }
     }
 
+    const gov = this.settings ? await this.settings.getAiGovernance() : null;
+    if (gov && params.prompt.length > gov.published.maxPromptChars) {
+      throw new BadRequestException(
+        `Prompt exceeds configured limit (${gov.published.maxPromptChars} characters).`,
+      );
+    }
+
     try {
+      const instruction = gov?.published.systemPreamble
+        ? `${gov.published.systemPreamble}\n\n${spec.systemInstruction}`
+        : spec.systemInstruction;
       const res = await this.aiProvider.generateStructuredJson({
-        systemInstruction: spec.systemInstruction,
+        systemInstruction: instruction,
         prompt: params.prompt,
       });
 

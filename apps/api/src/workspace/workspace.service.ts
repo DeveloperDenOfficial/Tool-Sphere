@@ -197,6 +197,71 @@ export class WorkspaceService {
     );
   }
 
+  async listUserSupportTickets(userId: string) {
+    return this.prisma.supportTicket.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      include: { messages: { orderBy: { createdAt: 'asc' } } },
+    });
+  }
+
+  async createUserSupportTicket(params: {
+    readonly userId: string;
+    readonly email: string;
+    readonly subject: string;
+    readonly message: string;
+  }) {
+    return this.prisma.$transaction(async (tx) => {
+      const ticket = await tx.supportTicket.create({
+        data: {
+          userId: params.userId,
+          email: params.email,
+          subject: params.subject.trim(),
+          message: params.message.trim(),
+          status: 'OPEN',
+        },
+      });
+      await tx.supportMessage.create({
+        data: {
+          ticketId: ticket.id,
+          senderRole: 'USER',
+          senderId: params.userId,
+          body: params.message.trim(),
+        },
+      });
+      return ticket;
+    });
+  }
+
+  async replyUserSupportTicket(params: {
+    readonly userId: string;
+    readonly ticketId: string;
+    readonly body: string;
+  }) {
+    const ticket = await this.prisma.supportTicket.findFirst({
+      where: { id: params.ticketId, userId: params.userId },
+    });
+    if (!ticket) throw new NotFoundException('Support ticket not found.');
+    return this.prisma.$transaction(async (tx) => {
+      const msg = await tx.supportMessage.create({
+        data: {
+          ticketId: ticket.id,
+          senderRole: 'USER',
+          senderId: params.userId,
+          body: params.body.trim(),
+        },
+      });
+      if (ticket.status === 'RESOLVED') {
+        await tx.supportTicket.update({
+          where: { id: ticket.id },
+          data: { status: 'OPEN' },
+        });
+      }
+      return msg;
+    });
+  }
+
   async createSavedItem(params: {
     readonly workspaceId: string;
     readonly ownerId: string;

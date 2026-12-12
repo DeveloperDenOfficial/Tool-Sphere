@@ -90,6 +90,27 @@ const UpdateTicketSchema = z.object({
   status: z.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']),
 });
 
+const TicketReplySchema = z.object({
+  body: z.string().trim().min(1).max(4000),
+});
+
+const CreateIncidentSchema = z.object({
+  severity: z.enum(['INFO', 'WARNING', 'CRITICAL']).default('WARNING'),
+  source: z.string().trim().min(2).max(60),
+  title: z.string().trim().min(3).max(160),
+  details: z.string().trim().max(2000).optional(),
+});
+
+const UpdateIncidentSchema = z.object({
+  status: z.enum(['OPEN', 'ACKNOWLEDGED', 'RESOLVED']),
+});
+
+const UpdateToolSeoSchema = z.object({
+  metaTitle: z.string().trim().max(100).optional(),
+  metaDescription: z.string().trim().max(200).optional(),
+  noIndex: z.boolean().optional(),
+});
+
 const GrantCreditsSchema = z.object({
   email: z.string().trim().email().max(254),
   amount: z.number().int().min(1).max(10000),
@@ -390,6 +411,91 @@ export class AdminController {
     const parsed = UpdateTicketSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return this.admin.updateTicketStatus(id, parsed.data.status, req.principal!.userId, req.ip);
+  }
+
+  @Get('tickets/:id')
+  @RequirePermissions('view')
+  getTicketThread(@Param('id') id: string) {
+    return this.admin.getTicketThread(id);
+  }
+
+  @Post('tickets/:id/reply')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'SUPPORT')
+  @RequirePermissions('edit')
+  replyToTicket(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const parsed = TicketReplySchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.replyToTicket(id, parsed.data.body, req.principal!.userId, req.ip);
+  }
+
+  @Get('monitoring/incidents')
+  @RequirePermissions('view')
+  listIncidents(
+    @Query('page') pageRaw?: string,
+    @Query('pageSize') pageSizeRaw?: string,
+    @Query('status') status?: string,
+  ) {
+    const page = pageRaw ? Number.parseInt(pageRaw, 10) : 1;
+    const pageSize = pageSizeRaw ? Number.parseInt(pageSizeRaw, 10) : 10;
+    return this.admin.listIncidents({
+      page: Number.isFinite(page) ? page : 1,
+      pageSize: Number.isFinite(pageSize) ? pageSize : 10,
+      ...(status ? { status } : {}),
+    });
+  }
+
+  @Post('monitoring/incidents')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
+  createIncident(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = CreateIncidentSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.createIncident(
+      {
+        severity: parsed.data.severity,
+        source: parsed.data.source,
+        title: parsed.data.title,
+        ...(parsed.data.details ? { details: parsed.data.details } : {}),
+      },
+      req.principal!.userId,
+      req.ip,
+    );
+  }
+
+  @Patch('monitoring/incidents/:id')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('edit')
+  updateIncident(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const parsed = UpdateIncidentSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.updateIncidentStatus(id, parsed.data.status, req.principal!.userId, req.ip);
+  }
+
+  @Patch('seo/tools/:id')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
+  @RequirePermissions('configure')
+  updateToolSeo(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const parsed = UpdateToolSeoSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.updateToolSeo(id, compact(parsed.data), req.principal!.userId, req.ip);
+  }
+
+  @Get('seo/audit')
+  @RequirePermissions('view')
+  runSeoAudit() {
+    return this.admin.runSeoAudit();
   }
 
   @Get('ai/overview')
