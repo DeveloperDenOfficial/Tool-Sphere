@@ -836,6 +836,18 @@ model CmsSiteBranding {
   @@map("cms_site_branding")
 }
 
+model MonitoringAlertConfig {
+  id              Int      @id @default(1)
+  minSeverity     String   @default("WARNING") @map("min_severity") @db.VarChar(24)
+  cooldownMinutes Int      @default(15) @map("cooldown_minutes")
+  notifyOnResolve Boolean  @default(true) @map("notify_on_resolve")
+  categoriesJson  Json     @default("{}") @map("categories_json")
+  updatedByAdmin  String?  @map("updated_by_admin") @db.Uuid
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("monitoring_alert_configs")
+}
+
 model AiKnowledgeItem {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   toolSlug   String?  @map("tool_slug")

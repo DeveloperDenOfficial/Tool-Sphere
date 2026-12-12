@@ -7,6 +7,7 @@ import {
   PublicHomepageHeroController,
 } from './homepage-hero.controller.js';
 import { HomepageHeroService } from './homepage-hero.service.js';
+import { MonitoringConfigController } from './monitoring-config.controller.js';
 import { SystemSettingsController } from './system-settings.controller.js';
 import { SystemSettingsService } from './system-settings.service.js';
 
@@ -17,6 +18,7 @@ import { SystemSettingsService } from './system-settings.service.js';
     AdminController,
     AdminHomepageHeroController,
     PublicHomepageHeroController,
+    MonitoringConfigController,
     SystemSettingsController,
   ],
   providers: [AdminService, HomepageHeroService, SystemSettingsService],
