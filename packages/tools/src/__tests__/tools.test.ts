@@ -41,12 +41,12 @@ import {
 } from '../index.js';
 
 describe('Launch Tool Catalog integrity', () => {
-  it('registers all 55 tools with unique canonicalIds and slugs', () => {
-    expect(LAUNCH_TOOLS.length).toBe(55);
+  it('registers all 57 tools with unique canonicalIds and slugs', () => {
+    expect(LAUNCH_TOOLS.length).toBe(57);
     const ids = new Set(LAUNCH_TOOLS.map((t) => t.canonicalId));
     const slugs = new Set(LAUNCH_TOOLS.map((t) => t.slug));
-    expect(ids.size).toBe(55);
-    expect(slugs.size).toBe(55);
+    expect(ids.size).toBe(57);
+    expect(slugs.size).toBe(57);
   });
 });
 

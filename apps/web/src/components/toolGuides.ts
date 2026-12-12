@@ -111,6 +111,10 @@ const TOOL_GUIDES: Record<string, string> = {
     'Check your robots.txt rules or XML sitemap structure to catch crawl-blocking mistakes before publishing.',
   'utm-link-builder':
     'Create clean campaign links with utm_source, utm_medium, and utm_campaign tags for accurate analytics.',
+  'xml-sitemap-generator':
+    'Paste your page URLs to create a valid Google-ready sitemap.xml file with custom frequency and priority settings.',
+  'json-ld-schema-generator':
+    'Build clean structured data snippets (Organization, Article, Product, FAQ) to help search engines understand your pages.',
 
   // Productivity
   'password-generator':

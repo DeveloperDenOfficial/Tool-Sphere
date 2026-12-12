@@ -144,9 +144,88 @@ export const utmBuilderTool: ToolDefinition = {
   },
 };
 
+export const sitemapGeneratorTool = defineTool({
+  canonicalId: 'seo.sitemap-generator',
+  slug: 'xml-sitemap-generator',
+  name: 'XML Sitemap Generator',
+  shortDescription: 'Generate clean, Google-ready sitemap.xml files from a list of URLs locally.',
+  categorySlug: 'seo-search',
+  classification: 'BUILT_IN',
+  executionMethod: 'BROWSER',
+  accessTier: 'FREE',
+  version: '1.0.0',
+  tags: ['seo', 'sitemap', 'xml', 'google', 'crawl'],
+  synonyms: ['sitemap builder', 'create sitemap.xml'],
+  inputSchema: z.object({
+    urls: z.string().min(1),
+    changefreq: z.enum(['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never']).default('weekly'),
+    priority: z.string().default('0.8'),
+  }),
+  outputSchema: z.object({ xml: z.string(), validCount: z.number().int().nonnegative() }),
+  run({ urls, changefreq, priority }) {
+    const lines = urls
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const esc = (v: string) =>
+      v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const validUrls: string[] = [];
+    for (const line of lines) {
+      try {
+        const parsed = new URL(line);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+          validUrls.push(parsed.toString());
+        }
+      } catch {
+        // Skip invalid lines
+      }
+    }
+    const items = validUrls.map(
+      (u) =>
+        `  <url>\n    <loc>${esc(u)}</loc>\n    <changefreq>${changefreq}</changefreq>\n    <priority>${priority}</priority>\n  </url>`,
+    );
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items.join('\n')}\n</urlset>`;
+    return { xml, validCount: validUrls.length };
+  },
+});
+
+export const schemaGeneratorTool = defineTool({
+  canonicalId: 'seo.schema-generator',
+  slug: 'json-ld-schema-generator',
+  name: 'JSON-LD Schema Generator',
+  shortDescription: 'Create valid Article, FAQ, Product, and Organization structured data snippets.',
+  categorySlug: 'seo-search',
+  classification: 'BUILT_IN',
+  executionMethod: 'BROWSER',
+  accessTier: 'FREE',
+  version: '1.0.0',
+  tags: ['seo', 'schema', 'json-ld', 'structured data', 'rich snippets'],
+  synonyms: ['schema markup generator', 'structured data builder'],
+  inputSchema: z.object({
+    type: z.enum(['Organization', 'Article', 'Product', 'FAQPage']).default('Organization'),
+    name: z.string().min(1),
+    url: z.string().default('https://toolsphere.app/'),
+    description: z.string().default(''),
+  }),
+  outputSchema: z.object({ script: z.string() }),
+  run({ type, name, url, description }) {
+    const obj: Record<string, unknown> = {
+      '@context': 'https://schema.org',
+      '@type': type,
+      name,
+      url,
+      ...(description ? { description } : {}),
+    };
+    const script = `<script type="application/ld+json">\n${JSON.stringify(obj, null, 2)}\n</script>`;
+    return { script };
+  },
+});
+
 export const SEO_TOOLS = [
   serpPreviewTool,
   metaTagGeneratorTool,
   robotsSitemapValidatorTool,
   utmBuilderTool,
+  sitemapGeneratorTool,
+  schemaGeneratorTool,
 ];

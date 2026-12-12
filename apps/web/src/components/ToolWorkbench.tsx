@@ -66,6 +66,14 @@ const ImageBase64Workspace = dynamic(
   () => import('./workbench/ImageBase64Workspace').then((m) => m.ImageBase64Workspace),
   { ssr: false, loading: () => <div className="p-6 text-center font-mono text-xs text-ink-muted">Loading Base64 Encoder...</div> },
 );
+const SitemapGeneratorWorkspace = dynamic(
+  () => import('./workbench/SeoStudioWorkspaces').then((m) => m.SitemapGeneratorWorkspace),
+  { ssr: false, loading: () => <div className="p-6 text-center font-mono text-xs text-ink-muted">Loading Sitemap Generator...</div> },
+);
+const SchemaGeneratorWorkspace = dynamic(
+  () => import('./workbench/SeoStudioWorkspaces').then((m) => m.SchemaGeneratorWorkspace),
+  { ssr: false, loading: () => <div className="p-6 text-center font-mono text-xs text-ink-muted">Loading Schema Generator...</div> },
+);
 const CodeEditor = dynamic(
   () => import('./workbench/CodeEditor').then((m) => m.CodeEditor),
   { ssr: false, loading: () => <div className="min-h-[260px] rounded-sm border border-hairline bg-inset p-3 font-mono text-xs text-ink-muted">Loading editor...</div> },
@@ -208,6 +216,8 @@ const SAMPLE_BY_SLUG: Record<string, string> = {
 export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
   if (tool.canonicalId === 'image.collage') return <ImageCollageWorkspace />;
   if (tool.canonicalId === 'image.to-base64') return <ImageBase64Workspace />;
+  if (tool.canonicalId === 'seo.sitemap-generator') return <SitemapGeneratorWorkspace />;
+  if (tool.canonicalId === 'seo.schema-generator') return <SchemaGeneratorWorkspace />;
   const isFileTool = tool.categorySlug === 'pdf-document' || tool.categorySlug === 'image-photography';
   const isMultiFileTool = tool.canonicalId === 'pdf.merge' || tool.canonicalId === 'pdf.images-to-pdf';
   const isAiTool = tool.executionMethod === 'AI';
