@@ -136,15 +136,15 @@ export function StudioDeck({
   const spreadPx =
     count > 6
       ? viewportWidth < 900
-        ? 78
+        ? 70
         : viewportWidth < 1024
-          ? 96
-          : 118
+          ? 86
+          : 108
       : viewportWidth < 900
-        ? 116
+        ? 96
         : viewportWidth < 1024
-          ? 140
-          : 178;
+          ? 120
+          : 150;
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowRight') {
@@ -188,32 +188,32 @@ export function StudioDeck({
           setHoverPaused(false);
         }
       }}
-      className="relative overflow-hidden rounded-3xl border border-hairline bg-gradient-to-b from-surface via-surface to-inset/50 px-4 pb-8 pt-8 text-center shadow-[0_18px_50px_rgba(15,23,42,0.07)] sm:px-6 sm:pt-12 md:pb-10 dark:shadow-none"
+      className="relative overflow-hidden rounded-3xl border border-hairline bg-gradient-to-b from-surface via-surface to-inset/50 px-3 pb-5 pt-6 text-center shadow-[0_14px_40px_rgba(15,23,42,0.06)] sm:px-6 sm:pt-8 md:pb-6 dark:shadow-none"
     >
       <div aria-hidden="true" className="ts-hero-grid-mask pointer-events-none absolute inset-0" />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(680px_300px_at_50%_15%,rgba(37,99,235,0.14),transparent_72%)] dark:bg-[radial-gradient(680px_300px_at_50%_15%,rgba(99,102,241,0.22),transparent_72%)]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-60 bg-[radial-gradient(600px_240px_at_50%_15%,rgba(37,99,235,0.12),transparent_72%)] dark:bg-[radial-gradient(600px_240px_at_50%_15%,rgba(99,102,241,0.20),transparent_72%)]"
       />
 
-      <div className={`relative ${alignLeft ? 'mx-auto max-w-5xl text-left' : 'mx-auto max-w-2xl text-center'} space-y-3`}>
-        <h1 className="font-display text-3xl font-extrabold leading-[1.06] tracking-tight text-ink-primary sm:text-5xl lg:text-6xl">
+      <div className={`relative ${alignLeft ? 'mx-auto max-w-5xl text-left' : 'mx-auto max-w-2xl text-center'} space-y-2`}>
+        <h1 className="font-display text-2xl font-extrabold leading-[1.08] tracking-tight text-ink-primary sm:text-4xl lg:text-5xl">
           {heroConfig.headline}
         </h1>
 
-        <p className={`${alignLeft ? 'max-w-2xl' : 'mx-auto max-w-xl'} text-sm leading-relaxed text-ink-muted sm:text-base`}>
+        <p className={`${alignLeft ? 'max-w-2xl' : 'mx-auto max-w-xl'} text-xs leading-relaxed text-ink-muted sm:text-sm`}>
           {heroConfig.subheading}
         </p>
       </div>
 
-      {/* MOBILE FIRST (< md): Split-Surface Studio Cards with bi-directional swipe sync */}
+      {/* MOBILE FIRST (< md): Compact Split-Surface Studio Cards with bi-directional swipe sync */}
       {heroConfig.showCategoryCards ? (
         <div
           ref={mobileTrackRef}
           onScroll={handleMobileScroll}
           onTouchStart={() => setTouchPaused(true)}
           onTouchEnd={() => setTouchPaused(false)}
-          className="no-scrollbar relative mt-7 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 pt-1 md:hidden"
+          className="no-scrollbar relative mt-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-2 pt-1 md:hidden"
           aria-label="Swipe through categories"
         >
           {deckItems.map((cat, index) => {
@@ -233,31 +233,31 @@ export function StudioDeck({
                     setActiveIndex(index);
                   }
                 }}
-                className={`flex h-[348px] w-[82vw] max-w-[310px] shrink-0 snap-center flex-col overflow-hidden rounded-[28px] bg-gradient-to-br text-left text-white transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${grad} ${
+                className={`flex h-[268px] w-[72vw] max-w-[248px] shrink-0 snap-center flex-col overflow-hidden rounded-[22px] bg-gradient-to-br text-left text-white transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${grad} ${
                   isActive
-                    ? 'scale-100 opacity-100 shadow-[0_24px_56px_rgba(15,23,42,0.32)] ring-2 ring-white/60'
-                    : 'scale-[0.93] opacity-75 saturate-75 shadow-[0_10px_24px_rgba(15,23,42,0.16)] ring-1 ring-inset ring-white/20'
+                    ? 'scale-100 opacity-100 shadow-[0_18px_40px_rgba(15,23,42,0.26)] ring-2 ring-white/60'
+                    : 'scale-[0.92] opacity-75 saturate-75 shadow-[0_8px_18px_rgba(15,23,42,0.14)] ring-1 ring-inset ring-white/20'
                 }`}
               >
-                <div className="flex flex-1 flex-col justify-between p-4 pb-3">
+                <div className="flex flex-1 flex-col justify-between p-3 pb-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-black/25 px-2.5 py-1 font-mono text-[10px] font-bold tracking-wider backdrop-blur-xs">
+                    <span className="rounded-full bg-black/25 px-2 py-0.5 font-mono text-[9.5px] font-bold tracking-wider backdrop-blur-xs">
                       {toolCount} TOOLS
                     </span>
-                    <span className="rounded-full bg-white/20 px-2.5 py-1 text-[10px] font-bold tracking-wider backdrop-blur-xs">
+                    <span className="rounded-full bg-white/20 px-2 py-0.5 text-[9.5px] font-bold tracking-wider backdrop-blur-xs">
                       {isActive ? 'FEATURED' : 'STUDIO'}
                     </span>
                   </div>
                   <StudioLiveSvg categorySlug={cat.slug} />
                 </div>
 
-                <div className="border-t border-white/20 bg-slate-950/35 p-4 backdrop-blur-md">
-                  <h2 className="font-display text-xl font-extrabold tracking-tight">{cat.name}</h2>
-                  <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-white/85">{cat.description}</p>
+                <div className="border-t border-white/20 bg-slate-950/35 p-3 backdrop-blur-md">
+                  <h2 className="font-display text-base font-extrabold tracking-tight leading-snug">{cat.name}</h2>
+                  <p className="mt-0.5 line-clamp-1 text-[11px] leading-snug text-white/85">{cat.description}</p>
                   {isActive ? (
-                    <div className="mt-3 flex items-center justify-between rounded-xl bg-white/15 px-3 py-1.5 text-xs font-bold text-white">
+                    <div className="mt-2 flex items-center justify-between rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white">
                       <span>Open Studio</span>
-                      <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-slate-900">→</span>
+                      <span className="grid h-4 w-4 place-items-center rounded-full bg-white text-[10px] text-slate-900">→</span>
                     </div>
                   ) : null}
                 </div>
@@ -267,15 +267,15 @@ export function StudioDeck({
         </div>
       ) : null}
 
-      {/* TABLET & DESKTOP (>= md): Split-Surface 308x372 Flagship Card + Deep 3D Fanned Stack */}
+      {/* TABLET & DESKTOP (>= md): Compact 232x276 Flagship Card + Full 3D Fanned Stack */}
       {heroConfig.showCategoryCards ? (
         <div
-          className="relative mx-auto mt-8 hidden h-[416px] max-w-[1140px] items-center justify-center md:flex"
-          style={{ perspective: '1400px' }}
+          className="relative mx-auto mt-5 hidden h-[306px] max-w-[1140px] items-center justify-center md:flex"
+          style={{ perspective: '1300px' }}
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute h-64 w-80 rounded-full bg-[#2563EB]/20 blur-3xl dark:bg-[#4F46E5]/25"
+            className="pointer-events-none absolute h-48 w-64 rounded-full bg-[#2563EB]/20 blur-3xl dark:bg-[#4F46E5]/25"
           />
 
           {deckItems.map((cat, index) => {
@@ -323,45 +323,45 @@ export function StudioDeck({
                   transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
                   willChange: 'transform, opacity',
                 }}
-                className={`absolute flex h-[372px] w-[308px] cursor-pointer flex-col overflow-hidden rounded-[28px] bg-gradient-to-br text-left text-white transition-[transform,opacity,box-shadow,filter] duration-500 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 ${grad} ${
+                className={`absolute flex h-[276px] w-[232px] cursor-pointer flex-col overflow-hidden rounded-[22px] bg-gradient-to-br text-left text-white transition-[transform,opacity,box-shadow,filter] duration-500 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 ${grad} ${
                   isActive
-                    ? 'shadow-[0_38px_86px_rgba(37,99,235,0.28),0_22px_48px_rgba(15,23,42,0.34)] ring-2 ring-white/65'
+                    ? 'shadow-[0_26px_60px_rgba(37,99,235,0.24),0_14px_32px_rgba(15,23,42,0.28)] ring-2 ring-white/65'
                     : abs === 1
-                      ? 'saturate-75 shadow-[0_18px_36px_rgba(15,23,42,0.20)] ring-1 ring-inset ring-white/25 hover:saturate-100'
-                      : 'saturate-50 shadow-[0_12px_24px_rgba(15,23,42,0.14)] ring-1 ring-inset ring-white/15'
+                      ? 'saturate-75 shadow-[0_14px_28px_rgba(15,23,42,0.18)] ring-1 ring-inset ring-white/25 hover:saturate-100'
+                      : 'saturate-50 shadow-[0_10px_20px_rgba(15,23,42,0.12)] ring-1 ring-inset ring-white/15'
                 }`}
               >
-                <div className="relative flex flex-1 flex-col justify-between p-5 pb-3.5">
+                <div className="relative flex flex-1 flex-col justify-between p-3.5 pb-2">
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/10"
                   />
                   <div className="relative flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-black/25 px-2.5 py-1 font-mono text-[10px] font-bold tracking-wider backdrop-blur-xs">
+                    <span className="rounded-full bg-black/25 px-2 py-0.5 font-mono text-[9.5px] font-bold tracking-wider backdrop-blur-xs">
                       {toolCount} TOOLS
                     </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-[10px] font-bold tracking-wider backdrop-blur-xs">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[9.5px] font-bold tracking-wider backdrop-blur-xs">
                       {isActive ? <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> : null}
                       {isActive ? 'FEATURED' : 'STUDIO'}
                     </span>
                   </div>
 
-                  <div className="relative">
+                  <div className="relative scale-90">
                     <StudioLiveSvg categorySlug={cat.slug} />
                   </div>
                 </div>
 
-                <div className="relative border-t border-white/25 bg-slate-950/35 p-5 backdrop-blur-md">
-                  <h2 className="font-display text-[22px] font-extrabold leading-tight tracking-tight">
+                <div className="relative border-t border-white/25 bg-slate-950/35 p-3.5 backdrop-blur-md">
+                  <h2 className="font-display text-[17px] font-extrabold leading-tight tracking-tight">
                     {cat.name}
                   </h2>
-                  <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-white/85">
+                  <p className="mt-0.5 line-clamp-1 text-[11px] leading-snug text-white/85">
                     {cat.description}
                   </p>
                   {isActive ? (
-                    <div className="mt-3.5 flex items-center justify-between rounded-xl bg-white/15 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-white/25">
+                    <div className="mt-2.5 flex items-center justify-between rounded-lg bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-white/25">
                       <span>Open {cat.name.split(' ')[0]} Studio</span>
-                      <span className="grid h-6 w-6 place-items-center rounded-full bg-white text-slate-900 shadow-xs">
+                      <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-[10px] text-slate-900 shadow-xs">
                         →
                       </span>
                     </div>
@@ -373,20 +373,20 @@ export function StudioDeck({
         </div>
       ) : null}
 
-      {/* Glass Control Dock */}
+      {/* Compact Glass Control Dock */}
       {heroConfig.showCategoryCards ? (
-        <div className="relative mt-5 flex justify-center">
-          <div className="inline-flex items-center gap-2.5 rounded-full border border-hairline bg-canvas/90 px-2 py-1.5 shadow-sm backdrop-blur-xs">
+        <div className="relative mt-3 flex justify-center">
+          <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-hairline bg-canvas/90 px-1.5 py-1 shadow-sm backdrop-blur-xs sm:gap-2">
             <button
               type="button"
               onClick={() => step(-1)}
               aria-label="Previous category"
-              className="grid h-11 w-11 cursor-pointer place-items-center rounded-full border border-hairline bg-surface text-lg text-ink-primary transition-colors hover:border-[#2563EB] hover:text-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+              className="grid h-8 w-8 cursor-pointer place-items-center rounded-full border border-hairline bg-surface text-base text-ink-primary transition-colors hover:border-[#2563EB] hover:text-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] sm:h-9 sm:w-9"
             >
               ‹
             </button>
 
-            <div className="flex items-center gap-1.5 px-1" role="group" aria-label="Select category card">
+            <div className="flex items-center gap-1 px-0.5 sm:gap-1.5 sm:px-1" role="group" aria-label="Select category card">
               {deckItems.map((cat, index) => {
                 const isActive = index === activeIndex;
                 return (
@@ -399,15 +399,15 @@ export function StudioDeck({
                       setUserPaused(true);
                       setActiveIndex(index);
                     }}
-                    className={`h-2.5 cursor-pointer rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
-                      isActive ? 'w-7 bg-[#2563EB] dark:bg-[#60A5FA]' : 'w-2.5 bg-hairline hover:bg-ink-muted'
+                    className={`h-2 cursor-pointer rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
+                      isActive ? 'w-5 bg-[#2563EB] dark:bg-[#60A5FA] sm:w-6' : 'w-2 bg-hairline hover:bg-ink-muted'
                     }`}
                   />
                 );
               })}
             </div>
 
-            <span className="hidden pr-1 font-mono text-[11px] font-semibold text-ink-muted sm:inline">
+            <span className="hidden pr-0.5 font-mono text-[10.5px] font-semibold text-ink-muted sm:inline">
               {String(activeIndex + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
             </span>
 
@@ -415,7 +415,7 @@ export function StudioDeck({
               type="button"
               onClick={() => step(1)}
               aria-label="Next category"
-              className="grid h-11 w-11 cursor-pointer place-items-center rounded-full border border-hairline bg-surface text-lg text-ink-primary transition-colors hover:border-[#2563EB] hover:text-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+              className="grid h-8 w-8 cursor-pointer place-items-center rounded-full border border-hairline bg-surface text-base text-ink-primary transition-colors hover:border-[#2563EB] hover:text-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] sm:h-9 sm:w-9"
             >
               ›
             </button>

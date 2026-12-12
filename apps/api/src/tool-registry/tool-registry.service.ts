@@ -21,19 +21,17 @@ export class ToolRegistryService {
       },
     });
 
-    return categories
-      .map((cat) => {
-        const liveToolCount = cat._count.tools;
-        return {
-          id: cat.id,
-          slug: cat.slug,
-          name: cat.name,
-          description: cat.description,
-          liveToolCount,
-          isIndexable: liveToolCount >= cat.minToolsToShow,
-        };
-      })
-      .filter((cat) => cat.isIndexable);
+    return categories.map((cat) => {
+      const liveToolCount = cat._count.tools;
+      return {
+        id: cat.id,
+        slug: cat.slug,
+        name: cat.name,
+        description: cat.description,
+        liveToolCount,
+        isIndexable: liveToolCount >= cat.minToolsToShow,
+      };
+    });
   }
 
   async searchTools(params: {
