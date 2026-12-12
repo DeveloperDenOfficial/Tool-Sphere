@@ -26,7 +26,7 @@ export function AdminLoginForm() {
         body: JSON.stringify({
           email,
           password,
-          totpCode,
+          ...(totpCode.trim() ? { totpCode: totpCode.trim() } : {}),
           turnstileToken: 'dev-placeholder',
         }),
       });
@@ -84,18 +84,16 @@ export function AdminLoginForm() {
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="admin-totp">
-              6-Digit TOTP Code (Mandatory)
+              6-Digit TOTP Code (Optional if MFA bypass is enabled)
             </label>
             <input
               id="admin-totp"
               type="text"
               inputMode="numeric"
-              pattern="\d{6}"
               maxLength={6}
-              required
               value={totpCode}
               onChange={(e) => setTotpCode(e.target.value)}
-              placeholder="000000"
+              placeholder="000000 (leave blank if bypassed)"
               className="w-full rounded-sm border border-hairline bg-inset px-3 py-2 font-mono text-sm text-ink-primary outline-none focus:border-signal"
             />
           </div>

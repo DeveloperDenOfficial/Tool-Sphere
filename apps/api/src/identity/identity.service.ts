@@ -202,7 +202,7 @@ export class IdentityService {
   }
 
   async adminLogin(
-    input: LoginRequest & { readonly totpCode: string },
+    input: LoginRequest & { readonly totpCode?: string | undefined },
     meta: { ipAddress?: string; userAgent?: string },
   ): Promise<AuthResult> {
     await this.turnstile.verify(input.turnstileToken, meta.ipAddress);
@@ -226,19 +226,23 @@ export class IdentityService {
       throw new UnauthorizedException('Invalid admin credentials');
     }
 
-    if (!user.totpCredential || !user.totpCredential.verified) {
-      throw new UnauthorizedException('Mandatory TOTP MFA is not configured');
-    }
+    const bypassMfa = process.env.ADMIN_BYPASS_MFA === 'true';
 
-    if (!verifyTotpCode(user.totpCredential.secretEnc, input.totpCode)) {
-      await this.audit.record({
-        actorId: user.id,
-        action: 'admin.login_mfa_failed',
-        entityType: 'user',
-        entityId: user.id,
-        ipAddress: meta.ipAddress ?? null,
-      });
-      throw new UnauthorizedException('Invalid TOTP verification code');
+    if (!bypassMfa) {
+      if (!user.totpCredential || !user.totpCredential.verified) {
+        throw new UnauthorizedException('Mandatory TOTP MFA is not configured');
+      }
+
+      if (!input.totpCode || !verifyTotpCode(user.totpCredential.secretEnc, input.totpCode)) {
+        await this.audit.record({
+          actorId: user.id,
+          action: 'admin.login_mfa_failed',
+          entityType: 'user',
+          entityId: user.id,
+          ipAddress: meta.ipAddress ?? null,
+        });
+        throw new UnauthorizedException('Invalid TOTP verification code');
+      }
     }
 
     const rawToken = generateSessionToken();
@@ -250,7 +254,7 @@ export class IdentityService {
         tokenHash: hashToken(rawToken),
         ipAddress: meta.ipAddress ?? null,
         userAgent: meta.userAgent ?? null,
-        mfaVerified: true,
+        mfaVerified: !bypassMfa,
         expiresAt,
       },
     });

@@ -23,7 +23,7 @@ import {
 import { IdentityService } from './identity.service.js';
 
 const AdminLoginSchema = LoginRequestSchema.extend({
-  totpCode: TotpVerifyRequestSchema.shape.code,
+  totpCode: TotpVerifyRequestSchema.shape.code.optional().or(z.literal('')),
 });
 
 function setWebAuthCookies(
@@ -100,10 +100,16 @@ export class IdentityController {
       throw new BadRequestException(parsed.error.flatten());
     }
 
-    const result = await this.identity.adminLogin(parsed.data, {
-      ...(req.ip ? { ipAddress: req.ip } : {}),
-      ...(req.headers['user-agent'] ? { userAgent: req.headers['user-agent'] } : {}),
-    });
+    const result = await this.identity.adminLogin(
+      {
+        ...parsed.data,
+        ...(parsed.data.totpCode ? { totpCode: parsed.data.totpCode } : {}),
+      },
+      {
+        ...(req.ip ? { ipAddress: req.ip } : {}),
+        ...(req.headers['user-agent'] ? { userAgent: req.headers['user-agent'] } : {}),
+      },
+    );
 
     const isProd = process.env.NODE_ENV === 'production';
     res.cookie(ADMIN_SESSION_COOKIE, result.rawToken, {

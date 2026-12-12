@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { LAUNCH_CATEGORIES, LAUNCH_TOOL_METADATA } from '@toolsphere/tools';
 import { ADMIN_ROLE_CODES, PERMISSION_CODES, PLAN_FILE_LIMITS } from '@toolsphere/types';
+import { hashPassword } from '../src/identity/crypto.utils.js';
 
 const prisma = new PrismaClient();
 
@@ -139,8 +140,42 @@ async function main(): Promise<void> {
     }
   }
 
+  // 5. Seed Default Super Admin (override via SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD)
+  const adminEmail = (process.env.SEED_ADMIN_EMAIL ?? 'admin@toolsphere.app').trim().toLowerCase();
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? 'Admin@123456!';
+  const superAdminRole = await prisma.role.findUnique({ where: { code: 'SUPER_ADMIN' } });
+
+  if (superAdminRole) {
+    const passwordHash = await hashPassword(adminPassword);
+    const adminUserAccount = await prisma.user.upsert({
+      where: { email: adminEmail },
+      create: {
+        email: adminEmail,
+        passwordHash,
+        displayName: 'Super Admin',
+        emailVerified: true,
+        isActive: true,
+      },
+      update: {
+        passwordHash,
+        isActive: true,
+      },
+    });
+
+    await prisma.adminUser.upsert({
+      where: { userId: adminUserAccount.id },
+      create: {
+        userId: adminUserAccount.id,
+        roleId: superAdminRole.id,
+      },
+      update: {
+        roleId: superAdminRole.id,
+      },
+    });
+  }
+
   console.log(
-    `Seeded ${LAUNCH_CATEGORIES.length} categories, ${LAUNCH_TOOL_METADATA.length} tools, 2 plans, ${ADMIN_ROLE_CODES.length} roles.`,
+    `Seeded ${LAUNCH_CATEGORIES.length} categories, ${LAUNCH_TOOL_METADATA.length} tools, 2 plans, ${ADMIN_ROLE_CODES.length} roles, and default SUPER_ADMIN (${adminEmail}).`,
   );
 }
 
