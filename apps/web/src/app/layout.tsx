@@ -76,6 +76,7 @@ export default async function RootLayout({ children }: { readonly children: Reac
         <SiteShell
           runtimeVars={runtime.variables}
           branding={runtime.branding}
+          languages={runtime.languages}
           announcements={runtime.announcements}
           tools={catalog.tools}
         >

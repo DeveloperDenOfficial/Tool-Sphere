@@ -52,6 +52,22 @@ interface ApiKeyRow {
   readonly createdAt: string;
 }
 
+interface EntitlementSnapshot {
+  readonly planTier: string;
+  readonly pdfMaxBytes: number;
+  readonly imageMaxBytes: number;
+  readonly dailyServerRunsRemaining: number;
+}
+
+interface SupportTicketRow {
+  readonly id: string;
+  readonly subject: string;
+  readonly status: string;
+  readonly message: string;
+  readonly createdAt: string;
+  readonly messages?: ReadonlyArray<{ id: string; senderRole: string; body: string; createdAt: string }>;
+}
+
 export function DashboardClient() {
   const [user, setUser] = useState<Principal | null>(null);
   const [sessions, setSessions] = useState<SessionItem[]>([]);
@@ -59,6 +75,11 @@ export function DashboardClient() {
   const [savedItems, setSavedItems] = useState<SavedItemRow[]>([]);
   const [workspaces, setWorkspaces] = useState<WorkspaceRow[]>([]);
   const [apiKeys, setApiKeys] = useState<ApiKeyRow[]>([]);
+  const [entitlement, setEntitlement] = useState<EntitlementSnapshot | null>(null);
+  const [tickets, setTickets] = useState<SupportTicketRow[]>([]);
+  const [ticketSubject, setTicketSubject] = useState('');
+  const [ticketMessage, setTicketMessage] = useState('');
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [newTeamName, setNewTeamName] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -73,12 +94,14 @@ export function DashboardClient() {
       const meData = (await meRes.json()) as { user: Principal };
       setUser(meData.user);
 
-      const [sessRes, execRes, savedRes, wsRes, keyRes] = await Promise.all([
+      const [sessRes, execRes, savedRes, wsRes, keyRes, entRes, ticketRes] = await Promise.all([
         fetch(`${API_URL}/auth/sessions`, { credentials: 'include' }),
         fetch(`${API_URL}/workspace/executions`, { credentials: 'include' }),
         fetch(`${API_URL}/workspace/saved-items`, { credentials: 'include' }),
         fetch(`${API_URL}/workspace/list`, { credentials: 'include' }),
         fetch(`${API_URL}/developer/keys`, { credentials: 'include' }),
+        fetch(`${API_URL}/workspace/entitlement`, { credentials: 'include' }).catch(() => null),
+        fetch(`${API_URL}/workspace/support/tickets`, { credentials: 'include' }).catch(() => null),
       ]);
 
       if (sessRes.ok) setSessions(((await sessRes.json()) as { sessions: SessionItem[] }).sessions);
@@ -86,6 +109,13 @@ export function DashboardClient() {
       if (savedRes.ok) setSavedItems(((await savedRes.json()) as { items: SavedItemRow[] }).items);
       if (wsRes.ok) setWorkspaces(((await wsRes.json()) as { workspaces: WorkspaceRow[] }).workspaces);
       if (keyRes.ok) setApiKeys(((await keyRes.json()) as { keys: ApiKeyRow[] }).keys);
+      if (entRes?.ok) {
+        const data = (await entRes.json()) as { entitlement?: EntitlementSnapshot | null };
+        setEntitlement(data.entitlement ?? null);
+      }
+      if (ticketRes?.ok) {
+        setTickets(((await ticketRes.json()) as { tickets?: SupportTicketRow[] }).tickets ?? []);
+      }
     } catch {
       setUser(null);
     } finally {
@@ -336,6 +366,122 @@ export function DashboardClient() {
           </tbody>
         </table>
       </div>
+
+      <section className="space-y-4 rounded-lg border border-hairline bg-surface p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-sm font-bold text-ink-primary">Plan &amp; Runtime Limits</h2>
+            {entitlement ? (
+              <p className="mt-0.5 text-xs text-ink-muted">
+                PDF limit: {Math.round(entitlement.pdfMaxBytes / (1024 * 1024))} MB · Image limit: {Math.round(entitlement.imageMaxBytes / (1024 * 1024))} MB · {entitlement.dailyServerRunsRemaining} daily server runs remaining
+              </p>
+            ) : (
+              <p className="mt-0.5 text-xs text-ink-muted">Active workspace entitlement details.</p>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            {entitlement ? <Badge tone={entitlement.planTier === 'PRO' ? 'teal' : 'neutral'}>{entitlement.planTier}</Badge> : null}
+            <Link href="/pricing">
+              <Button size="sm" variant="secondary">Manage Plan</Button>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-4 rounded-lg border border-hairline bg-surface p-4">
+        <h2 className="font-display text-sm font-bold text-ink-primary">Support Tickets ({tickets.length})</h2>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!ticketSubject.trim() || !ticketMessage.trim()) return;
+            const res = await fetch(`${API_URL}/workspace/support/tickets`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ subject: ticketSubject.trim(), message: ticketMessage.trim() }),
+            });
+            if (res.ok) {
+              setTicketSubject('');
+              setTicketMessage('');
+              await loadAccount();
+            }
+          }}
+          className="space-y-2 text-xs"
+        >
+          <input
+            type="text"
+            required
+            minLength={3}
+            value={ticketSubject}
+            onChange={(e) => setTicketSubject(e.target.value)}
+            placeholder="Ticket subject..."
+            className="w-full rounded-md border border-hairline bg-inset px-3 py-1.5 text-xs"
+          />
+          <textarea
+            rows={2}
+            required
+            minLength={5}
+            value={ticketMessage}
+            onChange={(e) => setTicketMessage(e.target.value)}
+            placeholder="Describe your issue or question..."
+            className="w-full rounded-md border border-hairline bg-inset px-3 py-1.5 text-xs"
+          />
+          <Button size="sm" variant="primary" type="submit">Submit Support Ticket</Button>
+        </form>
+
+        {tickets.length > 0 ? (
+          <div className="space-y-3 text-xs">
+            {tickets.map((t) => (
+              <div key={t.id} className="space-y-2 rounded-lg border border-hairline bg-inset p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-ink-primary">{t.subject}</span>
+                  <Badge tone={t.status === 'OPEN' ? 'signal' : 'teal'}>{t.status}</Badge>
+                </div>
+                <div className="space-y-1.5">
+                  {(t.messages ?? []).map((m) => (
+                    <div
+                      key={m.id}
+                      className={`rounded-md border px-2.5 py-1.5 ${
+                        m.senderRole === 'ADMIN' ? 'border-[#2563EB]/30 bg-[#2563EB]/5' : 'border-hairline bg-surface'
+                      }`}
+                    >
+                      <span className="font-mono text-[10px] uppercase text-ink-muted">{m.senderRole}: </span>
+                      <span>{m.body}</span>
+                    </div>
+                  ))}
+                </div>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const reply = (replyDrafts[t.id] ?? '').trim();
+                    if (!reply) return;
+                    const res = await fetch(`${API_URL}/workspace/support/tickets/${t.id}/reply`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      credentials: 'include',
+                      body: JSON.stringify({ body: reply }),
+                    });
+                    if (res.ok) {
+                      setReplyDrafts((prev) => ({ ...prev, [t.id]: '' }));
+                      await loadAccount();
+                    }
+                  }}
+                  className="flex gap-2"
+                >
+                  <input
+                    type="text"
+                    value={replyDrafts[t.id] ?? ''}
+                    onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [t.id]: e.target.value }))}
+                    placeholder="Reply to thread..."
+                    className="min-w-0 flex-1 rounded-md border border-hairline bg-surface px-2.5 py-1 text-xs"
+                  />
+                  <Button size="sm" variant="secondary" type="submit">Reply</Button>
+                </form>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </section>
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-surface p-4">
         <div>

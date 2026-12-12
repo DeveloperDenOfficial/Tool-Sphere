@@ -20,6 +20,8 @@ import {
   RequireRoles,
 } from '../identity/auth.guard.js';
 import { AdminService } from './admin.service.js';
+import { EmailProvider } from '../notifications/email.provider.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 
 const UpdateToolSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
@@ -164,7 +166,11 @@ function compact<T extends Record<string, unknown>>(obj: T): Partial<{ [K in key
 @Controller('admin')
 @UseGuards(AdminAuthGuard)
 export class AdminController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly admin: AdminService,
+    private readonly email: EmailProvider,
+    private readonly prisma: PrismaService,
+  ) {}
 
   @Get('overview')
   @RequirePermissions('view')
@@ -612,6 +618,45 @@ export class AdminController {
   @RequirePermissions('configure')
   deleteAlertRecipient(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return this.admin.deleteAlertRecipient(id, req.principal!.userId, req.ip);
+  }
+
+  @Post('monitoring/recipients/:id/test')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
+  async testAlertRecipient(@Param('id') id: string) {
+    const recipient = await this.prisma.alertRecipient.findUnique({ where: { id } });
+    if (!recipient) {
+      throw new BadRequestException('Alert recipient not found.');
+    }
+    try {
+      const sent = await this.email.send({
+        to: recipient.email,
+        subject: 'Tool Sphere Monitoring — Test Alert',
+        html: `<p>Hello ${recipient.name},</p><p>This is a test monitoring alert from Tool Sphere Admin.</p>`,
+        text: `Hello ${recipient.name}, this is a test monitoring alert from Tool Sphere Admin.`,
+      });
+      await this.prisma.deliveryLog.create({
+        data: {
+          channel: 'ALERT',
+          recipient: recipient.email,
+          subject: 'Tool Sphere Monitoring — Test Alert',
+          status: 'SENT',
+        },
+      });
+      return { ok: true, messageId: sent.messageId };
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : 'Alert delivery failed';
+      await this.prisma.deliveryLog.create({
+        data: {
+          channel: 'ALERT',
+          recipient: recipient.email,
+          subject: 'Tool Sphere Monitoring — Test Alert',
+          status: 'FAILED',
+          error: errorMsg,
+        },
+      });
+      return { ok: false, error: errorMsg };
+    }
   }
 
   @Get('monitoring/delivery-logs')

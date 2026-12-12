@@ -330,7 +330,32 @@ export function AdminMonitoringClient() {
                     <div className="font-semibold">{rec.name}</div>
                     <div className="font-mono text-[11px] text-ink-muted">{rec.email}</div>
                   </div>
-                  <div className="flex gap-1.5">
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={incBusy}
+                      onClick={async () => {
+                        setIncBusy(true);
+                        try {
+                          const res = await adminFetch<{ ok: boolean; error?: string }>(
+                            `/admin/monitoring/recipients/${rec.id}/test`,
+                            { method: 'POST' },
+                          );
+                          pushAdminToast(
+                            res.ok ? 'success' : 'error',
+                            res.ok ? `Test alert sent to ${rec.email}.` : res.error ?? 'Test alert failed.',
+                          );
+                          await probe(false);
+                        } catch (err) {
+                          pushAdminToast('error', err instanceof Error ? err.message : 'Test alert failed.');
+                        } finally {
+                          setIncBusy(false);
+                        }
+                      }}
+                    >
+                      Test
+                    </Button>
                     <Button
                       size="sm"
                       onClick={() => void adminFetch(`/admin/monitoring/recipients/${rec.id}`, { method: 'PATCH', body: JSON.stringify({ isActive: !rec.isActive }) }).then(() => probe(false))}

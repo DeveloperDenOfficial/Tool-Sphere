@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  Optional,
   Param,
   Post,
   Req,
@@ -11,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
+import { EntitlementService } from '../entitlement/entitlement.service.js';
 import { AuthGuard, type AuthenticatedRequest } from '../identity/auth.guard.js';
 import { WorkspaceService } from './workspace.service.js';
 
@@ -52,7 +54,21 @@ const AcceptInviteSchema = z.object({
 @Controller('workspace')
 @UseGuards(AuthGuard)
 export class WorkspaceController {
-  constructor(private readonly workspace: WorkspaceService) {}
+  constructor(
+    private readonly workspace: WorkspaceService,
+    @Optional() private readonly entitlement?: EntitlementService,
+  ) {}
+
+  @Get('entitlement')
+  async getEntitlement(@Req() req: AuthenticatedRequest) {
+    if (!this.entitlement) {
+      return { entitlement: null };
+    }
+    const entitlement = await this.entitlement.getWorkspaceEntitlement(
+      req.principal!.personalWorkspaceId || null,
+    );
+    return { entitlement };
+  }
 
   @Get('list')
   async listWorkspaces(@Req() req: AuthenticatedRequest) {

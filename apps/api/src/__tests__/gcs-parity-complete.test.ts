@@ -102,4 +102,36 @@ describe('GCS Parity Complete: Announcements, Alert Recipients & AI Knowledge', 
     expect(out.displayName).toBe('Ops Lead');
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'admin.profile_updated' }));
   });
+
+  it('injects approved AI knowledge items into AiOrchestratorService systemInstruction', async () => {
+    const { AiOrchestratorService } = await import('../ai/ai-orchestrator.service.js');
+    const generateStructuredJson = vi.fn().mockResolvedValue({
+      model: 'gemini-2.5-flash',
+      jsonText: '{"summary":"ok"}',
+      totalTokens: 12,
+    });
+    const prisma = {
+      aiKnowledgeItem: {
+        findMany: vi.fn().mockResolvedValue([
+          { title: 'Brand Tone', content: 'Always respond in crisp bullet points.' },
+        ]),
+      },
+    };
+    const orchestrator = new AiOrchestratorService(
+      { providerName: 'gemini', generateStructuredJson } as never,
+      { reserveCredits: vi.fn(), settleCredits: vi.fn(), releaseCredits: vi.fn() } as never,
+      undefined,
+      undefined,
+      prisma as never,
+    );
+    await orchestrator.runAiTool({
+      toolSlug: 'ai-text-summarizer',
+      prompt: 'Summarize this text cleanly.',
+    });
+    expect(generateStructuredJson).toHaveBeenCalledWith(
+      expect.objectContaining({
+        systemInstruction: expect.stringContaining('Always respond in crisp bullet points.'),
+      }),
+    );
+  });
 });

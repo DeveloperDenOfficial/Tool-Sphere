@@ -11,6 +11,7 @@ import { getAiToolBySlug } from '@toolsphere/tools';
 import { createHash, randomUUID } from 'node:crypto';
 import { SystemSettingsService } from '../admin/system-settings.service.js';
 import { LedgerService } from '../ledger/ledger.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { ToolRegistryService } from '../tool-registry/tool-registry.service.js';
 import { AiProvider } from './ai.provider.js';
 
@@ -30,6 +31,7 @@ export class AiOrchestratorService {
     private readonly ledger: LedgerService,
     private readonly settings?: SystemSettingsService,
     @Optional() private readonly toolRegistry?: ToolRegistryService,
+    @Optional() private readonly prisma?: PrismaService,
   ) {}
 
   private computeRequestHash(workspaceId: string | undefined, toolSlug: string, prompt: string): string {
@@ -120,10 +122,33 @@ export class AiOrchestratorService {
       );
     }
 
+    let approvedKnowledgeText = '';
+    if (this.prisma?.aiKnowledgeItem) {
+      try {
+        const items = await this.prisma.aiKnowledgeItem.findMany({
+          where: {
+            status: 'APPROVED',
+            OR: [{ toolSlug: null }, { toolSlug: spec.slug }],
+          },
+          orderBy: { updatedAt: 'desc' },
+          take: 5,
+          select: { title: true, content: true },
+        });
+        if (items.length > 0) {
+          approvedKnowledgeText = items.map((i) => `[${i.title}]\n${i.content}`).join('\n\n');
+        }
+      } catch {
+        // Keep AI execution resilient if knowledge query is unavailable in isolated tests
+      }
+    }
+
     try {
-      const instruction = gov?.published.systemPreamble
-        ? `${gov.published.systemPreamble}\n\n${spec.systemInstruction}`
-        : spec.systemInstruction;
+      const parts = [
+        gov?.published.systemPreamble ?? '',
+        approvedKnowledgeText,
+        spec.systemInstruction,
+      ].filter((s) => s.trim().length > 0);
+      const instruction = parts.join('\n\n');
       const res = await this.aiProvider.generateStructuredJson({
         systemInstruction: instruction,
         prompt: params.prompt,

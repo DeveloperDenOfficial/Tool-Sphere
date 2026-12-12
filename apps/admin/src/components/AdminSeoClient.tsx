@@ -74,6 +74,7 @@ export function AdminSeoClient() {
     noIndex: boolean;
   } | null>(null);
   const [audit, setAudit] = useState<SeoAuditReport | null>(null);
+  const [auditRuns, setAuditRuns] = useState<Array<{ id: string; liveTools: number; activeCategories: number; issueCount: number; createdAt: string }>>([]);
   const [auditing, setAuditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -82,17 +83,19 @@ export function AdminSeoClient() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [seoRes, toolsRes, catsRes, redirRes] = await Promise.all([
+      const [seoRes, toolsRes, catsRes, redirRes, runsRes] = await Promise.all([
         adminFetch<SeoConfigState>('/admin/settings/seo'),
         adminFetch<{ tools: Array<ToolSeoRow & { status: string }>; total?: number }>(
           `/admin/tools?page=${toolPage}&pageSize=${ADMIN_MAX_PAGE_SIZE}&status=LIVE`,
         ),
         adminFetch<{ categories: Array<{ isActive: boolean }> }>('/admin/categories'),
         adminFetch<{ redirects: Array<{ isActive: boolean }> }>('/admin/redirects'),
+        adminFetch<{ runs: Array<{ id: string; liveTools: number; activeCategories: number; issueCount: number; createdAt: string }> }>('/admin/seo/audit/runs?limit=10').catch(() => ({ runs: [] })),
       ]);
       setForm({ ...DEFAULT_SEO, ...seoRes });
       setToolRows(toolsRes.tools);
       setToolTotal(toolsRes.total ?? toolsRes.tools.length);
+      setAuditRuns(runsRes.runs);
       setLiveStats({
         tools: toolsRes.total ?? toolsRes.tools.filter((t) => t.status === 'LIVE').length,
         categories: catsRes.categories.filter((c) => c.isActive).length,
@@ -114,6 +117,8 @@ export function AdminSeoClient() {
     try {
       const rep = await adminFetch<SeoAuditReport>('/admin/seo/audit');
       setAudit(rep);
+      const runsRes = await adminFetch<{ runs: Array<{ id: string; liveTools: number; activeCategories: number; issueCount: number; createdAt: string }> }>('/admin/seo/audit/runs?limit=10').catch(() => null);
+      if (runsRes) setAuditRuns(runsRes.runs);
       pushAdminToast('success', `SEO audit complete: ${rep.issueCount} issue(s) found.`);
     } catch (err) {
       pushAdminToast('error', err instanceof Error ? err.message : 'SEO audit failed.');
@@ -471,6 +476,23 @@ export function AdminSeoClient() {
             </tbody>
           </table>
           <PaginationBar page={toolPage} pageSize={ADMIN_MAX_PAGE_SIZE} totalCount={toolTotal} loading={loading} onPageChange={setToolPage} />
+        </div>
+
+        <div className="space-y-2 pt-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Recent Audit Runs ({auditRuns.length})</h3>
+          {auditRuns.length === 0 ? (
+            <p className="text-xs text-ink-muted">No persisted SEO audit runs yet. Click &ldquo;Run SEO Audit&rdquo; above.</p>
+          ) : (
+            <div className="space-y-1.5 text-xs">
+              {auditRuns.map((r) => (
+                <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-inset px-3 py-2 font-mono">
+                  <span>{new Date(r.createdAt).toLocaleString()}</span>
+                  <span className="text-ink-muted">{r.liveTools} tools · {r.activeCategories} categories</span>
+                  <Badge tone={r.issueCount > 0 ? 'signal' : 'teal'}>{r.issueCount} issues</Badge>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
     </form>

@@ -6,8 +6,10 @@ import Link from 'next/link';
 import React from 'react';
 import {
   DEFAULT_PUBLIC_BRANDING,
+  DEFAULT_PUBLIC_LANGUAGES,
   type PublicAnnouncement,
   type PublicBrandingConfig,
+  type PublicLanguagesConfig,
   type PublicPlatformVariables,
 } from '@/lib/publicCatalog';
 import { openGlobalSearch } from '@/lib/toolSearch';
@@ -42,17 +44,53 @@ export function SiteShell({
   children,
   runtimeVars,
   branding = DEFAULT_PUBLIC_BRANDING,
+  languages = DEFAULT_PUBLIC_LANGUAGES,
   announcements = [],
   tools = [],
 }: {
   readonly children: React.ReactNode;
   readonly runtimeVars?: PublicPlatformVariables;
   readonly branding?: PublicBrandingConfig;
+  readonly languages?: PublicLanguagesConfig;
   readonly announcements?: readonly PublicAnnouncement[];
   readonly tools?: readonly ToolMetadata[];
 }) {
   const [dismissedIds, setDismissedIds] = React.useState<string[]>([]);
+  const [locale, setLocale] = React.useState<string>(languages.defaultLocale || 'en');
   const activeAnnouncement = announcements.find((a) => !dismissedIds.includes(a.id));
+
+  React.useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('ts-locale');
+      if (saved && languages.enabledLocales.includes(saved)) {
+        setLocale(saved);
+        document.documentElement.lang = saved;
+      } else {
+        setLocale(languages.defaultLocale || 'en');
+        document.documentElement.lang = languages.defaultLocale || 'en';
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    const onWinError = (event: ErrorEvent) => {
+      if (!event.message) return;
+      const apiBase =
+        process.env.NEXT_PUBLIC_API_URL ??
+        (window.location.hostname !== 'localhost' ? '/api/v1' : 'http://localhost:4000/api/v1');
+      void fetch(`${apiBase}/registry/client-error`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: event.message.slice(0, 400),
+          source: 'web-window',
+          path: window.location.pathname,
+        }),
+      }).catch(() => undefined);
+    };
+    window.addEventListener('error', onWinError);
+    return () => window.removeEventListener('error', onWinError);
+  }, [languages.defaultLocale, languages.enabledLocales]);
 
   return (
     <ThemeProvider>
@@ -148,6 +186,27 @@ export function SiteShell({
                 </kbd>
               </button>
               <ThemeToggle />
+              {languages.allowUserSwitch && languages.enabledLocales.length > 1 ? (
+                <select
+                  aria-label="Select language"
+                  value={locale}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setLocale(next);
+                    document.documentElement.lang = next;
+                    try {
+                      window.localStorage.setItem('ts-locale', next);
+                    } catch {
+                      // Ignore
+                    }
+                  }}
+                  className="hidden h-8 rounded-lg border border-hairline bg-inset px-2 font-mono text-[11px] uppercase text-ink-primary sm:block"
+                >
+                  {languages.enabledLocales.map((code) => (
+                    <option key={code} value={code}>{code}</option>
+                  ))}
+                </select>
+              ) : null}
               <Link href="/auth" className="hidden sm:inline-flex">
                 <Button variant="primary" size="sm">
                   Sign In
