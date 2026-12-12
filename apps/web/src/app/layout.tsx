@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import React from 'react';
 import { SiteShell } from '@/components/SiteShell';
-import { fetchRuntimeConfig } from '@/lib/publicCatalog';
+import { fetchLiveCatalog, fetchRuntimeConfig } from '@/lib/publicCatalog';
 import './globals.css';
 
 const CANONICAL_HOSTS = new Set(['toolsphere.app', 'www.toolsphere.app']);
@@ -27,7 +27,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { readonly children: React.ReactNode }) {
-  const runtime = await fetchRuntimeConfig();
+  const [runtime, catalog] = await Promise.all([
+    fetchRuntimeConfig(),
+    fetchLiveCatalog(),
+  ]);
   return (
     <html
       lang="en"
@@ -45,7 +48,9 @@ export default async function RootLayout({ children }: { readonly children: Reac
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>
-        <SiteShell runtimeVars={runtime.variables}>{children}</SiteShell>
+        <SiteShell runtimeVars={runtime.variables} tools={catalog.tools}>
+          {children}
+        </SiteShell>
       </body>
     </html>
   );

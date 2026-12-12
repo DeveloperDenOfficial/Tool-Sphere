@@ -19,18 +19,29 @@ export const DEFAULT_HOMEPAGE_HERO: HomepageHeroConfig = {
   showRecentTools: true,
 };
 
-export async function fetchPublishedHomepageHero(): Promise<HomepageHeroConfig> {
-  const upstream = process.env.API_UPSTREAM_URL ?? process.env.NEXT_PUBLIC_API_URL;
-  if (!upstream || upstream.startsWith('/')) {
-    return DEFAULT_HOMEPAGE_HERO;
+function getServerApiBase(): string {
+  const upstream = process.env.API_UPSTREAM_URL?.trim();
+  if (upstream) {
+    return upstream.endsWith('/api/v1') ? upstream : `${upstream.replace(/\/+$/, '')}/api/v1`;
   }
-  const base = upstream.replace(/\/+$/, '');
-  const endpoint = base.endsWith('/api/v1')
-    ? `${base}/public/homepage-hero`
-    : `${base}/api/v1/public/homepage-hero`;
+  const pub = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (pub && pub.startsWith('http')) {
+    return pub.endsWith('/api/v1') ? pub : `${pub.replace(/\/+$/, '')}/api/v1`;
+  }
+  return process.env.NODE_ENV === 'production'
+    ? 'https://api.toolsphere.app/api/v1'
+    : 'http://localhost:4000/api/v1';
+}
+
+export async function fetchPublishedHomepageHero(): Promise<HomepageHeroConfig> {
+  const base = getServerApiBase();
+  const endpoint = `${base}/public/homepage-hero`;
 
   try {
-    const res = await fetch(endpoint, { cache: 'no-store' });
+    const res = await fetch(endpoint, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(2500),
+    });
     if (!res.ok) return DEFAULT_HOMEPAGE_HERO;
     const raw = (await res.json()) as Partial<HomepageHeroConfig>;
     return {

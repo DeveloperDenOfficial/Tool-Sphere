@@ -1,10 +1,13 @@
 'use client';
 
+import type { ToolMetadata } from '@toolsphere/tools';
 import { Button, ThemeProvider, useTheme } from '@toolsphere/ui';
 import Link from 'next/link';
 import React from 'react';
 import type { PublicPlatformVariables } from '@/lib/publicCatalog';
+import { openGlobalSearch } from '@/lib/toolSearch';
 import { CookieConsent } from './CookieConsent';
+import { GlobalSearchModal } from './GlobalSearchModal';
 
 function ThemeToggle() {
   const { mode, setMode } = useTheme();
@@ -33,9 +36,11 @@ function ThemeToggle() {
 export function SiteShell({
   children,
   runtimeVars,
+  tools = [],
 }: {
   readonly children: React.ReactNode;
   readonly runtimeVars?: PublicPlatformVariables;
+  readonly tools?: readonly ToolMetadata[];
 }) {
   return (
     <ThemeProvider>
@@ -82,7 +87,22 @@ export function SiteShell({
               </Link>
             </nav>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openGlobalSearch()}
+                aria-label="Search tools (Ctrl+K)"
+                className="inline-flex min-h-[36px] items-center gap-2 rounded-xl border border-hairline bg-inset px-2.5 text-xs font-medium text-ink-muted transition hover:border-[#2563EB] hover:text-ink-primary"
+              >
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+                <span className="hidden sm:inline">Search</span>
+                <kbd className="hidden rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px] md:inline-block">
+                  Ctrl K
+                </kbd>
+              </button>
               <ThemeToggle />
               <Link href="/auth" className="hidden sm:inline-flex">
                 <Button variant="primary" size="sm">
@@ -145,6 +165,7 @@ export function SiteShell({
         </nav>
 
         <CookieConsent />
+        <GlobalSearchModal tools={tools} />
       </div>
     </ThemeProvider>
   );

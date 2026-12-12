@@ -4,6 +4,7 @@ import type { CategorySeed, ToolMetadata } from '@toolsphere/tools';
 import Link from 'next/link';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_HOMEPAGE_HERO, type HomepageHeroConfig } from '@/lib/homepageHero';
+import { filterTools, openGlobalSearch } from '@/lib/toolSearch';
 import { HowItWorksSection } from './HowItWorksSection';
 import { StudioDeck } from './StudioDeck';
 import { ToolCard } from './ToolCard';
@@ -84,20 +85,10 @@ export function SearchIndex({
     return map;
   }, [tools]);
 
-  const filteredTools = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return tools.filter((t) => {
-      const matchesCat = activeCategory === 'all' || t.categorySlug === activeCategory;
-      if (!matchesCat) return false;
-      if (!q) return true;
-      return (
-        t.name.toLowerCase().includes(q) ||
-        t.shortDescription.toLowerCase().includes(q) ||
-        t.tags.some((tag) => tag.includes(q)) ||
-        t.synonyms.some((syn) => syn.includes(q))
-      );
-    });
-  }, [query, activeCategory, tools]);
+  const filteredTools = useMemo(
+    () => filterTools(tools, query, activeCategory),
+    [query, activeCategory, tools],
+  );
 
   const toolsByCategory = useMemo(() => {
     const map = new Map<string, ToolMetadata[]>();
@@ -222,29 +213,85 @@ export function SearchIndex({
         }}
       />
 
-      <section aria-label="Popular tools" className="space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
+      <section aria-label="Everyday essentials" className="space-y-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 shrink-0">
             <h2 className="font-display text-2xl font-extrabold tracking-tight text-ink-primary sm:text-3xl">
-              Popular Tools
+              {query.trim() ? `Search Results (${filteredTools.length})` : 'Everyday Essentials'}
             </h2>
-            <p className="mt-1 text-sm text-ink-muted">
-              Start with the 8 utilities people open most—fast, clean, and private.
+            <p className="mt-0.5 text-xs text-ink-muted sm:text-sm">
+              {query.trim()
+                ? `Showing matching tools for "${query.trim()}".`
+                : 'Fast, private utilities—ready in one click.'}
             </p>
           </div>
-          <Link
-            href="/tools"
-            className="border-b-2 border-ink-primary pb-0.5 text-sm font-bold text-ink-primary transition-colors hover:border-[#4F46E5] hover:text-[#4F46E5]"
-          >
-            Browse all {tools.length} tools →
-          </Link>
+
+          <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center lg:w-auto lg:flex-1 lg:justify-end">
+            <div className="relative flex w-full items-center rounded-xl border border-hairline bg-surface px-3.5 shadow-xs transition-all focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 sm:flex-1 lg:max-w-md xl:max-w-lg">
+              <svg
+                className="h-4 w-4 shrink-0 text-ink-muted"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input
+                ref={inputRef}
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search any tool (pdf, remove bg, json, qr)..."
+                aria-label="Search tools"
+                className="min-h-[46px] w-full bg-transparent px-3 text-sm text-ink-primary placeholder:text-ink-muted focus:outline-none"
+              />
+              {query.trim() ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    inputRef.current?.focus();
+                  }}
+                  className="min-h-[28px] rounded-md bg-inset px-2 text-xs font-semibold text-ink-muted hover:text-ink-primary"
+                >
+                  Clear
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => openGlobalSearch(query)}
+                title="Open Global Search (Ctrl+K)"
+                className="hidden shrink-0 rounded border border-hairline bg-inset px-2 py-0.5 font-mono text-[10px] text-ink-muted transition hover:border-[#2563EB] hover:text-[#2563EB] sm:inline-block"
+              >
+                Ctrl+K
+              </button>
+            </div>
+
+            <Link
+              href="/tools"
+              className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#1D4ED8] hover:shadow-md"
+            >
+              <span>Browse all tools</span>
+              <span aria-hidden="true">→</span>
+            </Link>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {popularTools.map((tool) => (
-            <ToolCard key={tool.canonicalId} tool={tool} />
-          ))}
-        </div>
+        {query.trim() && filteredTools.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-hairline bg-surface p-8 text-center text-sm text-ink-muted">
+            No tools matched &ldquo;{query.trim()}&rdquo;. Try another keyword or press{' '}
+            <kbd className="rounded border border-hairline bg-inset px-1.5 py-0.5 font-mono text-xs">Ctrl+K</kbd>.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {(query.trim() ? filteredTools.slice(0, 12) : popularTools).map((tool) => (
+              <ToolCard key={tool.canonicalId} tool={tool} />
+            ))}
+          </div>
+        )}
 
         {heroConfig.showRecentTools && recentTools.length > 0 ? (
           <div className="flex flex-wrap items-center justify-center gap-2 pt-2 text-xs">
