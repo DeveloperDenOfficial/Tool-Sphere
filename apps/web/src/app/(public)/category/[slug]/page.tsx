@@ -1,8 +1,8 @@
-import { LAUNCH_CATEGORIES, LAUNCH_TOOLS } from '@toolsphere/tools';
+import { LAUNCH_CATEGORIES, LAUNCH_TOOL_METADATA } from '@toolsphere/tools';
 import { Badge } from '@toolsphere/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { ToolCard } from '@/components/ToolCard';
 
 interface PageProps {
   readonly params: Promise<{ readonly slug: string }>;
@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const cat = LAUNCH_CATEGORIES.find((c) => c.slug === slug);
   if (!cat) return {};
-  const tools = LAUNCH_TOOLS.filter((t) => t.categorySlug === cat.slug);
+  const tools = LAUNCH_TOOL_METADATA.filter((t) => t.categorySlug === cat.slug);
   const isIndexable = tools.length >= cat.minToolsToShow;
   return {
     title: cat.name,
@@ -31,7 +31,7 @@ export default async function CategoryPage({ params }: PageProps) {
   const cat = LAUNCH_CATEGORIES.find((c) => c.slug === slug);
   if (!cat) notFound();
 
-  const tools = LAUNCH_TOOLS.filter((t) => t.categorySlug === cat.slug);
+  const tools = LAUNCH_TOOL_METADATA.filter((t) => t.categorySlug === cat.slug);
   const isIndexable = tools.length >= cat.minToolsToShow;
 
   return (
@@ -46,35 +46,10 @@ export default async function CategoryPage({ params }: PageProps) {
         </Badge>
       </div>
 
-      <div className="overflow-x-auto rounded-md border border-hairline bg-surface">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead>
-            <tr className="border-b border-hairline text-xs uppercase tracking-wide text-ink-muted">
-              <th className="px-4 py-2.5">Tool</th>
-              <th className="px-4 py-2.5">Description</th>
-              <th className="px-4 py-2.5">Execution</th>
-              <th className="px-4 py-2.5">Access</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tools.map((tool) => (
-              <tr key={tool.canonicalId} className="border-b border-hairline last:border-none hover:bg-inset">
-                <td className="px-4 py-3 font-semibold">
-                  <Link href={`/tools/${tool.slug}`} className="hover:text-signal-text">
-                    {tool.name}
-                  </Link>
-                </td>
-                <td className="px-4 py-3 text-ink-muted">{tool.shortDescription}</td>
-                <td className="px-4 py-3">
-                  <Badge tone={tool.executionMethod === 'SERVER' ? 'signal' : 'neutral'}>
-                    {tool.executionMethod}
-                  </Badge>
-                </td>
-                <td className="px-4 py-3 font-mono text-xs">{tool.accessTier}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {tools.map((tool) => (
+          <ToolCard key={tool.canonicalId} tool={tool} />
+        ))}
       </div>
     </div>
   );

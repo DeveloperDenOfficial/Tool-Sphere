@@ -4,7 +4,7 @@ import type { CategorySeed, ToolMetadata } from '@toolsphere/tools';
 import { Badge } from '@toolsphere/ui';
 import Link from 'next/link';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CategoryIcon } from './CategoryIcon';
+import { ToolCard } from './ToolCard';
 
 interface SearchIndexProps {
   readonly categories: readonly CategorySeed[];
@@ -22,32 +22,6 @@ const POPULAR_SLUGS = [
 
 const RECENT_STORAGE_KEY = 'ts-recent-tool-slugs';
 const HERO_WORDS = ['Business', 'Your Life', 'Everything', 'Education'] as const;
-
-function ToolCard({ tool }: { readonly tool: ToolMetadata }) {
-  return (
-    <Link
-      href={`/tools/${tool.slug}`}
-      className="flex flex-col justify-between gap-3 rounded-xl border border-hairline bg-surface p-4 transition-all duration-200 hover:-translate-y-1 hover:border-[#2563EB] hover:shadow-lg md:p-5"
-    >
-      <div className="space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <CategoryIcon categorySlug={tool.categorySlug} />
-          <Badge tone={tool.executionMethod === 'AI' ? 'signal' : tool.executionMethod === 'SERVER' ? 'signal' : 'teal'}>
-            {tool.executionMethod === 'AI' ? 'AI' : tool.executionMethod === 'SERVER' ? 'Server' : 'Browser'}
-          </Badge>
-        </div>
-        <div>
-          <h3 className="font-display text-base font-semibold text-ink-primary">{tool.name}</h3>
-          <p className="mt-1 line-clamp-2 text-sm text-ink-muted">{tool.shortDescription}</p>
-        </div>
-      </div>
-      <div className="flex items-center justify-between pt-1 font-mono text-xs text-ink-muted">
-        <span>{tool.accessTier}</span>
-        <span className="text-signal-text">&rarr;</span>
-      </div>
-    </Link>
-  );
-}
 
 export function SearchIndex({ categories, tools }: SearchIndexProps) {
   const [query, setQuery] = useState('');
@@ -220,7 +194,7 @@ export function SearchIndex({ categories, tools }: SearchIndexProps) {
               </h2>
               <span className="font-mono text-xs text-ink-muted">6 QUICK START</span>
             </div>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
               {popularTools.map((tool) => (
                 <ToolCard key={tool.canonicalId} tool={tool} />
               ))}
@@ -253,7 +227,7 @@ export function SearchIndex({ categories, tools }: SearchIndexProps) {
                   </h2>
                   <span className="font-mono text-xs text-ink-muted">{items.length} tools</span>
                 </div>
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {items.map((tool) => (
                     <ToolCard key={tool.canonicalId} tool={tool} />
                   ))}

@@ -26,6 +26,12 @@ const AdminLoginSchema = LoginRequestSchema.extend({
   totpCode: TotpVerifyRequestSchema.shape.code.optional().or(z.literal('')),
 });
 
+const BootstrapAdminSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(10).max(128),
+  displayName: z.string().min(2).max(80),
+});
+
 function setWebAuthCookies(
   res: Response,
   rawToken: string,
@@ -89,6 +95,36 @@ export class IdentityController {
     });
 
     setWebAuthCookies(res, result.rawToken, result.expiresAt, result.user.displayName);
+    return { user: result.user };
+  }
+
+  @Get('admin/bootstrap-status')
+  async adminBootstrapStatus() {
+    return this.identity.getAdminBootstrapStatus();
+  }
+
+  @Post('admin/bootstrap')
+  @HttpCode(HttpStatus.CREATED)
+  async adminBootstrap(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const parsed = BootstrapAdminSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten());
+    }
+
+    const result = await this.identity.bootstrapMasterAdmin(parsed.data, {
+      ...(req.ip ? { ipAddress: req.ip } : {}),
+      ...(req.headers['user-agent'] ? { userAgent: req.headers['user-agent'] } : {}),
+    });
+
+    const isProd = process.env.NODE_ENV === 'production';
+    res.cookie(ADMIN_SESSION_COOKIE, result.rawToken, {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: 'strict',
+      path: '/',
+      expires: result.expiresAt,
+    });
+
     return { user: result.user };
   }
 

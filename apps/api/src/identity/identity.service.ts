@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -275,6 +276,97 @@ export class IdentityService {
         email: user.email,
         displayName: user.displayName,
         personalWorkspaceId: user.ownedWorkspaces[0]?.id ?? '',
+      },
+    };
+  }
+
+  async getAdminBootstrapStatus(): Promise<{ readonly needsBootstrap: boolean }> {
+    const count = await this.prisma.adminUser.count();
+    return { needsBootstrap: count === 0 };
+  }
+
+  async bootstrapMasterAdmin(
+    input: { readonly email: string; readonly password: string; readonly displayName: string },
+    meta: { ipAddress?: string; userAgent?: string },
+  ): Promise<AuthResult> {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const passwordHash = await hashPassword(input.password);
+    const rawToken = generateSessionToken();
+    const expiresAt = new Date(Date.now() + ADMIN_SESSION_TTL_MS);
+
+    const created = await this.prisma.$transaction(
+      async (tx) => {
+        const existingAdmins = await tx.adminUser.count();
+        if (existingAdmins > 0) {
+          throw new ForbiddenException('Master admin has already been created.');
+        }
+
+        const existingUser = await tx.user.findUnique({ where: { email: normalizedEmail } });
+        if (existingUser) {
+          throw new ConflictException('An account with this email already exists.');
+        }
+
+        const superRole =
+          (await tx.role.findUnique({ where: { code: 'SUPER_ADMIN' } })) ??
+          (await tx.role.create({ data: { code: 'SUPER_ADMIN', name: 'SUPER ADMIN' } }));
+
+        const user = await tx.user.create({
+          data: {
+            email: normalizedEmail,
+            passwordHash,
+            displayName: input.displayName.trim(),
+            emailVerified: true,
+            isActive: true,
+          },
+        });
+
+        const workspace = await tx.workspace.create({
+          data: {
+            name: `${input.displayName.trim()}'s Workspace`,
+            type: 'PERSONAL',
+            ownerId: user.id,
+          },
+        });
+
+        await tx.adminUser.create({
+          data: {
+            userId: user.id,
+            roleId: superRole.id,
+          },
+        });
+
+        await tx.session.create({
+          data: {
+            userId: user.id,
+            tokenHash: hashToken(rawToken),
+            ipAddress: meta.ipAddress ?? null,
+            userAgent: meta.userAgent ?? null,
+            mfaVerified: false,
+            expiresAt,
+          },
+        });
+
+        return { user, workspace };
+      },
+      { isolationLevel: 'Serializable' },
+    );
+
+    await this.audit.record({
+      actorId: created.user.id,
+      action: 'admin.bootstrap',
+      entityType: 'user',
+      entityId: created.user.id,
+      ipAddress: meta.ipAddress ?? null,
+    });
+
+    return {
+      rawToken,
+      expiresAt,
+      user: {
+        id: created.user.id,
+        email: created.user.email,
+        displayName: created.user.displayName,
+        personalWorkspaceId: created.workspace.id,
       },
     };
   }
