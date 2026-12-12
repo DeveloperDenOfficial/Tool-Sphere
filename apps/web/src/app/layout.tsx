@@ -1,20 +1,20 @@
 import { THEME_INIT_SCRIPT } from '@toolsphere/ui';
 import type { Metadata } from 'next';
-import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from 'next/font/google';
+import { Inter, JetBrains_Mono } from 'next/font/google';
 import { headers } from 'next/headers';
 import React from 'react';
 import { SiteShell } from '@/components/SiteShell';
 import './globals.css';
 
-const bricolage = Bricolage_Grotesque({
+const inter = Inter({
   subsets: ['latin'],
-  variable: '--font-display',
+  variable: '--font-sans',
   display: 'swap',
 });
 
-const instrument = Instrument_Sans({
+const interHeading = Inter({
   subsets: ['latin'],
-  variable: '--font-sans',
+  variable: '--font-display',
   display: 'swap',
 });
 
@@ -50,9 +50,10 @@ export default function RootLayout({ children }: { readonly children: React.Reac
       lang="en"
       data-theme="system"
       suppressHydrationWarning
-      className={`${bricolage.variable} ${instrument.variable} ${jetbrains.variable}`}
+      className={`${interHeading.variable} ${inter.variable} ${jetbrains.variable}`}
     >
       <head>
+        <meta name="color-scheme" content="light dark" />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>

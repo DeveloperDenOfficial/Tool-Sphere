@@ -1,66 +1,140 @@
 :root,
 [data-theme='light'] {
-  --ts-bg-canvas: #f5f2ea;
-  --ts-bg-surface: #fbfaf6;
-  --ts-bg-inset: #ede9df;
-  --ts-ink-primary: #14171c;
-  --ts-ink-muted: #5b5f66;
-  --ts-border-hairline: #dad5c8;
-  --ts-accent-signal: #e5461e;
-  --ts-accent-signal-btn: #cc3a16;
+  color-scheme: light;
+  --aw-color-primary: rgb(1 97 239);
+  --aw-color-secondary: rgb(1 84 207);
+  --aw-color-accent: rgb(109 40 217);
+  --aw-color-text-heading: rgb(0 0 0);
+  --aw-color-text-default: rgb(16 16 16);
+  --aw-color-text-muted: rgb(16 16 16 / 66%);
+  --aw-color-bg-page: rgb(255 255 255);
+  --aw-color-bg-surface: rgb(248 250 252);
+  --aw-color-bg-inset: rgb(241 245 249);
+  --aw-border-hairline: rgb(226 232 240);
+  --aw-border-control: rgb(148 163 184);
+
+  /* Semantic aliases used across apps/web and apps/admin */
+  --ts-bg-canvas: var(--aw-color-bg-page);
+  --ts-bg-surface: var(--aw-color-bg-surface);
+  --ts-bg-inset: var(--aw-color-bg-inset);
+  --ts-ink-primary: var(--aw-color-text-default);
+  --ts-ink-heading: var(--aw-color-text-heading);
+  --ts-ink-muted: var(--aw-color-text-muted);
+  --ts-border-hairline: var(--aw-border-hairline);
+  --ts-border-control: var(--aw-border-control);
+  --ts-accent-signal: var(--aw-color-primary);
+  --ts-accent-signal-btn: var(--aw-color-primary);
+  --ts-accent-signal-btn-hover: var(--aw-color-secondary);
   --ts-accent-signal-btn-ink: #ffffff;
-  --ts-accent-signal-text: #b8330f;
-  --ts-accent-teal: #0e5a5a;
-  --ts-status-danger: #b42318;
-  --ts-status-warn: #9a5b00;
+  --ts-accent-signal-text: var(--aw-color-primary);
+  --ts-accent-teal: var(--aw-color-accent);
+  --ts-status-danger: #dc2626;
+  --ts-status-warn: #d97706;
+  --ts-scrollbar-track: #f1f5f9;
+  --ts-scrollbar-thumb: #94a3b8;
+  --ts-selection-bg: lavender;
+  --ts-selection-fg: #101010;
 }
 
 [data-theme='dark'] {
-  --ts-bg-canvas: #0f1115;
-  --ts-bg-surface: #171a20;
-  --ts-bg-inset: #121419;
-  --ts-ink-primary: #ece8df;
-  --ts-ink-muted: #9ca0a8;
-  --ts-border-hairline: #262a33;
-  --ts-accent-signal: #ff6b45;
-  --ts-accent-signal-btn: #ff6b45;
-  --ts-accent-signal-btn-ink: #0f1115;
-  --ts-accent-signal-text: #ff8364;
-  --ts-accent-teal: #2fa6a6;
-  --ts-status-danger: #f97066;
-  --ts-status-warn: #fdb022;
+  color-scheme: dark;
+  --aw-color-primary: rgb(1 97 239);
+  --aw-color-secondary: rgb(1 84 207);
+  --aw-color-accent: rgb(139 92 246);
+  --aw-color-text-heading: rgb(247 248 248);
+  --aw-color-text-default: rgb(229 236 246);
+  --aw-color-text-muted: rgb(229 236 246 / 66%);
+  --aw-color-bg-page: rgb(3 6 32);
+  --aw-color-bg-surface: rgb(11 16 48);
+  --aw-color-bg-inset: rgb(6 10 38);
+  --aw-border-hairline: rgb(100 116 139 / 24%);
+  --aw-border-control: rgb(100 116 139 / 55%);
+
+  --ts-bg-canvas: var(--aw-color-bg-page);
+  --ts-bg-surface: var(--aw-color-bg-surface);
+  --ts-bg-inset: var(--aw-color-bg-inset);
+  --ts-ink-primary: var(--aw-color-text-default);
+  --ts-ink-heading: var(--aw-color-text-heading);
+  --ts-ink-muted: var(--aw-color-text-muted);
+  --ts-border-hairline: var(--aw-border-hairline);
+  --ts-border-control: var(--aw-border-control);
+  --ts-accent-signal: var(--aw-color-primary);
+  --ts-accent-signal-btn: var(--aw-color-primary);
+  --ts-accent-signal-btn-hover: var(--aw-color-secondary);
+  --ts-accent-signal-btn-ink: #ffffff;
+  --ts-accent-signal-text: #60a5fa;
+  --ts-accent-teal: #a78bfa;
+  --ts-status-danger: #f87171;
+  --ts-status-warn: #fbbf24;
+  --ts-scrollbar-track: #030620;
+  --ts-scrollbar-thumb: #475569;
+  --ts-selection-bg: #000000;
+  --ts-selection-fg: #fffafa;
 }
 
 @media (prefers-color-scheme: dark) {
   [data-theme='system'] {
-    --ts-bg-canvas: #0f1115;
-    --ts-bg-surface: #171a20;
-    --ts-bg-inset: #121419;
-    --ts-ink-primary: #ece8df;
-    --ts-ink-muted: #9ca0a8;
-    --ts-border-hairline: #262a33;
-    --ts-accent-signal: #ff6b45;
-    --ts-accent-signal-btn: #ff6b45;
-    --ts-accent-signal-btn-ink: #0f1115;
-    --ts-accent-signal-text: #ff8364;
-    --ts-accent-teal: #2fa6a6;
-    --ts-status-danger: #f97066;
-    --ts-status-warn: #fdb022;
+    color-scheme: dark;
+    --aw-color-primary: rgb(1 97 239);
+    --aw-color-secondary: rgb(1 84 207);
+    --aw-color-accent: rgb(139 92 246);
+    --aw-color-text-heading: rgb(247 248 248);
+    --aw-color-text-default: rgb(229 236 246);
+    --aw-color-text-muted: rgb(229 236 246 / 66%);
+    --aw-color-bg-page: rgb(3 6 32);
+    --aw-color-bg-surface: rgb(11 16 48);
+    --aw-color-bg-inset: rgb(6 10 38);
+    --aw-border-hairline: rgb(100 116 139 / 24%);
+    --aw-border-control: rgb(100 116 139 / 55%);
+
+    --ts-bg-canvas: var(--aw-color-bg-page);
+    --ts-bg-surface: var(--aw-color-bg-surface);
+    --ts-bg-inset: var(--aw-color-bg-inset);
+    --ts-ink-primary: var(--aw-color-text-default);
+    --ts-ink-heading: var(--aw-color-text-heading);
+    --ts-ink-muted: var(--aw-color-text-muted);
+    --ts-border-hairline: var(--aw-border-hairline);
+    --ts-border-control: var(--aw-border-control);
+    --ts-accent-signal: var(--aw-color-primary);
+    --ts-accent-signal-btn: var(--aw-color-primary);
+    --ts-accent-signal-btn-hover: var(--aw-color-secondary);
+    --ts-accent-signal-btn-ink: #ffffff;
+    --ts-accent-signal-text: #60a5fa;
+    --ts-accent-teal: #a78bfa;
+    --ts-status-danger: #f87171;
+    --ts-status-warn: #fbbf24;
+    --ts-scrollbar-track: #030620;
+    --ts-scrollbar-thumb: #475569;
+    --ts-selection-bg: #000000;
+    --ts-selection-fg: #fffafa;
   }
 }
 
 :root {
-  --ts-radius-sm: 4px;
-  --ts-radius-md: 6px;
-  --ts-radius-lg: 10px;
-  --ts-duration-fast: 120ms;
-  --ts-duration-base: 180ms;
+  --ts-radius-sm: 6px;
+  --ts-radius-md: 8px;
+  --ts-radius-lg: 12px;
+  --ts-duration-fast: 150ms;
+  --ts-duration-base: 200ms;
   --ts-ease-out: cubic-bezier(0.2, 0, 0, 1);
+  accent-color: var(--ts-accent-signal);
+  scrollbar-color: var(--ts-scrollbar-thumb) var(--ts-scrollbar-track);
+}
+
+::selection {
+  background-color: var(--ts-selection-bg);
+  color: var(--ts-selection-fg);
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --ts-duration-fast: 0ms;
     --ts-duration-base: 0ms;
+  }
+}
+
+@media (forced-colors: active) {
+  button {
+    border: 1px solid ButtonText;
   }
 }

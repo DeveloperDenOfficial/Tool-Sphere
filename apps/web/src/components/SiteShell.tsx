@@ -9,7 +9,7 @@ function ThemeToggle() {
   const { mode, setMode } = useTheme();
   return (
     <div
-      className="inline-flex overflow-hidden rounded-sm border border-hairline bg-surface"
+      className="inline-flex overflow-hidden rounded-full border border-hairline bg-surface p-0.5"
       role="group"
       aria-label="Color theme"
     >
@@ -18,8 +18,8 @@ function ThemeToggle() {
           key={m}
           type="button"
           onClick={() => setMode(m)}
-          className={`px-2 py-1 text-xs font-medium capitalize transition-colors duration-fast cursor-pointer ${
-            mode === m ? 'bg-ink-primary text-canvas' : 'text-ink-muted hover:text-ink-primary'
+          className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize transition-colors duration-fast cursor-pointer ${
+            mode === m ? 'bg-signal-btn text-signal-btn-ink' : 'text-ink-muted hover:text-ink-primary'
           }`}
         >
           {m}
@@ -33,34 +33,34 @@ export function SiteShell({ children }: { readonly children: React.ReactNode }) 
   return (
     <ThemeProvider>
       <div className="min-h-screen bg-canvas text-ink-primary">
-        <header className="sticky top-0 z-20 border-b border-hairline bg-canvas">
-          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-5">
-            <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-bold tracking-tight">
+        <header className="sticky top-0 z-40 border-b border-hairline bg-canvas/90 backdrop-blur-md shadow-[0_0.375rem_1.5rem_0_rgb(140_152_164_/_13%)]">
+          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 md:px-6">
+            <Link href="/" className="flex items-center gap-2.5 text-xl font-bold tracking-tight">
               <span
                 aria-hidden="true"
-                className="grid h-5 w-5 place-items-center rounded-sm border border-ink-primary"
+                className="grid h-8 w-8 place-items-center rounded-lg bg-signal-btn text-signal-btn-ink font-mono text-sm font-bold"
               >
-                <span className="h-2 w-2 rounded-full bg-signal" />
+                TS
               </span>
               <span>Tool Sphere</span>
             </Link>
 
-            <nav className="hidden items-center gap-5 text-sm font-medium text-ink-muted sm:flex">
-              <Link href="/" className="hover:text-ink-primary">
+            <nav className="hidden items-center gap-6 text-[15px] font-medium text-ink-muted md:flex">
+              <Link href="/" className="transition-colors hover:text-ink-primary">
                 Tools
               </Link>
-              <Link href="/pricing" className="hover:text-ink-primary">
+              <Link href="/pricing" className="transition-colors hover:text-ink-primary">
                 Pricing
               </Link>
-              <Link href="/dashboard" className="hover:text-ink-primary">
+              <Link href="/dashboard" className="transition-colors hover:text-ink-primary">
                 Workspace
               </Link>
             </nav>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-3">
               <ThemeToggle />
               <Link href="/auth">
-                <Button variant="secondary" size="sm">
+                <Button variant="primary" size="sm">
                   Sign In
                 </Button>
               </Link>
@@ -68,12 +68,12 @@ export function SiteShell({ children }: { readonly children: React.ReactNode }) 
           </div>
         </header>
 
-        <main className="mx-auto max-w-6xl px-5 py-8">{children}</main>
+        <main className="mx-auto max-w-7xl px-4 py-10 md:px-6">{children}</main>
 
-        <footer className="border-t border-hairline bg-canvas py-6 text-xs text-ink-muted">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5">
-            <span>Tool Sphere (toolsphere.app) — Precision Workbench Utilities</span>
-            <div className="flex flex-wrap gap-4">
+        <footer className="border-t border-hairline bg-canvas py-8 text-sm text-ink-muted">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 md:px-6">
+            <span>Tool Sphere (toolsphere.app) — Built for speed &amp; privacy.</span>
+            <div className="flex flex-wrap gap-5">
               <Link href="/pricing" className="hover:text-ink-primary">
                 Pricing
               </Link>

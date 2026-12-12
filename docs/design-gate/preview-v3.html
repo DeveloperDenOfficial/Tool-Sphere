@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Tool Sphere — Modern Studio Theme (Preview v3)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root, [data-theme="light"] {
+      color-scheme: light;
+      --bg-canvas: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --bg-inset: #F8FAFC;
+      --ink-primary: #0F172A;
+      --ink-secondary: #475569;
+      --ink-muted: #64748B;
+      --border-subtle: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --accent: #0F766E;
+      --accent-hover: #0D9488;
+      --accent-soft: #CCFBF1;
+      --accent-ink: #FFFFFF;
+      --signal: #EA580C;
+      --signal-soft: #FFEDD5;
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 8px 24px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+    }
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg-canvas: #09090B;
+      --bg-surface: #111114;
+      --bg-subtle: #18181B;
+      --bg-inset: #0C0C0E;
+      --ink-primary: #FAFAFA;
+      --ink-secondary: #A1A1AA;
+      --ink-muted: #71717A;
+      --border-subtle: #27272A;
+      --border-strong: #3F3F46;
+      --accent: #14B8A6;
+      --accent-hover: #2DD4BF;
+      --accent-soft: rgba(20, 184, 166, 0.14);
+      --accent-ink: #042F2E;
+      --signal: #FB923C;
+      --signal-soft: rgba(251, 146, 60, 0.14);
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.4);
+      --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.55);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+    /* Header */
+    .header {
+      position: sticky; top: 0; z-index: 30;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-xs);
+    }
+    .header-inner {
+      max-width: 1200px; margin: 0 auto; padding: 0 24px; height: 64px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .logo {
+      display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -0.02em;
+    }
+    .logo-icon {
+      width: 30px; height: 30px; border-radius: 8px; background: var(--ink-primary); color: var(--bg-surface);
+      display: grid; place-items: center;
+    }
+    .nav { display: flex; gap: 6px; }
+    .nav-btn {
+      background: transparent; border: none; color: var(--ink-secondary);
+      padding: 7px 12px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 500;
+      cursor: pointer; transition: 140ms ease;
+    }
+    .nav-btn:hover { background: var(--bg-subtle); color: var(--ink-primary); }
+    .nav-btn.active { background: var(--bg-subtle); color: var(--ink-primary); font-weight: 600; }
+
+    .header-right { display: flex; align-items: center; gap: 10px; }
+    .theme-pill {
+      display: inline-flex; padding: 3px; border-radius: 8px; background: var(--bg-subtle); border: 1px solid var(--border-subtle);
+    }
+    .theme-opt {
+      border: none; background: transparent; color: var(--ink-secondary);
+      padding: 4px 10px; border-radius: 6px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .theme-opt.active { background: var(--bg-surface); color: var(--ink-primary); box-shadow: var(--shadow-xs); }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 8px 15px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--border-strong); background: var(--bg-surface); color: var(--ink-primary);
+      box-shadow: var(--shadow-xs); transition: 140ms ease;
+    }
+    .btn:hover { background: var(--bg-subtle); }
+    .btn-primary {
+      background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
+    }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+    /* Container */
+    .main { max-width: 1200px; margin: 0 auto; padding: 36px 24px 80px; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Top Workspace Header */
+    .hero-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px;
+      margin-bottom: 24px;
+    }
+    .hero-bar h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.2; }
+    .hero-bar p { color: var(--ink-secondary); margin-top: 6px; font-size: 15px; }
+
+    /* Search Bar */
+    .search-wrap {
+      display: flex; align-items: center; gap: 12px;
+      background: var(--bg-surface); border: 1px solid var(--border-strong);
+      border-radius: 12px; padding: 12px 16px; box-shadow: var(--shadow-sm);
+      margin-bottom: 20px; transition: 150ms ease;
+    }
+    .search-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .search-wrap input {
+      flex: 1; border: none; outline: none; background: transparent; color: var(--ink-primary); font: inherit; font-size: 15px;
+    }
+    .kbd {
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 3px 8px;
+      border-radius: 6px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); color: var(--ink-muted);
+    }
+
+    /* Filter Pills */
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+    .pill {
+      padding: 6px 14px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 600;
+      border: 1px solid var(--border-subtle); background: var(--bg-surface); color: var(--ink-secondary);
+      cursor: pointer; transition: 140ms ease;
+    }
+    .pill:hover { border-color: var(--border-strong); color: var(--ink-primary); }
+    .pill.active { background: var(--ink-primary); border-color: var(--ink-primary); color: var(--bg-surface); }
+
+    /* Tool Cards Grid */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--bg-surface); border: 1px solid var(--border-subtle);
+      border-radius: 12px; padding: 18px; box-shadow: var(--shadow-xs);
+      display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
+      cursor: pointer; transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+    }
+    .card:hover {
+      transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--border-strong);
+    }
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .icon-box {
+      width: 38px; height: 38px; border-radius: 9px; background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle); display: grid; place-items: center; color: var(--accent);
+    }
+    .tag {
+      font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px;
+      background: var(--bg-subtle); color: var(--ink-secondary);
+    }
+    .tag-teal { background: var(--accent-soft); color: var(--accent); }
+    .tag-orange { background: var(--signal-soft); color: var(--signal); }
+    .card h3 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 4px; }
+    .card p { font-size: 13px; color: var(--ink-secondary); line-height: 1.45; }
+    .card-foot {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-top: 10px; border-top: 1px solid var(--border-subtle); font-size: 12px; color: var(--ink-muted);
+    }
+
+    /* Studio Workbench */
+    .studio {
+      background: var(--bg-surface); border: 1px solid var(--border-subtle);
+      border-radius: 12px; box-shadow: var(--shadow-sm); overflow: hidden;
+    }
+    .studio-toolbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-subtle);
+    }
+    .studio-panes { display: grid; grid-template-columns: 1fr 1fr; }
+    .studio-pane { padding: 16px; display: flex; flex-direction: column; gap: 10px; min-height: 360px; }
+    .studio-pane + .studio-pane { border-left: 1px solid var(--border-subtle); }
+    .pane-label { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .editor {
+      flex: 1; width: 100%; border: 1px solid var(--border-subtle); border-radius: 8px;
+      background: var(--bg-inset); color: var(--ink-primary); padding: 14px;
+      font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.6; resize: vertical; outline: none;
+    }
+    .editor:focus { border-color: var(--accent); }
+    @media (max-width: 820px) {
+      .studio-panes { grid-template-columns: 1fr; }
+      .studio-pane + .studio-pane { border-left: none; border-top: 1px solid var(--border-subtle); }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>
+        </span>
+        <span>Tool Sphere</span>
+      </div>
+      <nav class="nav">
+        <button class="nav-btn active" data-view="home">Tools Directory</button>
+        <button class="nav-btn" data-view="workbench">Tool Studio</button>
+      </nav>
+      <div class="header-right">
+        <div class="theme-pill">
+          <button class="theme-opt active" data-theme-btn="light">Light</button>
+          <button class="theme-opt" data-theme-btn="dark">Dark</button>
+        </div>
+        <button class="btn btn-primary" style="padding:7px 14px; font-size:13px;">Sign In</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <section id="view-home" class="view active">
+      <div class="hero-bar">
+        <div>
+          <h1>All-in-One Utility Studio</h1>
+          <p>Fast, private, browser-first tools for developers, documents, images, and SEO.</p>
+        </div>
+        <span class="tag tag-teal mono" id="shown-count">8 TOOLS</span>
+      </div>
+
+      <div class="search-wrap">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--ink-muted)"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="q" type="search" placeholder="Search 34 tools (json, merge pdf, compress image, jwt, cron)..." />
+        <span class="kbd">/</span>
+      </div>
+
+      <div class="pills" id="pills">
+        <button class="pill active" data-cat="All">All Tools</button>
+        <button class="pill" data-cat="Developer">Developer</button>
+        <button class="pill" data-cat="PDF">PDF &amp; Docs</button>
+        <button class="pill" data-cat="Image">Image</button>
+        <button class="pill" data-cat="SEO">SEO</button>
+      </div>
+
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <section id="view-workbench" class="view">
+      <div class="hero-bar">
+        <div>
+          <div style="font-size:13px; color:var(--ink-muted); margin-bottom:4px;">Developer &rsaquo; JSON Formatter</div>
+          <h1>JSON Formatter &amp; Validator</h1>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <span class="tag tag-teal">Runs locally · Zero upload</span>
+          <button class="btn btn-primary" id="run-btn">Format JSON</button>
+        </div>
+      </div>
+
+      <div class="studio">
+        <div class="studio-toolbar">
+          <div style="display:flex; gap:8px; align-items:center;">
+            <span class="tag">2-space indent</span>
+            <span class="tag mono" id="byte-stat">114 bytes</span>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn" style="padding:5px 11px; font-size:12px;" id="sample-btn">Load Sample</button>
+            <button class="btn" style="padding:5px 11px; font-size:12px;" id="copy-btn">Copy Output</button>
+          </div>
+        </div>
+        <div class="studio-panes">
+          <div class="studio-pane">
+            <div class="pane-label"><span>Input</span><span>UTF-8</span></div>
+            <textarea id="in-area" class="editor">{"platform":"Tool Sphere","tier":"free","browserFirst":true,"limits":{"pdfMb":25,"imageMb":15}}</textarea>
+          </div>
+          <div class="studio-pane">
+            <div class="pane-label"><span>Formatted Output</span><span id="status-lbl" style="color:var(--accent)">Valid JSON</span></div>
+            <textarea id="out-area" class="editor" readonly></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const ITEMS = [
+      { cat: 'Developer', name: 'JSON Formatter & Validator', desc: 'Format, minify, and catch syntax errors with line numbers.', mode: 'Browser', limit: '25 MB' },
+      { cat: 'Developer', name: 'JWT Decoder', desc: 'Inspect header and payload claims safely without leaving your browser.', mode: 'Browser', limit: 'Unlimited' },
+      { cat: 'Developer', name: 'Regex Tester', desc: 'Test patterns with live capture groups and flag toggles.', mode: 'Browser', limit: 'Unlimited' },
+      { cat: 'PDF', name: 'Merge PDF', desc: 'Combine multiple PDF documents in custom order locally.', mode: 'Browser', limit: '25 MB Free' },
+      { cat: 'PDF', name: 'Compress PDF', desc: 'Optimize PDF structure and reduce file size cleanly.', mode: 'Browser', limit: '25 MB Free' },
+      { cat: 'Image', name: 'Compress Image', desc: 'Shrink WebP, PNG, and JPEG files with quality control.', mode: 'Browser', limit: '15 MB Free' },
+      { cat: 'Image', name: 'Strip EXIF Metadata', desc: 'Remove GPS coordinates and camera metadata before sharing.', mode: 'Browser', limit: '15 MB Free' },
+      { cat: 'SEO', name: 'robots.txt & Sitemap Validator', desc: 'Verify crawl rules and XML sitemaps via SSRF-safe fetcher.', mode: 'Server', limit: '50 / day' }
+    ];
+
+    let activeCat = 'All';
+    function render() {
+      const q = document.getElementById('q').value.trim().toLowerCase();
+      const list = ITEMS.filter(i => (activeCat === 'All' || i.cat === activeCat) && (!q || i.name.toLowerCase().includes(q) || i.desc.toLowerCase().includes(q)));
+      document.getElementById('shown-count').textContent = `${list.length} TOOLS`;
+      document.getElementById('grid').innerHTML = list.map(i => `
+        <article class="card" onclick="document.querySelector('[data-view=workbench]').click()">
+          <div>
+            <div class="card-top">
+              <div class="icon-box">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              </div>
+              <span class="tag ${i.mode === 'Server' ? 'tag-orange' : 'tag-teal'}">${i.mode}</span>
+            </div>
+            <h3 style="margin-top:12px;">${i.name}</h3>
+            <p>${i.desc}</p>
+          </div>
+          <div class="card-foot">
+            <span>${i.cat}</span>
+            <span class="mono">${i.limit}</span>
+          </div>
+        </article>
+      `).join('');
+    }
+    render();
+
+    document.getElementById('q').addEventListener('input', render);
+    document.querySelectorAll('.pill').forEach(p => p.addEventListener('click', () => {
+      document.querySelectorAll('.pill').forEach(x => x.classList.remove('active'));
+      p.classList.add('active'); activeCat = p.dataset.cat; render();
+    }));
+
+    function runJson() {
+      const raw = document.getElementById('in-area').value;
+      try {
+        const out = JSON.stringify(JSON.parse(raw), null, 2);
+        document.getElementById('out-area').value = out;
+        document.getElementById('byte-stat').textContent = `${new TextEncoder().encode(out).length} bytes`;
+        document.getElementById('status-lbl').textContent = 'Valid JSON';
+      } catch (e) {
+        document.getElementById('out-area').value = e.message;
+        document.getElementById('status-lbl').textContent = 'Syntax Error';
+      }
+    }
+    runJson();
+    document.getElementById('run-btn').addEventListener('click', runJson);
+    document.getElementById('copy-btn').addEventListener('click', () => navigator.clipboard?.writeText(document.getElementById('out-area').value));
+
+    document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('.nav-btn').forEach(x => x.classList.remove('active'));
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      b.classList.add('active');
+      document.getElementById('view-' + b.dataset.view).classList.add('active');
+    }));
+
+    document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('[data-theme-btn]').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      document.documentElement.setAttribute('data-theme', b.dataset.themeBtn);
+    }));
+  </script>
+</body>
+</html>

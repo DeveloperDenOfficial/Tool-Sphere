@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Tool Sphere — Precision Workbench v2 (Interactive Preview)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root, [data-theme="light"] {
+      color-scheme: light;
+      --bg-canvas: #F6F3EC;
+      --bg-surface: #FCFBF8;
+      --bg-inset: #ECE8DE;
+      --ink-primary: #13161B;
+      --ink-muted: #565A62;
+      --border-hairline: #DDD8CB;
+      --border-control: #8C877D;
+      --accent-signal: #E5461E;
+      --accent-signal-btn: #CC3A16;
+      --accent-signal-btn-ink: #FFFFFF;
+      --accent-signal-text: #B8330F;
+      --accent-teal: #0E5A5A;
+      --status-danger: #B42318;
+      --status-warn: #9A5B00;
+      --scrollbar-track: #ECE8DE;
+      --scrollbar-thumb: #7B766C;
+    }
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg-canvas: #0E1014;
+      --bg-surface: #161920;
+      --bg-inset: #111318;
+      --ink-primary: #EDEAE1;
+      --ink-muted: #9BA0AA;
+      --border-hairline: #252932;
+      --border-control: #5E6470;
+      --accent-signal: #FF6B45;
+      --accent-signal-btn: #FF6B45;
+      --accent-signal-btn-ink: #0E1014;
+      --accent-signal-text: #FF8364;
+      --accent-teal: #2FA6A6;
+      --status-danger: #F97066;
+      --status-warn: #FDB022;
+      --scrollbar-track: #111318;
+      --scrollbar-thumb: #5E6470;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      [data-theme="system"] {
+        color-scheme: dark;
+        --bg-canvas: #0E1014;
+        --bg-surface: #161920;
+        --bg-inset: #111318;
+        --ink-primary: #EDEAE1;
+        --ink-muted: #9BA0AA;
+        --border-hairline: #252932;
+        --border-control: #5E6470;
+        --accent-signal: #FF6B45;
+        --accent-signal-btn: #FF6B45;
+        --accent-signal-btn-ink: #0E1014;
+        --accent-signal-text: #FF8364;
+        --accent-teal: #2FA6A6;
+        --status-danger: #F97066;
+        --status-warn: #FDB022;
+        --scrollbar-track: #111318;
+        --scrollbar-thumb: #5E6470;
+      }
+    }
+
+    :root {
+      --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+      --font-sans: 'Instrument Sans', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --r-sm: 4px;
+      --r-md: 6px;
+      accent-color: var(--accent-teal);
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    }
+
+    @supports not (scrollbar-color: auto) {
+      ::-webkit-scrollbar { width: 10px; height: 10px; }
+      ::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+      ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+    }
+
+    ::selection {
+      background: color-mix(in oklab, var(--accent-teal) 24%, transparent);
+      color: var(--ink-primary);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .display { font-family: var(--font-display); letter-spacing: -0.02em; }
+
+    /* Top Bar */
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: var(--bg-canvas);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 0 20px; height: 56px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; user-select: none; }
+    .brand-mark {
+      width: 22px; height: 22px; border: 1.5px solid var(--ink-primary);
+      border-radius: var(--r-sm); display: grid; place-items: center;
+    }
+    .brand-mark::after {
+      content: ""; width: 8px; height: 8px; background: var(--accent-signal); border-radius: 50%;
+    }
+
+    .nav-tabs { display: flex; gap: 4px; overflow-x: auto; }
+    .nav-tab {
+      background: transparent; border: 1px solid transparent; color: var(--ink-muted);
+      padding: 6px 10px; border-radius: var(--r-sm); font: inherit; font-size: 14px; font-weight: 500;
+      cursor: pointer; white-space: nowrap; transition: 120ms ease-out; user-select: none;
+    }
+    .nav-tab:hover { color: var(--ink-primary); }
+    .nav-tab.active {
+      color: var(--ink-primary); background: var(--bg-surface); border-color: var(--border-control);
+    }
+
+    .theme-switch {
+      display: flex; border: 1px solid var(--border-control); border-radius: var(--r-sm); overflow: hidden;
+    }
+    .theme-btn {
+      background: var(--bg-surface); border: none; color: var(--ink-muted);
+      padding: 4px 10px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; text-transform: capitalize;
+    }
+    .theme-btn.active { background: var(--ink-primary); color: var(--bg-canvas); }
+
+    .container { max-width: 1120px; margin: 0 auto; padding: 28px 20px 72px; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .section-head {
+      display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px;
+      padding-bottom: 12px; border-bottom: 1px solid var(--border-hairline); margin-bottom: 20px;
+    }
+    .muted { color: var(--ink-muted); font-size: 14px; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px; border-radius: var(--r-md); font: inherit; font-size: 14px; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--border-control); background: var(--bg-surface); color: var(--ink-primary);
+      transition: 120ms ease-out; user-select: none;
+    }
+    .btn:hover { background: var(--bg-inset); }
+    .btn:focus-visible, input:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent-signal); outline-offset: 2px;
+    }
+    .btn-primary {
+      background: var(--accent-signal-btn); border-color: var(--accent-signal-btn); color: var(--accent-signal-btn-ink);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+    }
+    .btn-primary:hover { opacity: 0.94; background: var(--accent-signal-btn); }
+
+    .badge {
+      display: inline-block; font-size: 12px; font-weight: 500; padding: 2px 7px;
+      border-radius: var(--r-sm); border: 1px solid var(--border-control); color: var(--ink-muted);
+    }
+    .badge-teal { border-color: var(--accent-teal); color: var(--accent-teal); }
+    .badge-signal { border-color: var(--accent-signal-text); color: var(--accent-signal-text); }
+
+    /* Command Bar */
+    .cmd-bar {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--bg-surface); border: 1px solid var(--border-control);
+      border-radius: var(--r-md); padding: 11px 14px; margin-bottom: 28px;
+    }
+    .cmd-bar:focus-within { border-color: var(--accent-signal); }
+    .cmd-bar input {
+      flex: 1; border: none; outline: none; background: transparent; color: var(--ink-primary);
+      font: inherit; font-size: 16px;
+    }
+    .kbd {
+      font-family: var(--font-mono); font-size: 12px; padding: 2px 7px;
+      border: 1px solid var(--border-control); border-bottom-width: 2px;
+      border-radius: var(--r-sm); background: var(--bg-inset); color: var(--ink-primary);
+    }
+
+    .index-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; }
+    .cat-title {
+      font-family: var(--font-display); font-size: 15px; font-weight: 600;
+      padding-bottom: 8px; border-bottom: 1px solid var(--border-hairline); margin-bottom: 4px;
+      display: flex; justify-content: space-between;
+    }
+    .tool-row {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+      padding: 10px 6px; border-bottom: 1px solid var(--border-hairline); cursor: pointer;
+    }
+    .tool-row:hover { background: var(--bg-surface); }
+    .tool-row-name { font-weight: 600; font-size: 15px; }
+    .tool-row-desc { font-size: 13px; color: var(--ink-muted); }
+
+    /* Workbench */
+    .workbench {
+      display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--border-control);
+      border-radius: var(--r-md); background: var(--bg-surface); overflow: hidden;
+    }
+    .pane { padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 300px; }
+    .pane + .pane { border-left: 1px solid var(--border-hairline); }
+    .pane-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+    .code-area {
+      flex: 1; width: 100%; border: 1px solid var(--border-control); border-radius: var(--r-sm);
+      background: var(--bg-inset); color: var(--ink-primary); padding: 12px;
+      font-family: var(--font-mono); font-size: 13px; line-height: 1.55; resize: vertical;
+    }
+    @media (max-width: 820px) {
+      .workbench { grid-template-columns: 1fr; }
+      .pane + .pane { border-left: none; border-top: 1px solid var(--border-hairline); }
+    }
+
+    /* Native file input themed via ::file-selector-button */
+    input[type="file"]::file-selector-button {
+      background: var(--bg-surface); color: var(--ink-primary);
+      border: 1px solid var(--border-control); border-radius: var(--r-sm);
+      padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600;
+      margin-right: 12px; cursor: pointer;
+    }
+    input[type="file"]::file-selector-button:hover { background: var(--bg-inset); }
+
+    /* :user-invalid form validation */
+    .field {
+      width: 100%; border: 1px solid var(--border-control); border-radius: var(--r-sm);
+      background: var(--bg-inset); color: var(--ink-primary); padding: 9px 12px; font: inherit; font-size: 14px;
+    }
+    .field:user-invalid { border-color: var(--status-danger); }
+
+    .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+    .panel {
+      background: var(--bg-surface); border: 1px solid var(--border-control);
+      border-radius: var(--r-md); padding: 20px;
+    }
+
+    @media (forced-colors: active) {
+      .btn-primary { background: Highlight; color: HighlightText; border-color: ButtonText; }
+      .panel, .workbench, .cmd-bar { border-color: CanvasText; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="display">Tool Sphere</span>
+      <span class="badge badge-teal mono" style="font-size:11px;">v2 Theme</span>
+    </div>
+    <nav class="nav-tabs" aria-label="Preview Views">
+      <button class="nav-tab active" data-view="home">Home</button>
+      <button class="nav-tab" data-view="workbench">Interactive Workbench</button>
+      <button class="nav-tab" data-view="forms">Native Controls &amp; Forms</button>
+    </nav>
+    <div class="theme-switch" role="group" aria-label="Theme">
+      <button class="theme-btn active" data-set-theme="light">light</button>
+      <button class="theme-btn" data-set-theme="dark">dark</button>
+      <button class="theme-btn" data-set-theme="system">system</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- HOME -->
+    <section id="view-home" class="view active">
+      <div class="section-head">
+        <div>
+          <h1 class="display" style="font-size: 28px;">Precision utilities, directly in your browser.</h1>
+          <p class="muted">Warm Alabaster &amp; Carbon Slate · WCAG 1.4.11 `3:1` control borders · Native `color-scheme`.</p>
+        </div>
+        <span class="badge badge-teal mono" id="count-badge">6 SHOWN</span>
+      </div>
+
+      <div class="cmd-bar">
+        <span class="muted">Search</span>
+        <input id="search-input" type="search" placeholder="Type to filter live (e.g. json, pdf, exif, jwt)..." aria-label="Search tools" />
+        <span class="kbd">/</span>
+      </div>
+
+      <div class="index-grid" id="tool-grid"></div>
+    </section>
+
+    <!-- WORKBENCH -->
+    <section id="view-workbench" class="view">
+      <div class="section-head">
+        <div>
+          <div class="muted">Developer / JSON Formatter</div>
+          <h1 class="display" style="font-size: 24px;">Live JSON Formatter</h1>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <span class="badge badge-teal">Browser-only</span>
+          <button class="btn btn-primary" id="run-json">Format JSON</button>
+        </div>
+      </div>
+      <div class="workbench">
+        <div class="pane">
+          <div class="pane-head"><span>INPUT</span><span class="mono">Editable</span></div>
+          <textarea id="json-in" class="code-area" aria-label="JSON Input">{"product":"Tool Sphere","theme":"Precision Workbench v2","aiCliches":false,"contrast":{"controls":"3.2:1","buttons":"4.75:1"}}</textarea>
+        </div>
+        <div class="pane">
+          <div class="pane-head"><span>OUTPUT</span><button class="btn" style="padding:4px 8px; font-size:12px;" id="copy-json">Copy</button></div>
+          <textarea id="json-out" class="code-area" readonly aria-label="JSON Output"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- NATIVE CONTROLS -->
+    <section id="view-forms" class="view">
+      <div class="section-head">
+        <div>
+          <h1 class="display" style="font-size: 24px;">Themed Native Browser Controls</h1>
+          <p class="muted">Uses `color-scheme`, `accent-color`, `::file-selector-button`, and `:user-invalid`.</p>
+        </div>
+      </div>
+      <div class="two-col">
+        <div class="panel" style="display:flex; flex-direction:column; gap:14px;">
+          <h2 class="display" style="font-size:18px;">File Drop &amp; Options</h2>
+          <input type="file" aria-label="Upload PDF or Image" />
+          <label style="display:flex; align-items:center; gap:8px; font-size:14px;">
+            <input type="checkbox" checked /> Strip EXIF metadata locally
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; font-size:14px;">
+            <input type="checkbox" checked /> Use object streams (PDF compression)
+          </label>
+          <input type="range" min="10" max="100" value="80" aria-label="Image quality" />
+        </div>
+        <div class="panel" style="display:flex; flex-direction:column; gap:12px;">
+          <h2 class="display" style="font-size:18px;">`:user-invalid` Validation</h2>
+          <p class="muted">No hostile red border on load—only after you blur an invalid email.</p>
+          <input class="field" type="email" required placeholder="you@toolsphere.app" aria-label="Email address" />
+          <button class="btn btn-primary" style="align-self:flex-start;">Submit</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const TOOLS = [
+      { cat: 'Developer', name: 'JSON Formatter & Validator', desc: 'Format, minify, and locate syntax errors', mode: 'Browser' },
+      { cat: 'Developer', name: 'JWT Decoder', desc: 'Inspect header and payload claims locally', mode: 'Browser' },
+      { cat: 'PDF & Document', name: 'Merge PDF', desc: 'Combine multiple PDFs without uploading', mode: 'Browser' },
+      { cat: 'PDF & Document', name: 'Compress PDF', desc: 'Reduce file size up to 25 MB free', mode: 'Browser' },
+      { cat: 'Image', name: 'Strip EXIF Metadata', desc: 'Remove camera, GPS, and device tags', mode: 'Browser' },
+      { cat: 'SEO Basics', name: 'robots.txt & Sitemap Validator', desc: 'Verify crawl rules and XML syntax', mode: 'Server' }
+    ];
+
+    function renderTools(q = '') {
+      const needle = q.trim().toLowerCase();
+      const filtered = TOOLS.filter(t => !needle || t.name.toLowerCase().includes(needle) || t.desc.toLowerCase().includes(needle) || t.cat.toLowerCase().includes(needle));
+      document.getElementById('count-badge').textContent = `${filtered.length} SHOWN`;
+      const byCat = {};
+      for (const t of filtered) (byCat[t.cat] = byCat[t.cat] || []).push(t);
+      const grid = document.getElementById('tool-grid');
+      grid.innerHTML = Object.entries(byCat).map(([cat, items]) => `
+        <div>
+          <div class="cat-title"><span>${cat}</span><span class="muted mono">${items.length}</span></div>
+          ${items.map(t => `
+            <div class="tool-row" onclick="document.querySelector('[data-view=workbench]').click()">
+              <div><div class="tool-row-name">${t.name}</div><div class="tool-row-desc">${t.desc}</div></div>
+              <span class="badge ${t.mode === 'Server' ? 'badge-signal' : ''}">${t.mode}</span>
+            </div>
+          `).join('')}
+        </div>
+      `).join('');
+    }
+    renderTools();
+
+    const searchInput = document.getElementById('search-input');
+    searchInput.addEventListener('input', e => renderTools(e.target.value));
+    window.addEventListener('keydown', e => {
+      if (e.key === '/' && !['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) {
+        e.preventDefault(); searchInput.focus();
+      }
+    });
+
+    function formatJson() {
+      try {
+        const parsed = JSON.parse(document.getElementById('json-in').value);
+        document.getElementById('json-out').value = JSON.stringify(parsed, null, 2);
+      } catch (err) {
+        document.getElementById('json-out').value = 'Invalid JSON: ' + err.message;
+      }
+    }
+    formatJson();
+    document.getElementById('run-json').addEventListener('click', formatJson);
+    document.getElementById('copy-json').addEventListener('click', () => {
+      navigator.clipboard?.writeText(document.getElementById('json-out').value);
+    });
+
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('view-' + btn.dataset.view).classList.add('active');
+      });
+    });
+
+    document.querySelectorAll('[data-set-theme]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-set-theme]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.documentElement.setAttribute('data-theme', btn.dataset.setTheme);
+      });
+    });
+  </script>
+</body>
+</html>
