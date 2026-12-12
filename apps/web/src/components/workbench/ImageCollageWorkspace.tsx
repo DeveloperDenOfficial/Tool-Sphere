@@ -1,5 +1,6 @@
 'use client';
 
+import { assertImageWithinLimits } from '@toolsphere/tools';
 import { Button } from '@toolsphere/ui';
 import Link from 'next/link';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -15,6 +16,7 @@ export function ImageCollageWorkspace() {
   const [format, setFormat] = useState<'image/png' | 'image/jpeg' | 'image/webp'>('image/png');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const renderCollage = useCallback(async () => {
@@ -24,8 +26,25 @@ export function ImageCollageWorkspace() {
       return;
     }
     setBusy(true);
+    setError(null);
     try {
-      const bitmaps = await Promise.all(files.slice(0, 9).map((f) => createImageBitmap(f)));
+      const selected = files.slice(0, 9);
+      const totalBytes = selected.reduce((sum, f) => sum + f.size, 0);
+      if (totalBytes > 60 * 1024 * 1024) {
+        throw new Error('Total collage batch size exceeds 60 MB. Please select fewer or smaller images.');
+      }
+      const bitmaps: ImageBitmap[] = [];
+      for (const f of selected) {
+        const bmp = await createImageBitmap(f);
+        try {
+          assertImageWithinLimits({ byteLength: f.size, width: bmp.width, height: bmp.height, tier: 'FREE' });
+        } catch (err) {
+          bmp.close();
+          bitmaps.forEach((b) => b.close());
+          throw err;
+        }
+        bitmaps.push(bmp);
+      }
       const cols = layout === '2x1' || layout === '2x2' ? 2 : layout === '3x1' ? 3 : 1;
       const rows = Math.max(1, Math.ceil(bitmaps.length / cols));
       const cellW = 480;
@@ -69,6 +88,9 @@ export function ImageCollageWorkspace() {
           return URL.createObjectURL(blob);
         });
       }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to render collage.');
+      setPreviewUrl(null);
     } finally {
       setBusy(false);
     }
@@ -94,8 +116,13 @@ export function ImageCollageWorkspace() {
         <div className="space-y-4 lg:col-span-5">
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-ink-muted">
-              Add 2–9 Images (stays 100% on your device)
+              Add 2–9 Images (stays 100% on your device · max 15 MB each)
             </label>
+            {error ? (
+              <div className="mb-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+                {error}
+              </div>
+            ) : null}
             <input
               type="file"
               accept="image/*"

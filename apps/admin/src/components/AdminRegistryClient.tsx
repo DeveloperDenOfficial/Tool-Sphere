@@ -82,13 +82,15 @@ export function AdminRegistryClient() {
       status?: 'DRAFT' | 'LIVE' | 'DISABLED';
       accessTier?: 'FREE' | 'PRO';
     },
-  ) {
+  ): Promise<boolean> {
     try {
       await adminFetch(`/admin/tools/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
       pushAdminToast('success', 'Tool updated.');
       await load();
+      return true;
     } catch (err) {
       pushAdminToast('error', err instanceof Error ? err.message : 'Failed to update tool.');
+      return false;
     }
   }
 
@@ -97,7 +99,7 @@ export function AdminRegistryClient() {
     if (!editing) return;
     setSavingEdit(true);
     try {
-      await updateTool(editing.id, {
+      const ok = await updateTool(editing.id, {
         name: editing.name,
         ...(editing.shortDescription.trim().length >= 5
           ? { shortDescription: editing.shortDescription.trim() }
@@ -105,7 +107,9 @@ export function AdminRegistryClient() {
         accessTier: editing.accessTier,
         status: editing.status,
       });
-      setEditing(null);
+      if (ok) {
+        setEditing(null);
+      }
     } finally {
       setSavingEdit(false);
     }

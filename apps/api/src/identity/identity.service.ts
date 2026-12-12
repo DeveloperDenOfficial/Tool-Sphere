@@ -422,6 +422,7 @@ export class IdentityService {
   async verifyAndActivateTotp(
     userId: string,
     code: string,
+    sessionId?: string,
   ): Promise<{ readonly verified: true; readonly recoveryCodes: readonly string[] }> {
     const cred = await this.prisma.totpCredential.findUnique({ where: { userId } });
     if (!cred) {
@@ -448,6 +449,12 @@ export class IdentityService {
       await tx.recoveryCode.createMany({
         data: recoveryCodes.map((c) => ({ userId, codeHash: hashToken(c) })),
       });
+      if (sessionId) {
+        await tx.session.updateMany({
+          where: { id: sessionId, userId, revokedAt: null },
+          data: { mfaVerified: true },
+        });
+      }
     });
 
     await this.audit.record({

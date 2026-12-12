@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Notice } from '@toolsphere/ui';
+import { Button, Notice, TurnstileWidget } from '@toolsphere/ui';
 import { useRouter } from 'next/navigation';
 import React, { useCallback, useEffect, useState } from 'react';
 
@@ -30,6 +30,8 @@ export function AdminLoginForm() {
   const [totpCode, setTotpCode] = useState('');
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
   const [adminMfaBypass, setAdminMfaBypass] = useState(false);
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [checkingStatus, setCheckingStatus] = useState(true);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -50,8 +52,15 @@ export function AdminLoginForm() {
       const data = (await statusRes.json()) as { needsBootstrap?: boolean };
       setNeedsBootstrap(Boolean(data.needsBootstrap));
       if (configRes?.ok) {
-        const cfg = (await configRes.json()) as { adminMfaBypass?: boolean };
+        const cfg = (await configRes.json()) as {
+          adminMfaBypass?: boolean;
+          turnstileEnabled?: boolean;
+          turnstileSiteKey?: string | null;
+        };
         setAdminMfaBypass(Boolean(cfg.adminMfaBypass));
+        if (cfg.turnstileEnabled && cfg.turnstileSiteKey) {
+          setTurnstileSiteKey(cfg.turnstileSiteKey);
+        }
       }
     } catch (err) {
       setNeedsBootstrap(false);
@@ -80,8 +89,9 @@ export function AdminLoginForm() {
         const errBody = (await res.json().catch(() => ({}))) as ApiErrorPayload;
         throw new Error(formatApiError(errBody, `Master admin setup failed (${res.status})`));
       }
+      const data = (await res.json().catch(() => ({}))) as { mfaSetupRequired?: boolean };
       setNeedsBootstrap(false);
-      router.push('/');
+      router.push(data.mfaSetupRequired ? '/profile' : '/');
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to reach API.');
@@ -92,6 +102,10 @@ export function AdminLoginForm() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (turnstileSiteKey && !turnstileToken) {
+      setError('Please complete the bot verification challenge.');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -103,6 +117,7 @@ export function AdminLoginForm() {
           email,
           password,
           ...(totpCode.trim() ? { totpCode: totpCode.trim() } : {}),
+          ...(turnstileToken ? { turnstileToken } : {}),
         }),
       });
       if (!res.ok) {
@@ -270,21 +285,9 @@ export function AdminLoginForm() {
               </Notice>
             )}
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="bootstrap-secret">
-                One-Time Bootstrap Secret
-              </label>
-              <input
-                id="bootstrap-secret"
-                type="password"
-                required
-                minLength={16}
-                value={bootstrapSecret}
-                onChange={(e) => setBootstrapSecret(e.target.value)}
-                placeholder="ADMIN_BOOTSTRAP_SECRET from Render env"
-                className="w-full rounded-sm border border-hairline bg-inset px-3 py-2 font-mono text-sm text-ink-primary outline-none focus:border-signal"
-              />
-            </div>
+            {turnstileSiteKey ? (
+              <TurnstileWidget siteKey={turnstileSiteKey} onToken={setTurnstileToken} />
+            ) : null}
 
             <Button variant="primary" type="submit" disabled={loading} className="w-full">
               {loading ? 'Signing In...' : adminMfaBypass ? 'Sign In' : 'Verify MFA & Sign In'}

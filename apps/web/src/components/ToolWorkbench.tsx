@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  assertImageWithinLimits,
   base64Tool,
   blurRedactImageTool,
   caseConverterTool,
@@ -222,12 +223,28 @@ const SAMPLE_BY_SLUG: Record<string, string> = {
 };
 
 export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
+  useEffect(() => {
+    recordRecentTool(tool.slug);
+  }, [tool.slug]);
+
   if (tool.canonicalId === 'image.collage') return <ImageCollageWorkspace />;
   if (tool.canonicalId === 'image.to-base64') return <ImageBase64Workspace />;
   if (tool.canonicalId === 'seo.sitemap-generator') return <SitemapGeneratorWorkspace />;
   if (tool.canonicalId === 'seo.schema-generator') return <SchemaGeneratorWorkspace />;
   if (tool.canonicalId === 'pdf.extract-delete') return <ExtractDeletePdfWorkspace />;
   if (tool.canonicalId === 'seo.keyword-density') return <KeywordDensityWorkspace />;
+
+  return <StandardToolWorkbench key={tool.slug} tool={tool} />;
+}
+
+function replaceFileExtension(filename: string, ext: string): string {
+  const cleanExt = ext.replace(/^\./, '');
+  const dotIdx = filename.lastIndexOf('.');
+  const stem = dotIdx > 0 ? filename.slice(0, dotIdx) : filename;
+  return `${stem}.${cleanExt}`;
+}
+
+function StandardToolWorkbench({ tool }: ToolWorkbenchProps) {
   const isFileTool = tool.categorySlug === 'pdf-document' || tool.categorySlug === 'image-photography';
   const isMultiFileTool = tool.canonicalId === 'pdf.merge' || tool.canonicalId === 'pdf.images-to-pdf';
   const isAiTool = tool.executionMethod === 'AI';
@@ -247,8 +264,9 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
   const [splitSelectedIndices, setSplitSelectedIndices] = useState<number[]>([0]);
   const [rotateDeg, setRotateDeg] = useState<'0' | '90' | '180' | '270'>('90');
   const [pdfPageOrder, setPdfPageOrder] = useState<number[]>([]);
-  const [pdfCompressMode, setPdfCompressMode] = useState<'deep' | 'structural'>('deep');
+  const [pdfCompressMode, setPdfCompressMode] = useState<'deep' | 'structural'>('structural');
   const [pdfCompressQuality, setPdfCompressQuality] = useState(0.72);
+  const [redactMode, setRedactMode] = useState<'solid' | 'blur'>('solid');
   const [watermarkText, setWatermarkText] = useState('CONFIDENTIAL');
   const [imageMime, setImageMime] = useState<'image/webp' | 'image/jpeg' | 'image/png'>('image/webp');
   const [imageQuality, setImageQuality] = useState(0.8);
@@ -260,10 +278,6 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
   const [jsonMode, setJsonMode] = useState<'format' | 'minify'>('format');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    recordRecentTool(tool.slug);
-  }, [tool.slug]);
 
   useEffect(() => {
     if (downloadBlob && downloadBlob.blob.type.startsWith('image/')) {
@@ -290,6 +304,14 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
       setStatus('error');
       return;
     }
+    const nextBatch = isMultiFileTool ? [...files, ...incoming] : incoming;
+    const totalBatchBytes = nextBatch.reduce((sum, f) => sum + f.size, 0);
+    const maxBatchMb = 80;
+    if (totalBatchBytes > maxBatchMb * 1024 * 1024) {
+      setErrorMsg(`Combined batch size exceeds ${maxBatchMb} MB. Please remove a file or use smaller files.`);
+      setStatus('error');
+      return;
+    }
     if (tool.categorySlug === 'image-photography' || tool.canonicalId === 'pdf.images-to-pdf') {
       const invalidImage = incoming.find((f) => !f.type.startsWith('image/'));
       if (invalidImage) {
@@ -310,7 +332,7 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
     setOutput('');
     setSizeStats(null);
     setStatus('idle');
-    setFiles((prev) => (isMultiFileTool ? [...prev, ...incoming] : incoming));
+    setFiles(nextBatch);
   }
 
   function moveFile(index: number, delta: -1 | 1) {
@@ -455,7 +477,21 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
           setDownloadBlob({ blob, filename: `clean-${files[0]!.name}` });
           setSizeStats({ beforeBytes: files[0]!.size, afterBytes: blob.size });
           setOutput(`Stripped metadata (previous title: ${res.previousTitle ?? 'none'}, author: ${res.previousAuthor ?? 'none'}).`);
-        } else if (tool.canonicalId === 'image.compress') {
+        } else {
+          if (tool.categorySlug === 'image-photography' && tool.canonicalId !== 'image.svg-to-png') {
+            const bmp = await createImageBitmap(files[0]!);
+            try {
+              assertImageWithinLimits({
+                byteLength: files[0]!.size,
+                width: bmp.width,
+                height: bmp.height,
+                tier: 'FREE',
+              });
+            } finally {
+              bmp.close();
+            }
+          }
+          if (tool.canonicalId === 'image.compress') {
           const res = await compressImageTool.run({ file: files[0]!, quality: imageQuality, mime: imageMime });
           setDownloadBlob({ blob: res.file, filename: `compressed.${extFromMime(imageMime)}` });
           setSizeStats({ beforeBytes: files[0]!.size, afterBytes: res.file.size });
@@ -484,7 +520,7 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
           setOutput(`Cropped region ${res.width}×${res.height} at (${cropX}, ${cropY}).`);
         } else if (tool.canonicalId === 'image.strip-exif') {
           const res = await stripExifTool.run({ file: files[0]!, mime: 'image/jpeg' });
-          setDownloadBlob({ blob: res.file, filename: `clean-${files[0]!.name}` });
+          setDownloadBlob({ blob: res.file, filename: replaceFileExtension(`clean-${files[0]!.name}`, 'jpg') });
           setSizeStats({ beforeBytes: files[0]!.size, afterBytes: res.file.size });
           setOutput(`Stripped EXIF/GPS metadata (${res.width}×${res.height}, ${formatBytes(res.file.size)}).`);
         } else if (tool.canonicalId === 'image.watermark') {
@@ -493,7 +529,7 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
             text: watermarkText.trim() || 'Tool Sphere',
             mime: 'image/png',
           });
-          setDownloadBlob({ blob: res.file, filename: `watermarked-${files[0]!.name}` });
+          setDownloadBlob({ blob: res.file, filename: replaceFileExtension(`watermarked-${files[0]!.name}`, 'png') });
           setSizeStats({ beforeBytes: files[0]!.size, afterBytes: res.file.size });
           setOutput(`Added "${watermarkText.trim() || 'Tool Sphere'}" watermark (${res.width}×${res.height}).`);
         } else if (tool.canonicalId === 'image.blur-redact') {
@@ -503,11 +539,14 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
             y: cropY,
             width: resizeW,
             height: resizeH,
+            mode: redactMode,
             mime: 'image/png',
           });
-          setDownloadBlob({ blob: res.file, filename: `redacted-${files[0]!.name}` });
+          setDownloadBlob({ blob: res.file, filename: replaceFileExtension(`redacted-${files[0]!.name}`, 'png') });
           setSizeStats({ beforeBytes: files[0]!.size, afterBytes: res.file.size });
-          setOutput(`Blurred region ${resizeW}×${resizeH} at (${cropX}, ${cropY}).`);
+          setOutput(
+            `${redactMode === 'solid' ? 'Redacted (opaque black)' : 'Blurred'} region ${resizeW}×${resizeH} at (${cropX}, ${cropY}).`,
+          );
         } else if (tool.canonicalId === 'image.svg-to-png') {
           const targetMime = imageMime === 'image/webp' ? 'image/webp' : 'image/png';
           const res = await svgToPngTool.run({ file: files[0]!, targetMime });
@@ -516,6 +555,7 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
           setOutput(`Rasterized SVG to ${res.width}×${res.height} (${formatBytes(res.file.size)}).`);
         } else {
           throw new Error(`Unsupported file tool: ${tool.canonicalId}`);
+        }
         }
         setStatus('complete');
         return;
@@ -1039,31 +1079,38 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
                   />
                 ) : null}
                 {tool.canonicalId === 'pdf.compress' ? (
-                  <div className="grid grid-cols-1 gap-2 text-xs font-medium text-ink-muted sm:grid-cols-2">
-                    <label>
-                      Compression Engine
-                      <select
-                        value={pdfCompressMode}
-                        onChange={(e) => setPdfCompressMode(e.target.value as 'deep' | 'structural')}
-                        className="mt-1 w-full rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink-primary"
-                      >
-                        <option value="deep">Deep Image Compression (60–85% smaller)</option>
-                        <option value="structural">Lossless Structural Only</option>
-                      </select>
-                    </label>
-                    {pdfCompressMode === 'deep' ? (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-1 gap-2 text-xs font-medium text-ink-muted sm:grid-cols-2">
                       <label>
-                        Image Quality ({Math.round(pdfCompressQuality * 100)}%)
-                        <input
-                          type="range"
-                          min="0.35"
-                          max="0.9"
-                          step="0.05"
-                          value={pdfCompressQuality}
-                          onChange={(e) => setPdfCompressQuality(Number(e.target.value))}
-                          className="mt-2 w-full"
-                        />
+                        Compression Engine
+                        <select
+                          value={pdfCompressMode}
+                          onChange={(e) => setPdfCompressMode(e.target.value as 'deep' | 'structural')}
+                          className="mt-1 w-full rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink-primary"
+                        >
+                          <option value="structural">Lossless Structural (Preserves text &amp; links)</option>
+                          <option value="deep">Deep Rasterize (60–85% smaller, flattens pages)</option>
+                        </select>
                       </label>
+                      {pdfCompressMode === 'deep' ? (
+                        <label>
+                          Image Quality ({Math.round(pdfCompressQuality * 100)}%)
+                          <input
+                            type="range"
+                            min="0.35"
+                            max="0.9"
+                            step="0.05"
+                            value={pdfCompressQuality}
+                            onChange={(e) => setPdfCompressQuality(Number(e.target.value))}
+                            className="mt-2 w-full"
+                          />
+                        </label>
+                      ) : null}
+                    </div>
+                    {pdfCompressMode === 'deep' ? (
+                      <Notice tone="info">
+                        Deep mode converts each page into a JPEG image. Selectable text, hyperlinks, forms, and bookmarks will be removed.
+                      </Notice>
                     ) : null}
                   </div>
                 ) : null}
@@ -1172,6 +1219,19 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
                       Height (px)
                       <input type="number" min={1} value={resizeH} onChange={(e) => setResizeH(Number(e.target.value))} className="mt-1 w-full rounded-md border border-hairline bg-surface px-2 py-1 font-mono text-xs text-ink-primary" />
                     </label>
+                    {tool.canonicalId === 'image.blur-redact' ? (
+                      <label className="col-span-2 sm:col-span-4">
+                        Redaction Mode
+                        <select
+                          value={redactMode}
+                          onChange={(e) => setRedactMode(e.target.value as 'solid' | 'blur')}
+                          className="mt-1 w-full rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink-primary"
+                        >
+                          <option value="solid">Solid Black Box (Irreversible Secure Redaction)</option>
+                          <option value="blur">Gaussian Blur (Visual Only — Not Cryptographic)</option>
+                        </select>
+                      </label>
+                    ) : null}
                   </div>
                 ) : null}
 

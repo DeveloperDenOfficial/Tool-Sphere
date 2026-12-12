@@ -16,6 +16,7 @@ import { z } from 'zod';
 import {
   ADMIN_SESSION_COOKIE,
   AdminAuthGuard,
+  AllowUnverifiedMfa,
   AuthGuard,
   type AuthenticatedRequest,
   WB_HINT_COOKIE,
@@ -91,7 +92,10 @@ export class IdentityController {
     });
 
     setWebAuthCookies(res, result.rawToken, result.expiresAt, result.user.displayName);
-    return { user: result.user };
+    return {
+      user: result.user,
+      mfaSetupRequired: process.env.ADMIN_BYPASS_MFA !== 'true',
+    };
   }
 
   @Post('login')
@@ -108,7 +112,10 @@ export class IdentityController {
     });
 
     setWebAuthCookies(res, result.rawToken, result.expiresAt, result.user.displayName);
-    return { user: result.user };
+    return {
+      user: result.user,
+      mfaSetupRequired: process.env.ADMIN_BYPASS_MFA !== 'true',
+    };
   }
 
   @Get('admin/bootstrap-status')
@@ -138,7 +145,10 @@ export class IdentityController {
       expires: result.expiresAt,
     });
 
-    return { user: result.user };
+    return {
+      user: result.user,
+      mfaSetupRequired: process.env.ADMIN_BYPASS_MFA !== 'true',
+    };
   }
 
   @Post('admin/login')
@@ -169,7 +179,10 @@ export class IdentityController {
       expires: result.expiresAt,
     });
 
-    return { user: result.user };
+    return {
+      user: result.user,
+      mfaSetupRequired: process.env.ADMIN_BYPASS_MFA !== 'true',
+    };
   }
 
   @Post('logout')
@@ -206,12 +219,14 @@ export class IdentityController {
 
   @Get('admin/me')
   @UseGuards(AdminAuthGuard)
+  @AllowUnverifiedMfa()
   adminMe(@Req() req: AuthenticatedRequest) {
     return { user: req.principal };
   }
 
   @Post('admin/logout')
   @UseGuards(AdminAuthGuard)
+  @AllowUnverifiedMfa()
   @HttpCode(HttpStatus.OK)
   async adminLogout(@Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response) {
     if (req.principal) {
@@ -223,19 +238,25 @@ export class IdentityController {
 
   @Post('admin/mfa/enroll')
   @UseGuards(AdminAuthGuard)
+  @AllowUnverifiedMfa()
   async adminMfaEnroll(@Req() req: AuthenticatedRequest) {
     return this.identity.enrollTotp(req.principal!.userId);
   }
 
   @Post('admin/mfa/verify')
   @UseGuards(AdminAuthGuard)
+  @AllowUnverifiedMfa()
   @HttpCode(HttpStatus.OK)
   async adminMfaVerify(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
     const parsed = TotpVerifyRequestSchema.safeParse(body);
     if (!parsed.success) {
       throw new BadRequestException(parsed.error.flatten());
     }
-    return this.identity.verifyAndActivateTotp(req.principal!.userId, parsed.data.code);
+    return this.identity.verifyAndActivateTotp(
+      req.principal!.userId,
+      parsed.data.code,
+      req.principal!.sessionId,
+    );
   }
 
   @Get('me')

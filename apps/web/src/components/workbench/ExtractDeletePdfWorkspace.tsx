@@ -68,7 +68,14 @@ export function ExtractDeletePdfWorkspace() {
             type="file"
             accept="application/pdf"
             onChange={(e) => {
-              setFile(e.target.files?.[0] ?? null);
+              const selected = e.target.files?.[0] ?? null;
+              if (selected && selected.size > 25 * 1024 * 1024) {
+                setFile(null);
+                setError(`"${selected.name}" exceeds the 25 MB PDF limit.`);
+                setResultInfo(null);
+                return;
+              }
+              setFile(selected);
               setResultInfo(null);
               setError(null);
             }}

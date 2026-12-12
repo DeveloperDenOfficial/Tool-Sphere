@@ -1,6 +1,8 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
 import { AdminService } from '../admin/admin.service.js';
+import { AdminAuthGuard } from '../identity/auth.guard.js';
 import {
   decryptTotpSecret,
   encryptTotpSecret,
@@ -91,5 +93,100 @@ describe('AdminService role hierarchy protection', () => {
     await expect(service.assignAdminRole('target-2', 'SUPPORT', 'actor-1')).rejects.toThrow(
       ConflictException,
     );
+  });
+});
+
+describe('AdminAuthGuard MFA onboarding & strict enforcement', () => {
+  function makeGuard(opts: {
+    mfaVerified: boolean;
+    totpVerified: boolean;
+    allowPendingMfaSetup: boolean;
+  }) {
+    const prisma = {
+      session: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'sess-1',
+          revokedAt: null,
+          expiresAt: new Date(Date.now() + 60_000),
+          mfaVerified: opts.mfaVerified,
+          user: {
+            id: 'user-1',
+            email: 'admin@toolsphere.app',
+            displayName: 'Master Admin',
+            isActive: true,
+            ownedWorkspaces: [{ id: 'ws-1' }],
+            totpCredential: { verified: opts.totpVerified },
+            adminUser: {
+              role: {
+                permissions: [{ permission: { code: 'configure' } }],
+              },
+            },
+          },
+        }),
+      },
+    };
+    const reflector = {
+      getAllAndOverride: vi.fn().mockImplementation((key: string) => {
+        if (key === 'allow_unverified_mfa') return opts.allowPendingMfaSetup;
+        return [];
+      }),
+    } as unknown as Reflector;
+
+    const req = { cookies: { '__Host-ts_admin_session': 'raw-token' } };
+    const ctx = {
+      switchToHttp: () => ({ getRequest: () => req }),
+      getHandler: () => ({}),
+      getClass: () => ({}),
+    } as never;
+
+    return { guard: new AdminAuthGuard(prisma as never, reflector), ctx };
+  }
+
+  it('allows freshly bootstrapped admin with unverified MFA onto MFA setup routes', async () => {
+    const prev = process.env.ADMIN_BYPASS_MFA;
+    process.env.ADMIN_BYPASS_MFA = 'false';
+    try {
+      const { guard, ctx } = makeGuard({
+        mfaVerified: false,
+        totpVerified: false,
+        allowPendingMfaSetup: true,
+      });
+      await expect(guard.canActivate(ctx)).resolves.toBe(true);
+    } finally {
+      if (prev === undefined) delete process.env.ADMIN_BYPASS_MFA;
+      else process.env.ADMIN_BYPASS_MFA = prev;
+    }
+  });
+
+  it('blocks unverified MFA session from normal admin routes when bypass is disabled', async () => {
+    const prev = process.env.ADMIN_BYPASS_MFA;
+    process.env.ADMIN_BYPASS_MFA = 'false';
+    try {
+      const { guard, ctx } = makeGuard({
+        mfaVerified: false,
+        totpVerified: false,
+        allowPendingMfaSetup: false,
+      });
+      await expect(guard.canActivate(ctx)).rejects.toThrow(UnauthorizedException);
+    } finally {
+      if (prev === undefined) delete process.env.ADMIN_BYPASS_MFA;
+      else process.env.ADMIN_BYPASS_MFA = prev;
+    }
+  });
+
+  it('blocks unverified MFA session even on setup route once TOTP is already verified', async () => {
+    const prev = process.env.ADMIN_BYPASS_MFA;
+    process.env.ADMIN_BYPASS_MFA = 'false';
+    try {
+      const { guard, ctx } = makeGuard({
+        mfaVerified: false,
+        totpVerified: true,
+        allowPendingMfaSetup: true,
+      });
+      await expect(guard.canActivate(ctx)).rejects.toThrow(UnauthorizedException);
+    } finally {
+      if (prev === undefined) delete process.env.ADMIN_BYPASS_MFA;
+      else process.env.ADMIN_BYPASS_MFA = prev;
+    }
   });
 });

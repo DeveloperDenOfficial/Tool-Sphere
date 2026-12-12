@@ -1,8 +1,8 @@
 'use client';
 
-import { Button, Notice } from '@toolsphere/ui';
+import { Button, Notice, TurnstileWidget } from '@toolsphere/ui';
 import { useRouter } from 'next/navigation';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ??
@@ -17,11 +17,28 @@ export function AuthForm({ initialDisplayName }: { readonly initialDisplayName: 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    fetch(`${API_URL}/auth/config`, { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((cfg: { turnstileEnabled?: boolean; turnstileSiteKey?: string | null } | null) => {
+        if (cfg?.turnstileEnabled && cfg.turnstileSiteKey) {
+          setTurnstileSiteKey(cfg.turnstileSiteKey);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (turnstileSiteKey && !turnstileToken) {
+      setError('Please complete the bot verification challenge.');
+      return;
+    }
     setLoading(true);
     setError(null);
 
@@ -29,8 +46,8 @@ export function AuthForm({ initialDisplayName }: { readonly initialDisplayName: 
       const endpoint = mode === 'register' ? '/auth/register' : '/auth/login';
       const payload =
         mode === 'register'
-          ? { email, password, displayName }
-          : { email, password };
+          ? { email, password, displayName, ...(turnstileToken ? { turnstileToken } : {}) }
+          : { email, password, ...(turnstileToken ? { turnstileToken } : {}) };
 
       const res = await fetch(`${API_URL}${endpoint}`, {
         method: 'POST',
@@ -153,7 +170,11 @@ export function AuthForm({ initialDisplayName }: { readonly initialDisplayName: 
             />
           </div>
 
-          <Notice tone="info">Protected by Cloudflare Turnstile &amp; Argon2id</Notice>
+          {turnstileSiteKey ? (
+            <TurnstileWidget siteKey={turnstileSiteKey} onToken={setTurnstileToken} />
+          ) : (
+            <Notice tone="info">Protected by Argon2id password hashing</Notice>
+          )}
 
           <Button variant="primary" type="submit" disabled={loading} className="w-full">
             {loading ? 'Submitting...' : mode === 'register' ? 'Create Account' : 'Sign In'}

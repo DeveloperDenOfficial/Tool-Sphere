@@ -11,13 +11,23 @@ export function ImageBase64Workspace() {
   const [mode, setMode] = useState<'uri' | 'css' | 'html'>('uri');
   const [copied, setCopied] = useState(false);
 
+  const [error, setError] = useState<string | null>(null);
+
   const handleFile = (file: File | undefined) => {
     if (!file) return;
+    if (file.size > 15 * 1024 * 1024) {
+      setError(`"${file.name}" exceeds the 15 MB image limit.`);
+      return;
+    }
+    setError(null);
     setFileName(file.name);
     setFileSize(file.size);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') setDataUri(reader.result);
+    };
+    reader.onerror = () => {
+      setError('Failed to read image file.');
     };
     reader.readAsDataURL(file);
   };
@@ -43,7 +53,7 @@ export function ImageBase64Workspace() {
       <div className="grid grid-cols-1 gap-4 rounded-2xl border border-hairline bg-surface p-5 lg:grid-cols-2">
         <div className="space-y-4">
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-ink-muted">Choose Image (processed locally)</span>
+            <span className="text-xs font-semibold text-ink-muted">Choose Image (processed locally · max 15 MB)</span>
             <input
               type="file"
               accept="image/*"
@@ -51,6 +61,11 @@ export function ImageBase64Workspace() {
               className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-xs"
             />
           </label>
+          {error ? (
+            <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+              {error}
+            </div>
+          ) : null}
 
           {dataUri ? (
             <div className="space-y-2 rounded-xl border border-hairline bg-inset p-3 text-center">

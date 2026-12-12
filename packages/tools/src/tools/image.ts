@@ -228,10 +228,11 @@ export const blurRedactImageTool = defineTool({
     y: z.number().int().nonnegative(),
     width: z.number().int().positive(),
     height: z.number().int().positive(),
+    mode: z.enum(['solid', 'blur']).default('solid'),
     mime: z.enum(['image/webp', 'image/jpeg', 'image/png']).default('image/png'),
   }),
   outputSchema: z.object({ file: BlobSchema, width: z.number(), height: z.number() }),
-  async run({ file, x, y, width, height, mime }) {
+  async run({ file, x, y, width, height, mode, mime }) {
     if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function') {
       throw new Error('Browser Canvas APIs are required for client-side image redaction.');
     }
@@ -241,11 +242,16 @@ export const blurRedactImageTool = defineTool({
     if (!ctx) throw new Error('Unable to acquire 2D canvas context.');
     ctx.drawImage(bitmap, 0, 0);
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, width, height);
-    ctx.clip();
-    ctx.filter = 'blur(12px)';
-    ctx.drawImage(bitmap, 0, 0);
+    if (mode === 'solid') {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(x, y, width, height);
+    } else {
+      ctx.beginPath();
+      ctx.rect(x, y, width, height);
+      ctx.clip();
+      ctx.filter = 'blur(12px)';
+      ctx.drawImage(bitmap, 0, 0);
+    }
     ctx.restore();
     bitmap.close();
     const outBlob = await canvas.convertToBlob({ type: mime, quality: 0.92 });

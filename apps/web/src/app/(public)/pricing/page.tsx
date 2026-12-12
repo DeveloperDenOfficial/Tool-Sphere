@@ -1,3 +1,4 @@
+import { LAUNCH_TOOL_METADATA } from '@toolsphere/tools';
 import { Badge, Button } from '@toolsphere/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -24,7 +25,7 @@ export default function PricingPage() {
             <h2 className="font-display text-xl font-bold">Free</h2>
             <p className="mt-1 font-mono text-2xl font-semibold">$0 <span className="text-sm font-normal text-ink-muted">/ month</span></p>
             <ul className="mt-4 space-y-2 text-sm text-ink-muted">
-              <li>All 34 launch tools included</li>
+              <li>All {LAUNCH_TOOL_METADATA.length} launch tools included</li>
               <li>25 MB PDF limit · 15 MB / 25 MP image limit</li>
               <li>50 daily server runs · Saved history &amp; favorites</li>
             </ul>

@@ -32,6 +32,9 @@ export const REQUIRE_PERMISSIONS_KEY = 'require_permissions';
 export const RequirePermissions = (...permissions: string[]) =>
   SetMetadata(REQUIRE_PERMISSIONS_KEY, permissions);
 
+export const ALLOW_UNVERIFIED_MFA_KEY = 'allow_unverified_mfa';
+export const AllowUnverifiedMfa = () => SetMetadata(ALLOW_UNVERIFIED_MFA_KEY, true);
+
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(private readonly prisma: PrismaService) {}
@@ -107,19 +110,30 @@ export class AdminAuthGuard implements CanActivate {
                 },
               },
             },
+            totpCredential: { select: { verified: true } },
           },
         },
       },
     });
 
     const allowWithoutMfa = process.env.ADMIN_BYPASS_MFA === 'true';
+    const allowPendingMfaSetup =
+      this.reflector.getAllAndOverride<boolean>(ALLOW_UNVERIFIED_MFA_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]) === true;
+
+    const canProceedWithoutMfa =
+      allowWithoutMfa ||
+      (allowPendingMfaSetup && Boolean(session?.user.adminUser) && session?.user.totpCredential?.verified !== true);
+
     if (
       !session ||
       session.revokedAt !== null ||
       session.expiresAt <= new Date() ||
       !session.user.isActive ||
       !session.user.adminUser ||
-      (!allowWithoutMfa && !session.mfaVerified)
+      (!canProceedWithoutMfa && !session.mfaVerified)
     ) {
       throw new UnauthorizedException('Admin session required');
     }
