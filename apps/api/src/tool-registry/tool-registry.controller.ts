@@ -1,8 +1,15 @@
-import { Controller, Get, NotFoundException, Param, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import type { ExecutionMethod } from '@toolsphere/types';
+import { z } from 'zod';
 import { SystemSettingsService } from '../admin/system-settings.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ToolRegistryService } from './tool-registry.service.js';
+
+const ClientErrorSchema = z.object({
+  message: z.string().trim().min(2).max(500),
+  source: z.string().trim().max(120).optional(),
+  path: z.string().trim().max(240).optional(),
+});
 
 @Controller('registry')
 export class ToolRegistryController {
@@ -14,16 +21,51 @@ export class ToolRegistryController {
 
   @Get('runtime')
   async runtime() {
-    const [variables, seo, branding, redirects] = await Promise.all([
+    const now = new Date();
+    const [variables, seo, branding, languages, announcements, redirects] = await Promise.all([
       this.settings.getVariables(),
       this.settings.getSeoConfig(),
       this.settings.getBrandingConfig(),
+      this.settings.getLanguagesConfig(),
+      this.prisma.announcement.findMany({
+        where: {
+          isActive: true,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+        },
+        orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
+        take: 5,
+        select: {
+          id: true,
+          text: true,
+          linkUrl: true,
+          linkLabel: true,
+          type: true,
+          isDismissible: true,
+        },
+      }),
       this.prisma.redirect.findMany({
         where: { isActive: true },
         select: { fromPath: true, toPath: true, statusCode: true },
       }),
     ]);
-    return { variables, seo, branding, redirects };
+    return { variables, seo, branding, languages, announcements, redirects };
+  }
+
+  @Post('client-error')
+  @HttpCode(HttpStatus.ACCEPTED)
+  async reportClientError(@Body() body: unknown) {
+    const parsed = ClientErrorSchema.safeParse(body);
+    if (!parsed.success) return { accepted: false };
+    await this.prisma.monitoringIncident.create({
+      data: {
+        severity: 'WARNING',
+        source: parsed.data.source || 'web-client',
+        title: parsed.data.message.slice(0, 160),
+        details: parsed.data.path ? `Path: ${parsed.data.path}` : null,
+        status: 'OPEN',
+      },
+    });
+    return { accepted: true };
   }
 
   @Get('cms/:slug')

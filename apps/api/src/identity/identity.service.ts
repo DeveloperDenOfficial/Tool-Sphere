@@ -578,6 +578,25 @@ export class IdentityService {
     return { updated: true };
   }
 
+  async updateAdminProfile(
+    userId: string,
+    displayName: string,
+  ): Promise<{ readonly id: string; readonly displayName: string; readonly email: string }> {
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { displayName: displayName.trim() },
+      select: { id: true, displayName: true, email: true },
+    });
+    await this.audit.record({
+      actorId: userId,
+      action: 'admin.profile_updated',
+      entityType: 'user',
+      entityId: userId,
+      metadata: { displayName: updated.displayName },
+    });
+    return updated;
+  }
+
   async logoutSession(sessionId: string): Promise<void> {
     await this.prisma.session.update({
       where: { id: sessionId },

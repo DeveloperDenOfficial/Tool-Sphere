@@ -6,6 +6,7 @@ import Link from 'next/link';
 import React from 'react';
 import {
   DEFAULT_PUBLIC_BRANDING,
+  type PublicAnnouncement,
   type PublicBrandingConfig,
   type PublicPlatformVariables,
 } from '@/lib/publicCatalog';
@@ -41,19 +42,43 @@ export function SiteShell({
   children,
   runtimeVars,
   branding = DEFAULT_PUBLIC_BRANDING,
+  announcements = [],
   tools = [],
 }: {
   readonly children: React.ReactNode;
   readonly runtimeVars?: PublicPlatformVariables;
   readonly branding?: PublicBrandingConfig;
+  readonly announcements?: readonly PublicAnnouncement[];
   readonly tools?: readonly ToolMetadata[];
 }) {
+  const [dismissedIds, setDismissedIds] = React.useState<string[]>([]);
+  const activeAnnouncement = announcements.find((a) => !dismissedIds.includes(a.id));
+
   return (
     <ThemeProvider>
       <div className="min-h-screen bg-canvas text-ink-primary">
         {runtimeVars?.maintenanceMode ? (
           <div className="border-b border-amber-500/30 bg-amber-500/15 px-4 py-2 text-center text-xs font-medium text-amber-900 dark:text-amber-200">
             {runtimeVars.maintenanceMessage || 'Scheduled maintenance is underway.'}
+          </div>
+        ) : activeAnnouncement ? (
+          <div className="flex items-center justify-center gap-3 border-b border-[#2563EB]/25 bg-[#2563EB]/10 px-4 py-2 text-center text-xs font-medium text-ink-primary">
+            <span>{activeAnnouncement.text}</span>
+            {activeAnnouncement.linkUrl ? (
+              <Link href={activeAnnouncement.linkUrl} className="font-semibold text-[#2563EB] underline hover:opacity-80">
+                {activeAnnouncement.linkLabel || 'Learn more →'}
+              </Link>
+            ) : null}
+            {activeAnnouncement.isDismissible ? (
+              <button
+                type="button"
+                aria-label="Dismiss announcement"
+                onClick={() => setDismissedIds((prev) => [...prev, activeAnnouncement.id])}
+                className="ml-1 cursor-pointer text-ink-muted hover:text-ink-primary"
+              >
+                ✕
+              </button>
+            ) : null}
           </div>
         ) : runtimeVars?.announcementEnabled && runtimeVars.announcementText ? (
           <div className="border-b border-[#2563EB]/25 bg-[#2563EB]/10 px-4 py-2 text-center text-xs font-medium text-ink-primary">

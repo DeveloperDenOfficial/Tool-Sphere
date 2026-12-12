@@ -6,7 +6,8 @@ async function proxyRequest(
   req: NextRequest,
   context: { readonly params: Promise<{ readonly path: string[] }> },
 ): Promise<Response> {
-  const upstreamBase = process.env.API_UPSTREAM_URL?.trim().replace(/\/$/, '');
+  const rawUpstream = process.env.API_UPSTREAM_URL?.trim().replace(/\/+$/, '');
+  const upstreamBase = rawUpstream?.replace(/\/api\/v1$/, '');
   if (!upstreamBase) {
     return Response.json(
       { message: 'API_UPSTREAM_URL is not configured on this service.' },

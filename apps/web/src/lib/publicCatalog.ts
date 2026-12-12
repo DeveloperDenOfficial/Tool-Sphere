@@ -67,10 +67,33 @@ export const DEFAULT_PUBLIC_BRANDING: PublicBrandingConfig = {
   showDashboardLink: true,
 };
 
+export interface PublicAnnouncement {
+  readonly id: string;
+  readonly text: string;
+  readonly linkUrl: string | null;
+  readonly linkLabel: string | null;
+  readonly type: string;
+  readonly isDismissible: boolean;
+}
+
+export interface PublicLanguagesConfig {
+  readonly defaultLocale: string;
+  readonly enabledLocales: readonly string[];
+  readonly allowUserSwitch: boolean;
+}
+
+export const DEFAULT_PUBLIC_LANGUAGES: PublicLanguagesConfig = {
+  defaultLocale: 'en',
+  enabledLocales: ['en', 'es', 'fr', 'de', 'hi'],
+  allowUserSwitch: true,
+};
+
 export interface PublicRuntimeConfig {
   readonly variables: PublicPlatformVariables;
   readonly seo: PublicSeoConfig;
   readonly branding: PublicBrandingConfig;
+  readonly languages: PublicLanguagesConfig;
+  readonly announcements: readonly PublicAnnouncement[];
   readonly redirects: readonly PublicRedirectRule[];
 }
 
@@ -229,6 +252,8 @@ export async function fetchRuntimeConfig(): Promise<PublicRuntimeConfig> {
         variables: DEFAULT_PUBLIC_VARIABLES,
         seo: DEFAULT_PUBLIC_SEO,
         branding: DEFAULT_PUBLIC_BRANDING,
+        languages: DEFAULT_PUBLIC_LANGUAGES,
+        announcements: [],
         redirects: [],
       };
     }
@@ -236,12 +261,16 @@ export async function fetchRuntimeConfig(): Promise<PublicRuntimeConfig> {
       variables?: Partial<PublicPlatformVariables>;
       seo?: Partial<PublicSeoConfig>;
       branding?: Partial<PublicBrandingConfig>;
+      languages?: Partial<PublicLanguagesConfig>;
+      announcements?: PublicAnnouncement[];
       redirects?: PublicRedirectRule[];
     };
     return {
       variables: { ...DEFAULT_PUBLIC_VARIABLES, ...(data.variables ?? {}) },
       seo: { ...DEFAULT_PUBLIC_SEO, ...(data.seo ?? {}) },
       branding: { ...DEFAULT_PUBLIC_BRANDING, ...(data.branding ?? {}) },
+      languages: { ...DEFAULT_PUBLIC_LANGUAGES, ...(data.languages ?? {}) },
+      announcements: Array.isArray(data.announcements) ? data.announcements : [],
       redirects: Array.isArray(data.redirects) ? data.redirects : [],
     };
   } catch {
@@ -249,6 +278,8 @@ export async function fetchRuntimeConfig(): Promise<PublicRuntimeConfig> {
       variables: DEFAULT_PUBLIC_VARIABLES,
       seo: DEFAULT_PUBLIC_SEO,
       branding: DEFAULT_PUBLIC_BRANDING,
+      languages: DEFAULT_PUBLIC_LANGUAGES,
+      announcements: [],
       redirects: [],
     };
   }

@@ -20,10 +20,19 @@ import {
 import {
   AiGovVariantSchema,
   BrandingConfigSchema,
+  EmailConfigSchema,
+  LanguagesConfigSchema,
   PlatformVariablesSchema,
   SeoConfigSchema,
   SystemSettingsService,
+  TwoFaPolicySchema,
 } from './system-settings.service.js';
+import { EmailProvider } from '../notifications/email.provider.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+const TestEmailSchema = z.object({
+  toEmail: z.string().trim().email().max(254),
+});
 
 const SetVaultKeySchema = z.object({
   value: z.string().max(4096),
@@ -32,7 +41,11 @@ const SetVaultKeySchema = z.object({
 @Controller('admin/settings')
 @UseGuards(AdminAuthGuard)
 export class SystemSettingsController {
-  constructor(private readonly settings: SystemSettingsService) {}
+  constructor(
+    private readonly settings: SystemSettingsService,
+    private readonly email: EmailProvider,
+    private readonly prisma: PrismaService,
+  ) {}
 
   @Get('variables')
   @RequirePermissions('view')
@@ -163,5 +176,82 @@ export class SystemSettingsController {
   @RequirePermissions('configure')
   rollbackAiGovernance(@Req() req: AuthenticatedRequest) {
     return this.settings.rollbackAiGovernance(req.principal!.userId, req.ip);
+  }
+
+  @Get('email')
+  @RequirePermissions('view')
+  getEmailConfig() {
+    return this.settings.getEmailConfig();
+  }
+
+  @Put('email')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
+  updateEmailConfig(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = EmailConfigSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.settings.updateEmailConfig(parsed.data, req.principal!.userId, req.ip);
+  }
+
+  @Post('email/test')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
+  async sendTestEmail(@Body() body: unknown) {
+    const parsed = TestEmailSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    try {
+      const sent = await this.email.send({
+        to: parsed.data.toEmail,
+        subject: 'Tool Sphere Admin — Test Email',
+        html: '<p>Your Tool Sphere email configuration is working correctly.</p>',
+        text: 'Your Tool Sphere email configuration is working correctly.',
+      });
+      await this.prisma.deliveryLog.create({
+        data: { channel: 'EMAIL', recipient: parsed.data.toEmail, subject: 'Tool Sphere Admin — Test Email', status: 'SENT' },
+      });
+      return { ok: true, messageId: sent.messageId };
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : 'Email delivery failed';
+      await this.prisma.deliveryLog.create({
+        data: {
+          channel: 'EMAIL',
+          recipient: parsed.data.toEmail,
+          subject: 'Tool Sphere Admin — Test Email',
+          status: 'FAILED',
+          error: errorMsg,
+        },
+      });
+      return { ok: false, error: errorMsg };
+    }
+  }
+
+  @Get('languages')
+  @RequirePermissions('view')
+  getLanguagesConfig() {
+    return this.settings.getLanguagesConfig();
+  }
+
+  @Put('languages')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
+  @RequirePermissions('configure')
+  updateLanguagesConfig(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = LanguagesConfigSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.settings.updateLanguagesConfig(parsed.data, req.principal!.userId, req.ip);
+  }
+
+  @Get('security/2fa-policy')
+  @RequirePermissions('view')
+  getTwoFaPolicy() {
+    return this.settings.getTwoFaPolicy();
+  }
+
+  @Put('security/2fa-policy')
+  @RequireRoles('SUPER_ADMIN')
+  @RequirePermissions('configure')
+  updateTwoFaPolicy(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = TwoFaPolicySchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.settings.updateTwoFaPolicy(parsed.data, req.principal!.userId, req.ip);
   }
 }

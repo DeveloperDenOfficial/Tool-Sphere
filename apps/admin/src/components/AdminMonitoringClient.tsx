@@ -38,11 +38,33 @@ interface IncidentRow {
   readonly createdAt: string;
 }
 
+interface AlertRecipientRow {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  readonly severities: readonly string[];
+  readonly isActive: boolean;
+}
+
+interface DeliveryLogRow {
+  readonly id: string;
+  readonly channel: string;
+  readonly recipient: string;
+  readonly subject: string;
+  readonly status: string;
+  readonly error: string | null;
+  readonly createdAt: string;
+}
+
 export function AdminMonitoringClient() {
   const [ready, setReady] = useState<ReadyStatus | null>(null);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [telemetry, setTelemetry] = useState<OverviewTelemetry | null>(null);
   const [incidents, setIncidents] = useState<IncidentRow[]>([]);
+  const [recipients, setRecipients] = useState<AlertRecipientRow[]>([]);
+  const [deliveryLogs, setDeliveryLogs] = useState<DeliveryLogRow[]>([]);
+  const [recName, setRecName] = useState('');
+  const [recEmail, setRecEmail] = useState('');
   const [incTotal, setIncTotal] = useState(0);
   const [incPage, setIncPage] = useState(1);
   const [newTitle, setNewTitle] = useState('');
@@ -60,18 +82,22 @@ export function AdminMonitoringClient() {
     setUnauth(false);
     const t0 = performance.now();
     try {
-      const [r, ov, incRes] = await Promise.all([
+      const [r, ov, incRes, recRes, logRes] = await Promise.all([
         adminFetch<ReadyStatus>('/health/ready').catch(() => ({ status: 'unreachable' })),
         adminFetch<OverviewTelemetry>('/admin/overview'),
         adminFetch<{ incidents: IncidentRow[]; total: number }>(
           `/admin/monitoring/incidents?page=${incPage}&pageSize=${ADMIN_MAX_PAGE_SIZE}`,
         ).catch(() => ({ incidents: [], total: 0 })),
+        adminFetch<{ recipients: AlertRecipientRow[] }>('/admin/monitoring/recipients').catch(() => ({ recipients: [] })),
+        adminFetch<{ logs: DeliveryLogRow[] }>('/admin/monitoring/delivery-logs?limit=10').catch(() => ({ logs: [] })),
       ]);
       setLatencyMs(Math.round(performance.now() - t0));
       setReady(r);
       setTelemetry(ov);
       setIncidents(incRes.incidents);
       setIncTotal(incRes.total);
+      setRecipients(recRes.recipients);
+      setDeliveryLogs(logRes.logs);
       setLastChecked(new Date().toLocaleTimeString());
       if (manual) pushAdminToast('success', 'Health checks refreshed.');
     } catch (err) {
@@ -263,6 +289,84 @@ export function AdminMonitoringClient() {
             </tbody>
           </table>
           <PaginationBar page={incPage} pageSize={ADMIN_MAX_PAGE_SIZE} totalCount={incTotal} loading={loading} onPageChange={setIncPage} />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="space-y-4 rounded-2xl border border-hairline bg-surface p-5">
+          <h2 className="font-display text-sm font-bold text-ink-primary">Alert Recipients ({recipients.length})</h2>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setIncBusy(true);
+              try {
+                await adminFetch('/admin/monitoring/recipients', {
+                  method: 'POST',
+                  body: JSON.stringify({ name: recName.trim(), email: recEmail.trim(), severities: ['WARNING', 'CRITICAL'], isActive: true }),
+                });
+                setRecName('');
+                setRecEmail('');
+                pushAdminToast('success', 'Alert recipient added.');
+                await probe(false);
+              } catch (err) {
+                pushAdminToast('error', err instanceof Error ? err.message : 'Failed to add recipient.');
+              } finally {
+                setIncBusy(false);
+              }
+            }}
+            className="flex flex-wrap gap-2"
+          >
+            <input type="text" required value={recName} onChange={(e) => setRecName(e.target.value)} placeholder="Name" className="min-w-[120px] flex-1 rounded-md border border-hairline bg-inset px-2.5 py-1.5 text-xs" />
+            <input type="email" required value={recEmail} onChange={(e) => setRecEmail(e.target.value)} placeholder="ops@example.com" className="min-w-[160px] flex-1 rounded-md border border-hairline bg-inset px-2.5 py-1.5 font-mono text-xs" />
+            <Button size="sm" variant="primary" type="submit" disabled={incBusy}>Add</Button>
+          </form>
+          <div className="space-y-2 text-xs">
+            {recipients.length === 0 ? (
+              <p className="text-ink-muted">No alert recipients configured.</p>
+            ) : (
+              recipients.map((rec) => (
+                <div key={rec.id} className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-inset px-3 py-2">
+                  <div>
+                    <div className="font-semibold">{rec.name}</div>
+                    <div className="font-mono text-[11px] text-ink-muted">{rec.email}</div>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <Button
+                      size="sm"
+                      onClick={() => void adminFetch(`/admin/monitoring/recipients/${rec.id}`, { method: 'PATCH', body: JSON.stringify({ isActive: !rec.isActive }) }).then(() => probe(false))}
+                    >
+                      {rec.isActive ? 'Mute' : 'Enable'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => void adminFetch(`/admin/monitoring/recipients/${rec.id}`, { method: 'DELETE' }).then(() => probe(false))}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-4 rounded-2xl border border-hairline bg-surface p-5">
+          <h2 className="font-display text-sm font-bold text-ink-primary">Recent Delivery Logs ({deliveryLogs.length})</h2>
+          <div className="space-y-2 text-xs">
+            {deliveryLogs.length === 0 ? (
+              <p className="text-ink-muted">No email/alert delivery logs recorded yet.</p>
+            ) : (
+              deliveryLogs.map((log) => (
+                <div key={log.id} className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-inset px-3 py-2">
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold">{log.subject}</div>
+                    <div className="truncate font-mono text-[10px] text-ink-muted">{log.recipient} · {new Date(log.createdAt).toLocaleString()}</div>
+                  </div>
+                  <Badge tone={log.status === 'SENT' ? 'teal' : 'signal'}>{log.status}</Badge>
+                </div>
+              ))
+            )}
+          </div>
         </div>
       </div>
     </div>

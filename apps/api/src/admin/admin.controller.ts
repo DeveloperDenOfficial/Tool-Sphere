@@ -111,6 +111,42 @@ const UpdateToolSeoSchema = z.object({
   noIndex: z.boolean().optional(),
 });
 
+const CreateAnnouncementSchema = z.object({
+  text: z.string().trim().min(3).max(300),
+  linkUrl: z.string().trim().max(300).optional(),
+  linkLabel: z.string().trim().max(60).optional(),
+  type: z.enum(['INFO', 'SUCCESS', 'WARNING', 'URGENT']).default('INFO'),
+  priority: z.number().int().min(0).max(100).default(0),
+  targetAudience: z.enum(['ALL', 'GUESTS', 'SIGNED_IN']).default('ALL'),
+  isDismissible: z.boolean().default(true),
+  isActive: z.boolean().default(true),
+  expiresAt: z.string().datetime().optional().nullable(),
+});
+
+const UpdateAnnouncementSchema = z.object({
+  isActive: z.boolean().optional(),
+  text: z.string().trim().min(3).max(300).optional(),
+  priority: z.number().int().min(0).max(100).optional(),
+});
+
+const CreateAlertRecipientSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  email: z.string().trim().email().max(254),
+  severities: z.array(z.enum(['INFO', 'WARNING', 'CRITICAL'])).min(1).default(['WARNING', 'CRITICAL']),
+  isActive: z.boolean().default(true),
+});
+
+const UpdateAlertRecipientSchema = z.object({
+  isActive: z.boolean().optional(),
+  severities: z.array(z.enum(['INFO', 'WARNING', 'CRITICAL'])).min(1).optional(),
+});
+
+const CreateAiKnowledgeSchema = z.object({
+  toolSlug: z.string().trim().max(120).optional(),
+  title: z.string().trim().min(3).max(160),
+  content: z.string().trim().min(10).max(8000),
+});
+
 const GrantCreditsSchema = z.object({
   email: z.string().trim().email().max(254),
   amount: z.number().int().min(1).max(10000),
@@ -496,6 +532,131 @@ export class AdminController {
   @RequirePermissions('view')
   runSeoAudit() {
     return this.admin.runSeoAudit();
+  }
+
+  @Get('seo/audit/runs')
+  @RequirePermissions('view')
+  async listSeoAuditRuns(@Query('limit') limitRaw?: string) {
+    const limit = limitRaw ? Number.parseInt(limitRaw, 10) : 10;
+    const runs = await this.admin.listSeoAuditRuns(Number.isFinite(limit) ? limit : 10);
+    return { runs };
+  }
+
+  @Get('cms/announcements')
+  @RequirePermissions('view')
+  async listAnnouncements() {
+    const announcements = await this.admin.listAnnouncements();
+    return { announcements };
+  }
+
+  @Post('cms/announcements')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
+  @RequirePermissions('create')
+  createAnnouncement(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = CreateAnnouncementSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.createAnnouncement(parsed.data, req.principal!.userId, req.ip);
+  }
+
+  @Patch('cms/announcements/:id')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
+  @RequirePermissions('edit')
+  updateAnnouncement(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const parsed = UpdateAnnouncementSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.updateAnnouncement(id, compact(parsed.data), req.principal!.userId, req.ip);
+  }
+
+  @Delete('cms/announcements/:id')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
+  @RequirePermissions('delete')
+  deleteAnnouncement(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.admin.deleteAnnouncement(id, req.principal!.userId, req.ip);
+  }
+
+  @Get('monitoring/recipients')
+  @RequirePermissions('view')
+  async listAlertRecipients() {
+    const recipients = await this.admin.listAlertRecipients();
+    return { recipients };
+  }
+
+  @Post('monitoring/recipients')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
+  createAlertRecipient(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = CreateAlertRecipientSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.createAlertRecipient(parsed.data, req.principal!.userId, req.ip);
+  }
+
+  @Patch('monitoring/recipients/:id')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
+  updateAlertRecipient(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const parsed = UpdateAlertRecipientSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.updateAlertRecipient(id, compact(parsed.data), req.principal!.userId, req.ip);
+  }
+
+  @Delete('monitoring/recipients/:id')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
+  deleteAlertRecipient(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.admin.deleteAlertRecipient(id, req.principal!.userId, req.ip);
+  }
+
+  @Get('monitoring/delivery-logs')
+  @RequirePermissions('view')
+  async listDeliveryLogs(@Query('limit') limitRaw?: string) {
+    const limit = limitRaw ? Number.parseInt(limitRaw, 10) : 20;
+    const logs = await this.admin.listDeliveryLogs(Number.isFinite(limit) ? limit : 20);
+    return { logs };
+  }
+
+  @Get('ai/knowledge')
+  @RequirePermissions('view')
+  async listAiKnowledge() {
+    const items = await this.admin.listAiKnowledge();
+    return { items };
+  }
+
+  @Post('ai/knowledge')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('create')
+  createAiKnowledge(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = CreateAiKnowledgeSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.createAiKnowledge(parsed.data, req.principal!.userId, req.ip);
+  }
+
+  @Post('ai/knowledge/:id/approve')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('approve')
+  approveAiKnowledge(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.admin.setAiKnowledgeStatus(id, 'APPROVED', req.principal!.userId, req.ip);
+  }
+
+  @Post('ai/knowledge/:id/archive')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('edit')
+  archiveAiKnowledge(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.admin.setAiKnowledgeStatus(id, 'ARCHIVED', req.principal!.userId, req.ip);
+  }
+
+  @Delete('ai/knowledge/:id')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('delete')
+  deleteAiKnowledge(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.admin.deleteAiKnowledge(id, req.principal!.userId, req.ip);
   }
 
   @Get('ai/overview')

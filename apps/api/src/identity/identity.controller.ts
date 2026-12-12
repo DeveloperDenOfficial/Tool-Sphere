@@ -38,6 +38,10 @@ const AdminChangePasswordSchema = z.object({
   newPassword: z.string().min(12).max(128),
 });
 
+const AdminUpdateProfileSchema = z.object({
+  displayName: z.string().trim().min(2).max(80),
+});
+
 const BootstrapAdminSchema = z.object({
   email: z.string().email().max(254),
   password: z.string().min(12).max(128),
@@ -263,6 +267,15 @@ export class IdentityController {
   @AllowUnverifiedMfa()
   adminMe(@Req() req: AuthenticatedRequest) {
     return { user: req.principal };
+  }
+
+  @Post('admin/profile')
+  @UseGuards(AdminAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async updateAdminProfile(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = AdminUpdateProfileSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.identity.updateAdminProfile(req.principal!.userId, parsed.data.displayName);
   }
 
   @Post('admin/logout')

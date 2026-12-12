@@ -38,6 +38,8 @@ export function AdminProfileClient() {
   const [totpCode, setTotpCode] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [displayNameDraft, setDisplayNameDraft] = useState('');
+  const [policy, setPolicy] = useState<{ enforceForAllAdmins: boolean; requireRecoveryCodes: boolean; maxSessionHours: number } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -47,11 +49,14 @@ export function AdminProfileClient() {
         sessions: [],
         currentSessionId: null,
       })),
+      adminFetch<{ enforceForAllAdmins: boolean; requireRecoveryCodes: boolean; maxSessionHours: number }>('/admin/settings/security/2fa-policy').catch(() => null),
     ])
-      .then(([meRes, sessRes]) => {
+      .then(([meRes, sessRes, polRes]) => {
         setUser(meRes.user);
+        setDisplayNameDraft(meRes.user.displayName);
         setSessions(sessRes.sessions);
         setCurrentSessionId(sessRes.currentSessionId);
+        if (polRes) setPolicy(polRes);
       })
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
@@ -178,6 +183,46 @@ export function AdminProfileClient() {
             <span className="text-xs text-ink-muted">User ID</span>
             <div className="font-mono text-xs text-ink-muted">{user.userId}</div>
           </div>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBusy(true);
+              try {
+                const updated = await adminFetch<{ displayName: string }>('/auth/admin/profile', {
+                  method: 'POST',
+                  body: JSON.stringify({ displayName: displayNameDraft.trim() }),
+                });
+                setUser((prev) => (prev ? { ...prev, displayName: updated.displayName } : prev));
+                pushAdminToast('success', 'Admin display name updated.');
+              } catch (err) {
+                pushAdminToast('error', err instanceof Error ? err.message : 'Failed to update profile.');
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className="flex flex-wrap gap-2 pt-2"
+          >
+            <input
+              type="text"
+              required
+              minLength={2}
+              value={displayNameDraft}
+              onChange={(e) => setDisplayNameDraft(e.target.value)}
+              className="min-w-[160px] flex-1 rounded-lg border border-hairline bg-inset px-3 py-1.5 text-xs"
+            />
+            <Button size="sm" variant="secondary" type="submit" disabled={busy}>Save Name</Button>
+          </form>
+          {policy ? (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-inset p-3 text-xs">
+              <div>
+                <div className="font-semibold text-ink-primary">2FA Policy</div>
+                <div className="text-ink-muted">Enforced for all admins · Max session {policy.maxSessionHours}h</div>
+              </div>
+              <Badge tone={policy.enforceForAllAdmins ? 'teal' : 'signal'}>
+                {policy.enforceForAllAdmins ? 'ENFORCED' : 'OPTIONAL'}
+              </Badge>
+            </div>
+          ) : null}
         </div>
       </section>
 

@@ -98,6 +98,29 @@ const NAV_ITEMS: readonly NavItem[] = [
     ),
   },
   {
+    href: '/announcements',
+    label: 'Announcements',
+    section: 'Content & Billing',
+    icon: (
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m3 11 18-5v12L3 14v-3z" />
+        <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
+      </svg>
+    ),
+  },
+  {
+    href: '/languages',
+    label: 'Languages',
+    section: 'Content & Billing',
+    icon: (
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+        <path d="M2 12h20" />
+      </svg>
+    ),
+  },
+  {
     href: '/seo',
     label: 'SEO Manager',
     section: 'Content & Billing',
@@ -192,6 +215,18 @@ const NAV_ITEMS: readonly NavItem[] = [
         <circle cx="15" cy="12" r="2" fill="currentColor" />
         <line x1="4" x2="20" y1="18" y2="18" />
         <circle cx="11" cy="18" r="2" fill="currentColor" />
+      </svg>
+    ),
+  },
+  {
+    href: '/settings/email',
+    label: 'Email & SMTP',
+    section: 'System Settings',
+    roles: ['SUPER_ADMIN', 'PLATFORM_ADMIN'],
+    icon: (
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect width="20" height="16" x="2" y="4" rx="2" />
+        <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
       </svg>
     ),
   },

@@ -619,3 +619,75 @@ model WebhookEndpoint {
   @@index([workspaceId, isActive])
   @@map("webhook_endpoints")
 }
+
+model Announcement {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  text           String
+  linkUrl        String?   @map("link_url")
+  linkLabel      String?   @map("link_label")
+  type           String    @default("INFO")
+  priority       Int       @default(0)
+  targetAudience String    @default("ALL") @map("target_audience")
+  isDismissible  Boolean   @default(true) @map("is_dismissible")
+  isActive       Boolean   @default(true) @map("is_active")
+  expiresAt      DateTime? @map("expires_at") @db.Timestamptz()
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([isActive, priority(sort: Desc)])
+  @@map("announcements")
+}
+
+model AlertRecipient {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name       String
+  email      String   @unique
+  channel    String   @default("EMAIL")
+  severities String[] @default(["WARNING", "CRITICAL"])
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("alert_recipients")
+}
+
+model DeliveryLog {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  channel   String   @default("EMAIL")
+  recipient String
+  subject   String
+  status    String   @default("SENT")
+  error     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([createdAt(sort: Desc)])
+  @@map("delivery_logs")
+}
+
+model SeoAuditRun {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  liveTools        Int      @map("live_tools")
+  activeCategories Int      @map("active_categories")
+  issueCount       Int      @map("issue_count")
+  issuesJson       Json     @map("issues_json")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([createdAt(sort: Desc)])
+  @@map("seo_audit_runs")
+}
+
+model AiKnowledgeItem {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  toolSlug   String?  @map("tool_slug")
+  title      String
+  content    String
+  version    Int      @default(1)
+  status     String   @default("DRAFT")
+  authorId   String?  @map("author_id") @db.Uuid
+  approvedBy String?  @map("approved_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([status, createdAt(sort: Desc)])
+  @@map("ai_knowledge_items")
+}

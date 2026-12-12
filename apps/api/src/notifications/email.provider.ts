@@ -1,5 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Resend } from 'resend';
+import { SystemSettingsService } from '../admin/system-settings.service.js';
 
 export interface SendEmailInput {
   readonly to: string;
@@ -15,18 +16,22 @@ export abstract class EmailProvider {
 @Injectable()
 export class ResendEmailProvider extends EmailProvider {
   private readonly logger = new Logger(ResendEmailProvider.name);
-  private readonly client: Resend | null;
-  private readonly fromAddress: string;
 
-  constructor() {
+  constructor(@Optional() private readonly settings?: SystemSettingsService) {
     super();
-    const apiKey = process.env.RESEND_API_KEY;
-    this.client = apiKey ? new Resend(apiKey) : null;
-    this.fromAddress = process.env.EMAIL_FROM ?? 'Tool Sphere <no-reply@toolsphere.app>';
   }
 
   async send(input: SendEmailInput): Promise<{ readonly messageId: string }> {
-    if (!this.client) {
+    const apiKey =
+      (await this.settings?.getDecryptedSecret('RESEND_API_KEY')) ??
+      process.env.RESEND_API_KEY?.trim() ??
+      null;
+    const cfg = this.settings ? await this.settings.getEmailConfig() : null;
+    const fromAddress = cfg
+      ? `${cfg.fromName} <${cfg.fromEmail}>`
+      : process.env.EMAIL_FROM ?? 'Tool Sphere <no-reply@toolsphere.app>';
+
+    if (!apiKey) {
       if (process.env.NODE_ENV === 'production') {
         throw new Error('RESEND_API_KEY is not configured');
       }
@@ -34,8 +39,9 @@ export class ResendEmailProvider extends EmailProvider {
       return { messageId: `dev-${Date.now()}` };
     }
 
-    const result = await this.client.emails.send({
-      from: this.fromAddress,
+    const client = new Resend(apiKey);
+    const result = await client.emails.send({
+      from: fromAddress,
       to: input.to,
       subject: input.subject,
       html: input.html,

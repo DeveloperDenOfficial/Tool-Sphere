@@ -64,6 +64,10 @@ export function AdminAiSupportClient() {
   const [sandboxPrompt, setSandboxPrompt] = useState('Summarize: Tool Sphere runs browser-first utilities privately.');
   const [sandboxOut, setSandboxOut] = useState<{ model: string; output: string; totalTokens: number; latencyMs: number } | null>(null);
   const [sandboxBusy, setSandboxBusy] = useState(false);
+  const [knowledge, setKnowledge] = useState<Array<{ id: string; title: string; toolSlug: string | null; content: string; status: string }>>([]);
+  const [kbTitle, setKbTitle] = useState('');
+  const [kbToolSlug, setKbToolSlug] = useState('');
+  const [kbContent, setKbContent] = useState('');
   const [grantEmail, setGrantEmail] = useState('');
   const [grantAmount, setGrantAmount] = useState(25);
   const [grantReason, setGrantReason] = useState('Support courtesy credit grant');
@@ -75,16 +79,18 @@ export function AdminAiSupportClient() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [ov, vars, vault, govRes] = await Promise.all([
+      const [ov, vars, vault, govRes, kbRes] = await Promise.all([
         adminFetch<AiOverview>('/admin/ai/overview'),
         adminFetch<PlatformVars>('/admin/settings/variables'),
         adminFetch<VaultSummary>('/admin/settings/vault').catch(() => ({ keys: [] })),
         adminFetch<AiGovState>('/admin/settings/ai-governance').catch(() => null),
+        adminFetch<{ items: Array<{ id: string; title: string; toolSlug: string | null; content: string; status: string }> }>('/admin/ai/knowledge').catch(() => ({ items: [] })),
       ]);
       setOverview(ov);
       setVarsSnapshot(vars);
       setAiEnabled(Boolean(vars.enableAiTools));
       if (govRes) setGov(govRes);
+      setKnowledge(kbRes.items);
       const gemini = vault.keys.find((k) => k.key === 'GEMINI_API_KEY');
       setGeminiConfigured(Boolean(gemini?.configured));
     } catch (err) {
@@ -481,6 +487,63 @@ export function AdminAiSupportClient() {
           </div>
         </div>
       ) : null}
+
+      <div className="space-y-4 rounded-xl border border-hairline bg-surface p-5">
+        <h2 className="font-display text-sm font-bold">AI Knowledge Base &amp; Approvals ({knowledge.length})</h2>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await adminFetch('/admin/ai/knowledge', {
+                method: 'POST',
+                body: JSON.stringify({
+                  title: kbTitle.trim(),
+                  ...(kbToolSlug.trim() ? { toolSlug: kbToolSlug.trim() } : {}),
+                  content: kbContent.trim(),
+                }),
+              });
+              setKbTitle('');
+              setKbToolSlug('');
+              setKbContent('');
+              pushAdminToast('success', 'Knowledge draft created.');
+              await load();
+            } catch (err) {
+              pushAdminToast('error', err instanceof Error ? err.message : 'Failed to save knowledge item.');
+            }
+          }}
+          className="space-y-2 text-xs"
+        >
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <input type="text" required value={kbTitle} onChange={(e) => setKbTitle(e.target.value)} placeholder="Title (e.g. Summarizer tone rules)" className="rounded-md border border-hairline bg-inset px-3 py-1.5" />
+            <input type="text" value={kbToolSlug} onChange={(e) => setKbToolSlug(e.target.value)} placeholder="Optional tool slug (e.g. ai-text-summarizer)" className="rounded-md border border-hairline bg-inset px-3 py-1.5 font-mono" />
+          </div>
+          <textarea rows={2} required minLength={10} value={kbContent} onChange={(e) => setKbContent(e.target.value)} placeholder="Policy or prompt guidance..." className="w-full rounded-md border border-hairline bg-inset px-3 py-1.5" />
+          <Button size="sm" variant="primary" type="submit">Add Knowledge Draft</Button>
+        </form>
+        <div className="space-y-2 text-xs">
+          {knowledge.length === 0 ? (
+            <p className="text-ink-muted">No AI knowledge entries yet.</p>
+          ) : (
+            knowledge.map((item) => (
+              <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-inset px-3 py-2">
+                <div className="min-w-0">
+                  <div className="font-semibold text-ink-primary">{item.title} {item.toolSlug ? <span className="font-mono text-[10px] text-ink-muted">({item.toolSlug})</span> : null}</div>
+                  <div className="truncate text-ink-muted">{item.content}</div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Badge tone={item.status === 'APPROVED' ? 'teal' : 'neutral'}>{item.status}</Badge>
+                  {item.status !== 'APPROVED' ? (
+                    <Button size="sm" variant="secondary" onClick={() => void adminFetch(`/admin/ai/knowledge/${item.id}/approve`, { method: 'POST' }).then(() => load())}>Approve</Button>
+                  ) : (
+                    <Button size="sm" onClick={() => void adminFetch(`/admin/ai/knowledge/${item.id}/archive`, { method: 'POST' }).then(() => load())}>Archive</Button>
+                  )}
+                  <Button size="sm" onClick={() => void adminFetch(`/admin/ai/knowledge/${item.id}`, { method: 'DELETE' }).then(() => load())}>Delete</Button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
     </div>
   );
 }

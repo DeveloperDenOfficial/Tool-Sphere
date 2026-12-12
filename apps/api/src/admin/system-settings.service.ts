@@ -10,6 +10,47 @@ const VAULT_CMS_SLUG = '__api_keys_vault__';
 const SEO_CMS_SLUG = '__seo_config__';
 const BRANDING_CMS_SLUG = '__branding_config__';
 const AI_GOV_CMS_SLUG = '__ai_governance__';
+const EMAIL_CMS_SLUG = '__email_config__';
+const LANGUAGES_CMS_SLUG = '__languages_config__';
+const TWOFA_POLICY_CMS_SLUG = '__2fa_policy__';
+
+export const EmailConfigSchema = z.object({
+  provider: z.enum(['resend', 'smtp']).default('resend'),
+  fromName: z.string().trim().min(2).max(80),
+  fromEmail: z.string().trim().email().max(120),
+  replyTo: z.string().trim().email().max(120).optional().or(z.literal('')),
+});
+export type EmailConfig = z.infer<typeof EmailConfigSchema>;
+export const DEFAULT_EMAIL_CONFIG: EmailConfig = {
+  provider: 'resend',
+  fromName: 'Tool Sphere',
+  fromEmail: 'no-reply@toolsphere.app',
+  replyTo: '',
+};
+
+export const LanguagesConfigSchema = z.object({
+  defaultLocale: z.enum(['en', 'es', 'fr', 'de', 'hi']).default('en'),
+  enabledLocales: z.array(z.enum(['en', 'es', 'fr', 'de', 'hi'])).min(1),
+  allowUserSwitch: z.boolean().default(true),
+});
+export type LanguagesConfig = z.infer<typeof LanguagesConfigSchema>;
+export const DEFAULT_LANGUAGES_CONFIG: LanguagesConfig = {
+  defaultLocale: 'en',
+  enabledLocales: ['en', 'es', 'fr', 'de', 'hi'],
+  allowUserSwitch: true,
+};
+
+export const TwoFaPolicySchema = z.object({
+  enforceForAllAdmins: z.boolean().default(true),
+  requireRecoveryCodes: z.boolean().default(true),
+  maxSessionHours: z.number().int().min(1).max(72).default(8),
+});
+export type TwoFaPolicy = z.infer<typeof TwoFaPolicySchema>;
+export const DEFAULT_TWOFA_POLICY: TwoFaPolicy = {
+  enforceForAllAdmins: true,
+  requireRecoveryCodes: true,
+  maxSessionHours: 8,
+};
 
 export const AiGovVariantSchema = z.object({
   defaultModel: z.string().trim().min(3).max(80),
@@ -733,5 +774,104 @@ export class SystemSettingsService {
       ...(ipAddress ? { ipAddress } : {}),
     });
     return this.getAiGovernance();
+  }
+
+  async getEmailConfig(): Promise<EmailConfig> {
+    const row = await this.prisma.cmsPage.findUnique({ where: { slug: EMAIL_CMS_SLUG } });
+    if (!row) return DEFAULT_EMAIL_CONFIG;
+    try {
+      const parsed = EmailConfigSchema.safeParse(JSON.parse(row.bodyMd));
+      return parsed.success ? parsed.data : DEFAULT_EMAIL_CONFIG;
+    } catch {
+      return DEFAULT_EMAIL_CONFIG;
+    }
+  }
+
+  async updateEmailConfig(
+    next: EmailConfig,
+    actorId: string,
+    ipAddress?: string,
+  ): Promise<EmailConfig> {
+    await this.prisma.cmsPage.upsert({
+      where: { slug: EMAIL_CMS_SLUG },
+      create: { slug: EMAIL_CMS_SLUG, title: 'Email Provider Configuration', bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+      update: { bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'settings.email_config_updated',
+      entityType: 'system_settings',
+      entityId: EMAIL_CMS_SLUG,
+      metadata: { provider: next.provider, fromEmail: next.fromEmail },
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+    return next;
+  }
+
+  async getLanguagesConfig(): Promise<LanguagesConfig> {
+    const row = await this.prisma.cmsPage.findUnique({ where: { slug: LANGUAGES_CMS_SLUG } });
+    if (!row) return DEFAULT_LANGUAGES_CONFIG;
+    try {
+      const parsed = LanguagesConfigSchema.safeParse(JSON.parse(row.bodyMd));
+      return parsed.success ? parsed.data : DEFAULT_LANGUAGES_CONFIG;
+    } catch {
+      return DEFAULT_LANGUAGES_CONFIG;
+    }
+  }
+
+  async updateLanguagesConfig(
+    next: LanguagesConfig,
+    actorId: string,
+    ipAddress?: string,
+  ): Promise<LanguagesConfig> {
+    if (!next.enabledLocales.includes(next.defaultLocale)) {
+      throw new BadRequestException('Default locale must be included in enabledLocales.');
+    }
+    await this.prisma.cmsPage.upsert({
+      where: { slug: LANGUAGES_CMS_SLUG },
+      create: { slug: LANGUAGES_CMS_SLUG, title: 'Languages Configuration', bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+      update: { bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'settings.languages_updated',
+      entityType: 'system_settings',
+      entityId: LANGUAGES_CMS_SLUG,
+      metadata: { defaultLocale: next.defaultLocale, enabledCount: next.enabledLocales.length },
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+    return next;
+  }
+
+  async getTwoFaPolicy(): Promise<TwoFaPolicy> {
+    const row = await this.prisma.cmsPage.findUnique({ where: { slug: TWOFA_POLICY_CMS_SLUG } });
+    if (!row) return DEFAULT_TWOFA_POLICY;
+    try {
+      const parsed = TwoFaPolicySchema.safeParse(JSON.parse(row.bodyMd));
+      return parsed.success ? parsed.data : DEFAULT_TWOFA_POLICY;
+    } catch {
+      return DEFAULT_TWOFA_POLICY;
+    }
+  }
+
+  async updateTwoFaPolicy(
+    next: TwoFaPolicy,
+    actorId: string,
+    ipAddress?: string,
+  ): Promise<TwoFaPolicy> {
+    await this.prisma.cmsPage.upsert({
+      where: { slug: TWOFA_POLICY_CMS_SLUG },
+      create: { slug: TWOFA_POLICY_CMS_SLUG, title: 'Admin 2FA Policy', bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+      update: { bodyMd: JSON.stringify(next), status: 'PUBLISHED' },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'settings.2fa_policy_updated',
+      entityType: 'system_settings',
+      entityId: TWOFA_POLICY_CMS_SLUG,
+      metadata: { enforceForAllAdmins: next.enforceForAllAdmins, maxSessionHours: next.maxSessionHours },
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+    return next;
   }
 }
