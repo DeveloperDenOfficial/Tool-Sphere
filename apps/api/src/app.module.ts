@@ -1,8 +1,9 @@
-import { Module } from '@nestjs/common';
+import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
 import { AdminModule } from './admin/admin.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { BillingModule } from './billing/billing.module.js';
+import { RateLimitMiddleware } from './common/rate-limit.middleware.js';
 import { DeveloperApiModule } from './developer-api/developer-api.module.js';
 import { EntitlementModule } from './entitlement/entitlement.module.js';
 import { HealthController } from './health/health.controller.js';
@@ -35,4 +36,8 @@ import { WorkspaceModule } from './workspace/workspace.module.js';
   ],
   controllers: [HealthController, CronController],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(RateLimitMiddleware).forRoutes('*');
+  }
+}

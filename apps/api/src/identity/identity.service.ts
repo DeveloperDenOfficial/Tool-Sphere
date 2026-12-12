@@ -9,10 +9,14 @@ import { AuditService } from '../audit/audit.service.js';
 import { EmailProvider } from '../notifications/email.provider.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
+  decryptTotpSecret,
+  encryptTotpSecret,
+  generateRecoveryCodes,
   generateSessionToken,
   generateTotpSecret,
   hashPassword,
   hashToken,
+  timingSafeEqualsString,
   verifyPassword,
   verifyTotpCode,
 } from './crypto.utils.js';
@@ -234,7 +238,8 @@ export class IdentityService {
         throw new UnauthorizedException('Mandatory TOTP MFA is not configured');
       }
 
-      if (!input.totpCode || !verifyTotpCode(user.totpCredential.secretEnc, input.totpCode)) {
+      const plainSecret = decryptTotpSecret(user.totpCredential.secretEnc);
+      if (!input.totpCode || !verifyTotpCode(plainSecret, input.totpCode)) {
         await this.audit.record({
           actorId: user.id,
           action: 'admin.login_mfa_failed',
@@ -281,14 +286,40 @@ export class IdentityService {
   }
 
   async getAdminBootstrapStatus(): Promise<{ readonly needsBootstrap: boolean }> {
+    const secretConfigured = Boolean(process.env.ADMIN_BOOTSTRAP_SECRET?.trim());
+    if (!secretConfigured) return { needsBootstrap: false };
     const count = await this.prisma.adminUser.count();
     return { needsBootstrap: count === 0 };
   }
 
   async bootstrapMasterAdmin(
-    input: { readonly email: string; readonly password: string; readonly displayName: string },
+    input: {
+      readonly email: string;
+      readonly password: string;
+      readonly displayName: string;
+      readonly bootstrapSecret: string;
+    },
     meta: { ipAddress?: string; userAgent?: string },
   ): Promise<AuthResult> {
+    const configuredSecret = process.env.ADMIN_BOOTSTRAP_SECRET?.trim();
+    if (!configuredSecret) {
+      await this.audit.record({
+        action: 'admin.bootstrap_disabled',
+        entityType: 'system',
+        ipAddress: meta.ipAddress ?? null,
+      });
+      throw new ForbiddenException('Admin bootstrap is disabled on this deployment.');
+    }
+
+    if (!timingSafeEqualsString(configuredSecret, input.bootstrapSecret.trim())) {
+      await this.audit.record({
+        action: 'admin.bootstrap_invalid_secret',
+        entityType: 'system',
+        ipAddress: meta.ipAddress ?? null,
+      });
+      throw new ForbiddenException('Invalid bootstrap secret.');
+    }
+
     const normalizedEmail = input.email.trim().toLowerCase();
     const passwordHash = await hashPassword(input.password);
     const rawToken = generateSessionToken();
@@ -373,12 +404,60 @@ export class IdentityService {
 
   async enrollTotp(userId: string): Promise<{ readonly secret: string }> {
     const secret = generateTotpSecret();
+    const secretEnc = encryptTotpSecret(secret);
     await this.prisma.totpCredential.upsert({
       where: { userId },
-      create: { userId, secretEnc: secret, verified: false },
-      update: { secretEnc: secret, verified: false },
+      create: { userId, secretEnc, verified: false },
+      update: { secretEnc, verified: false },
+    });
+    await this.audit.record({
+      actorId: userId,
+      action: 'admin.mfa_enroll_started',
+      entityType: 'user',
+      entityId: userId,
     });
     return { secret };
+  }
+
+  async verifyAndActivateTotp(
+    userId: string,
+    code: string,
+  ): Promise<{ readonly verified: true; readonly recoveryCodes: readonly string[] }> {
+    const cred = await this.prisma.totpCredential.findUnique({ where: { userId } });
+    if (!cred) {
+      throw new UnauthorizedException('TOTP enrollment has not been started.');
+    }
+    const plainSecret = decryptTotpSecret(cred.secretEnc);
+    if (!verifyTotpCode(plainSecret, code)) {
+      await this.audit.record({
+        actorId: userId,
+        action: 'admin.mfa_verify_failed',
+        entityType: 'user',
+        entityId: userId,
+      });
+      throw new UnauthorizedException('Invalid verification code.');
+    }
+
+    const recoveryCodes = generateRecoveryCodes(8);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.totpCredential.update({
+        where: { userId },
+        data: { verified: true },
+      });
+      await tx.recoveryCode.deleteMany({ where: { userId } });
+      await tx.recoveryCode.createMany({
+        data: recoveryCodes.map((c) => ({ userId, codeHash: hashToken(c) })),
+      });
+    });
+
+    await this.audit.record({
+      actorId: userId,
+      action: 'admin.mfa_activated',
+      entityType: 'user',
+      entityId: userId,
+    });
+
+    return { verified: true, recoveryCodes };
   }
 
   async logoutSession(sessionId: string): Promise<void> {

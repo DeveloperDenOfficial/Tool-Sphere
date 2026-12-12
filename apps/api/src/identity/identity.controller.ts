@@ -31,6 +31,7 @@ const BootstrapAdminSchema = z.object({
   email: z.string().email().max(254),
   password: z.string().min(12).max(128),
   displayName: z.string().trim().min(2).max(80),
+  bootstrapSecret: z.string().min(16).max(256),
 });
 
 function setWebAuthCookies(
@@ -218,6 +219,23 @@ export class IdentityController {
     }
     res.clearCookie(ADMIN_SESSION_COOKIE, { path: '/' });
     return { ok: true };
+  }
+
+  @Post('admin/mfa/enroll')
+  @UseGuards(AdminAuthGuard)
+  async adminMfaEnroll(@Req() req: AuthenticatedRequest) {
+    return this.identity.enrollTotp(req.principal!.userId);
+  }
+
+  @Post('admin/mfa/verify')
+  @UseGuards(AdminAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async adminMfaVerify(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = TotpVerifyRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten());
+    }
+    return this.identity.verifyAndActivateTotp(req.principal!.userId, parsed.data.code);
   }
 
   @Get('me')

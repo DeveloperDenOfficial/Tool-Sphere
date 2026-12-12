@@ -64,7 +64,19 @@ describe('CronController secret guard', () => {
 
   it('rejects invalid CRON_SECRET and accepts valid secret + payload', async () => {
     process.env.CRON_SECRET = '0123456789abcdef0123456789abcdef0123456789abcdef';
-    const controller = new CronController();
+    const mockPrisma = {
+      storedFile: { findMany: async () => [], delete: async () => ({}) },
+      creditLedgerEntry: { findMany: async () => [], findFirst: async () => null },
+    };
+    const mockStorage = { deleteObject: async () => undefined };
+    const mockLedger = { releaseCredits: async () => ({ idempotentReplay: false }) };
+    const mockAudit = { record: async () => undefined };
+    const controller = new CronController(
+      mockPrisma as never,
+      mockStorage as never,
+      mockLedger as never,
+      mockAudit as never,
+    );
 
     await expect(
       controller.runMaintenance('wrong-secret', { tasks: ['cleanup_expired_guest_files'] }),

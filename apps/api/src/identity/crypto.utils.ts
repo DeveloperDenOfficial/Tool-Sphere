@@ -1,5 +1,5 @@
 import argon2 from 'argon2';
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 export async function hashPassword(password: string): Promise<string> {
   return argon2.hash(password, {
@@ -89,4 +89,59 @@ export function verifyTotpCode(secret: string, code: string, timestampMs = Date.
     }
   }
   return false;
+}
+
+export function timingSafeEqualsString(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.byteLength !== bufB.byteLength) return false;
+  return timingSafeEqual(bufA, bufB);
+}
+
+function getTotpEncryptionKey(): Buffer | null {
+  const raw = process.env.TOTP_ENCRYPTION_KEY?.trim();
+  if (!raw) return null;
+  return createHash('sha256').update(raw, 'utf8').digest();
+}
+
+export function encryptTotpSecret(plainSecret: string): string {
+  const key = getTotpEncryptionKey();
+  if (!key) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('TOTP_ENCRYPTION_KEY is required in production to encrypt MFA secrets.');
+    }
+    return `plain:${plainSecret}`;
+  }
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(plainSecret, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `v1:${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
+}
+
+export function decryptTotpSecret(stored: string): string {
+  if (!stored.startsWith('v1:')) {
+    return stored.startsWith('plain:') ? stored.slice(6) : stored;
+  }
+  const key = getTotpEncryptionKey();
+  if (!key) {
+    throw new Error('TOTP_ENCRYPTION_KEY is required to decrypt stored MFA secrets.');
+  }
+  const parts = stored.split(':');
+  if (parts.length !== 4) {
+    throw new Error('Invalid encrypted TOTP secret format.');
+  }
+  const iv = Buffer.from(parts[1]!, 'hex');
+  const tag = Buffer.from(parts[2]!, 'hex');
+  const ciphertext = Buffer.from(parts[3]!, 'hex');
+  const decipher = createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+}
+
+export function generateRecoveryCodes(count = 8): string[] {
+  return Array.from({ length: count }, () => {
+    const raw = randomBytes(5).toString('hex').toUpperCase();
+    return `${raw.slice(0, 5)}-${raw.slice(5, 10)}`;
+  });
 }

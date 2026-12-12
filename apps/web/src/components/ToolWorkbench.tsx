@@ -50,12 +50,34 @@ import {
   type ToolMetadata,
 } from '@toolsphere/tools';
 import { Badge, Button, Notice } from '@toolsphere/ui';
+import dynamic from 'next/dynamic';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BgRemoverWorkspace, preloadBgModel } from './workbench/BgRemoverWorkspace';
-import { CodeEditor, type CodeLanguage } from './workbench/CodeEditor';
-import { BeforeAfterCompare, InteractiveRegionSelector } from './workbench/ImageVisualWorkspace';
-import { deepCompressPdf, PdfPageSelector } from './workbench/PdfVisualWorkspace';
-import { StructuredToolForm } from './workbench/StructuredToolForms';
+import type { CodeLanguage } from './workbench/CodeEditor';
+
+const BgRemoverWorkspace = dynamic(
+  () => import('./workbench/BgRemoverWorkspace').then((m) => m.BgRemoverWorkspace),
+  { ssr: false, loading: () => <div className="p-6 text-center font-mono text-xs text-ink-muted">Loading Background Studio...</div> },
+);
+const CodeEditor = dynamic(
+  () => import('./workbench/CodeEditor').then((m) => m.CodeEditor),
+  { ssr: false, loading: () => <div className="min-h-[260px] rounded-sm border border-hairline bg-inset p-3 font-mono text-xs text-ink-muted">Loading editor...</div> },
+);
+const PdfPageSelector = dynamic(
+  () => import('./workbench/PdfVisualWorkspace').then((m) => m.PdfPageSelector),
+  { ssr: false, loading: () => <div className="p-4 text-center font-mono text-xs text-ink-muted">Loading PDF preview...</div> },
+);
+const InteractiveRegionSelector = dynamic(
+  () => import('./workbench/ImageVisualWorkspace').then((m) => m.InteractiveRegionSelector),
+  { ssr: false },
+);
+const BeforeAfterCompare = dynamic(
+  () => import('./workbench/ImageVisualWorkspace').then((m) => m.BeforeAfterCompare),
+  { ssr: false },
+);
+const StructuredToolForm = dynamic(
+  () => import('./workbench/StructuredToolForms').then((m) => m.StructuredToolForm),
+  { ssr: false },
+);
 
 const STRUCTURED_FORM_IDS = new Set([
   'calc.percentage',
@@ -275,12 +297,6 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
 
   const isBgRemover = tool.canonicalId === 'image.remove-bg';
 
-  useEffect(() => {
-    if (isBgRemover) {
-      preloadBgModel();
-    }
-  }, [isBgRemover]);
-
   const handleBgResultReady = useCallback(
     (blob: Blob, filename: string, summary: string) => {
       setDownloadBlob({ blob, filename });
@@ -345,6 +361,7 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
           setOutput(`Extracted ${res.pageCount} page(s) into split-${files[0]!.name} (${formatBytes(blob.size)}).`);
         } else if (tool.canonicalId === 'pdf.compress') {
           if (pdfCompressMode === 'deep') {
+            const { deepCompressPdf } = await import('./workbench/PdfVisualWorkspace');
             const compressedBytes = await deepCompressPdf(files[0]!, pdfCompressQuality);
             const blob = new Blob([new Uint8Array(compressedBytes)], { type: 'application/pdf' });
             setDownloadBlob({ blob, filename: `compressed-${files[0]!.name}` });

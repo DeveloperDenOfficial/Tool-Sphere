@@ -26,6 +26,7 @@ export function AdminLoginForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('Master Admin');
+  const [bootstrapSecret, setBootstrapSecret] = useState('');
   const [totpCode, setTotpCode] = useState('');
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
   const [adminMfaBypass, setAdminMfaBypass] = useState(false);
@@ -73,7 +74,7 @@ export function AdminLoginForm() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ email, password, displayName }),
+        body: JSON.stringify({ email, password, displayName, bootstrapSecret }),
       });
       if (!res.ok) {
         const errBody = (await res.json().catch(() => ({}))) as ApiErrorPayload;
@@ -197,6 +198,22 @@ export function AdminLoginForm() {
               />
             </div>
 
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="bootstrap-secret">
+                One-Time Bootstrap Secret
+              </label>
+              <input
+                id="bootstrap-secret"
+                type="password"
+                required
+                minLength={16}
+                value={bootstrapSecret}
+                onChange={(e) => setBootstrapSecret(e.target.value)}
+                placeholder="ADMIN_BOOTSTRAP_SECRET from Render env"
+                className="w-full rounded-sm border border-hairline bg-inset px-3 py-2 font-mono text-sm text-ink-primary outline-none focus:border-signal"
+              />
+            </div>
+
             <Button variant="primary" type="submit" disabled={loading} className="w-full">
               {loading ? 'Creating Master Admin...' : 'Create Master Admin & Sign In'}
             </Button>
@@ -252,6 +269,22 @@ export function AdminLoginForm() {
                 MFA bypass is active (<code className="font-mono">ADMIN_BYPASS_MFA=true</code>). Configure TOTP before public launch.
               </Notice>
             )}
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="bootstrap-secret">
+                One-Time Bootstrap Secret
+              </label>
+              <input
+                id="bootstrap-secret"
+                type="password"
+                required
+                minLength={16}
+                value={bootstrapSecret}
+                onChange={(e) => setBootstrapSecret(e.target.value)}
+                placeholder="ADMIN_BOOTSTRAP_SECRET from Render env"
+                className="w-full rounded-sm border border-hairline bg-inset px-3 py-2 font-mono text-sm text-ink-primary outline-none focus:border-signal"
+              />
+            </div>
 
             <Button variant="primary" type="submit" disabled={loading} className="w-full">
               {loading ? 'Signing In...' : adminMfaBypass ? 'Sign In' : 'Verify MFA & Sign In'}

@@ -12,18 +12,35 @@ export class LedgerService {
     }
   }
 
+  async findEntryByKey(idempotencyKey: string) {
+    return this.prisma.creditLedgerEntry.findUnique({
+      where: { idempotencyKey },
+      include: { creditAccount: { select: { workspaceId: true } } },
+    });
+  }
+
   async reserveCredits(
     workspaceId: string,
     amount: number,
     idempotencyKey: string,
     referenceId?: string,
+    metadata?: Prisma.InputJsonValue,
   ): Promise<{ readonly idempotentReplay: boolean }> {
     this.assertPositiveInteger(amount);
 
     return this.prisma.$transaction(
       async (tx) => {
-        const existing = await tx.creditLedgerEntry.findUnique({ where: { idempotencyKey } });
+        const existing = await tx.creditLedgerEntry.findUnique({
+          where: { idempotencyKey },
+          include: { creditAccount: { select: { workspaceId: true } } },
+        });
         if (existing) {
+          if (existing.creditAccount.workspaceId !== workspaceId) {
+            throw new ConflictException({
+              code: 'IDEMPOTENCY_KEY_CONFLICT',
+              message: 'Idempotency key belongs to another workspace.',
+            });
+          }
           return { idempotentReplay: true };
         }
 
@@ -54,6 +71,7 @@ export class LedgerService {
             amount: -amount,
             idempotencyKey,
             referenceId: referenceId ?? null,
+            ...(metadata !== undefined ? { metadataJson: metadata } : {}),
           },
         });
 
@@ -68,6 +86,7 @@ export class LedgerService {
     amount: number,
     idempotencyKey: string,
     referenceId?: string,
+    metadata?: Prisma.InputJsonValue,
   ): Promise<{ readonly idempotentReplay: boolean }> {
     this.assertPositiveInteger(amount);
 
@@ -104,6 +123,7 @@ export class LedgerService {
             amount: 0,
             idempotencyKey,
             referenceId: referenceId ?? null,
+            ...(metadata !== undefined ? { metadataJson: metadata } : {}),
           },
         });
 
@@ -118,6 +138,7 @@ export class LedgerService {
     amount: number,
     idempotencyKey: string,
     referenceId?: string,
+    metadata?: Prisma.InputJsonValue,
   ): Promise<{ readonly idempotentReplay: boolean }> {
     this.assertPositiveInteger(amount);
 
@@ -155,6 +176,46 @@ export class LedgerService {
             amount,
             idempotencyKey,
             referenceId: referenceId ?? null,
+            ...(metadata !== undefined ? { metadataJson: metadata } : {}),
+          },
+        });
+
+        return { idempotentReplay: false };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
+
+  async grantCredits(
+    workspaceId: string,
+    amount: number,
+    idempotencyKey: string,
+    referenceId?: string,
+    metadata?: Prisma.InputJsonValue,
+  ): Promise<{ readonly idempotentReplay: boolean }> {
+    this.assertPositiveInteger(amount);
+
+    return this.prisma.$transaction(
+      async (tx) => {
+        const existing = await tx.creditLedgerEntry.findUnique({ where: { idempotencyKey } });
+        if (existing) {
+          return { idempotentReplay: true };
+        }
+
+        const account = await tx.creditAccount.upsert({
+          where: { workspaceId },
+          create: { workspaceId, availableBalance: amount, reservedBalance: 0 },
+          update: { availableBalance: { increment: amount } },
+        });
+
+        await tx.creditLedgerEntry.create({
+          data: {
+            creditAccountId: account.id,
+            entryType: 'GRANT',
+            amount,
+            idempotencyKey,
+            referenceId: referenceId ?? null,
+            ...(metadata !== undefined ? { metadataJson: metadata } : {}),
           },
         });
 

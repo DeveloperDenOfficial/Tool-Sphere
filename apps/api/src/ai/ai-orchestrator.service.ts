@@ -1,8 +1,18 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { getAiToolBySlug } from '@toolsphere/tools';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { LedgerService } from '../ledger/ledger.service.js';
 import { AiProvider } from './ai.provider.js';
+
+export interface AiRunResult {
+  readonly toolSlug: string;
+  readonly model: string;
+  readonly output: unknown;
+  readonly creditCost: number;
+  readonly totalTokens: number;
+  readonly idempotentReplay?: boolean;
+}
 
 @Injectable()
 export class AiOrchestratorService {
@@ -11,33 +21,67 @@ export class AiOrchestratorService {
     private readonly ledger: LedgerService,
   ) {}
 
+  private computeRequestHash(workspaceId: string | undefined, toolSlug: string, prompt: string): string {
+    return createHash('sha256')
+      .update(JSON.stringify({ workspaceId: workspaceId ?? '', toolSlug, prompt: prompt.trim() }), 'utf8')
+      .digest('hex');
+  }
+
   async runAiTool(params: {
     readonly toolSlug: string;
     readonly prompt: string;
     readonly workspaceId?: string;
     readonly idempotencyKey?: string;
-  }): Promise<{
-    readonly toolSlug: string;
-    readonly model: string;
-    readonly output: unknown;
-    readonly creditCost: number;
-    readonly totalTokens: number;
-  }> {
+  }): Promise<AiRunResult> {
     const spec = getAiToolBySlug(params.toolSlug);
     if (!spec) {
       throw new NotFoundException(`AI tool '${params.toolSlug}' not found`);
     }
 
     const opKey = params.idempotencyKey ?? randomUUID();
+    const requestHash = this.computeRequestHash(params.workspaceId, spec.slug, params.prompt);
     const shouldMeter = Boolean(params.workspaceId) && spec.creditCost > 0;
+    const reserveKey = `ai:reserve:${opKey}`;
+    const settleKey = `ai:settle:${opKey}`;
+    const releaseKey = `ai:release:${opKey}`;
 
     if (shouldMeter && params.workspaceId) {
-      await this.ledger.reserveCredits(
+      const reserveRes = await this.ledger.reserveCredits(
         params.workspaceId,
         spec.creditCost,
-        `ai:reserve:${opKey}`,
+        reserveKey,
         spec.slug,
+        { requestHash, toolSlug: spec.slug } as Prisma.InputJsonValue,
       );
+
+      if (reserveRes.idempotentReplay) {
+        const reserveEntry = await this.ledger.findEntryByKey(reserveKey);
+        const reserveMeta = (reserveEntry?.metadataJson ?? {}) as { requestHash?: string };
+        if (reserveMeta.requestHash && reserveMeta.requestHash !== requestHash) {
+          throw new ConflictException({
+            code: 'IDEMPOTENCY_KEY_REUSED',
+            message: 'Idempotency key was already used with different request parameters.',
+          });
+        }
+
+        const settleEntry = await this.ledger.findEntryByKey(settleKey);
+        if (settleEntry?.metadataJson) {
+          const cached = settleEntry.metadataJson as unknown as AiRunResult;
+          return {
+            toolSlug: cached.toolSlug ?? spec.slug,
+            model: cached.model,
+            output: cached.output,
+            creditCost: cached.creditCost ?? spec.creditCost,
+            totalTokens: cached.totalTokens ?? 0,
+            idempotentReplay: true,
+          };
+        }
+
+        throw new ConflictException({
+          code: 'OPERATION_IN_PROGRESS',
+          message: 'An operation with this idempotency key is already in progress or failed.',
+        });
+      }
     }
 
     try {
@@ -47,27 +91,32 @@ export class AiOrchestratorService {
       });
 
       const parsedOutput: unknown = JSON.parse(res.jsonText);
-
-      if (shouldMeter && params.workspaceId) {
-        await this.ledger.settleCredits(
-          params.workspaceId,
-          spec.creditCost,
-          `ai:settle:${opKey}`,
-          spec.slug,
-        );
-      }
-
-      return {
+      const result: AiRunResult = {
         toolSlug: spec.slug,
         model: res.model,
         output: parsedOutput,
         creditCost: spec.creditCost,
         totalTokens: res.totalTokens,
       };
+
+      if (shouldMeter && params.workspaceId) {
+        await this.ledger.settleCredits(
+          params.workspaceId,
+          spec.creditCost,
+          settleKey,
+          spec.slug,
+          { ...result, requestHash } as Prisma.InputJsonValue,
+        );
+      }
+
+      return result;
     } catch (err) {
       if (shouldMeter && params.workspaceId) {
         await this.ledger
-          .releaseCredits(params.workspaceId, spec.creditCost, `ai:release:${opKey}`, spec.slug)
+          .releaseCredits(params.workspaceId, spec.creditCost, releaseKey, spec.slug, {
+            requestHash,
+            reason: err instanceof Error ? err.message.slice(0, 200) : 'execution_failed',
+          } as Prisma.InputJsonValue)
           .catch(() => undefined);
       }
       throw err;

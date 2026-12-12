@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -193,6 +195,20 @@ export class AdminService {
     if (id === actorId && !isActive) {
       throw new BadRequestException('You cannot suspend your own admin account.');
     }
+    if (!isActive) {
+      const targetAdmin = await this.prisma.adminUser.findUnique({
+        where: { userId: id },
+        include: { role: { select: { code: true } } },
+      });
+      if (targetAdmin?.role.code === 'SUPER_ADMIN') {
+        const activeSupers = await this.prisma.adminUser.count({
+          where: { role: { code: 'SUPER_ADMIN' }, user: { isActive: true } },
+        });
+        if (activeSupers <= 1) {
+          throw new ConflictException('Cannot suspend the last active SUPER_ADMIN.');
+        }
+      }
+    }
     const updated = await this.prisma.user.update({
       where: { id },
       data: { isActive },
@@ -230,16 +246,48 @@ export class AdminService {
     actorId: string,
     ipAddress?: string,
   ) {
-    if (!roleCode) {
-      if (userId === actorId) {
-        throw new BadRequestException('You cannot remove your own admin role.');
+    // Prevent self-promotion or self-demotion
+    if (userId === actorId) {
+      throw new ForbiddenException('Administrators cannot modify their own role.');
+    }
+
+    const [actorAdmin, targetAdmin] = await Promise.all([
+      this.prisma.adminUser.findUnique({
+        where: { userId: actorId },
+        include: { role: { select: { code: true } } },
+      }),
+      this.prisma.adminUser.findUnique({
+        where: { userId },
+        include: { role: { select: { code: true } } },
+      }),
+    ]);
+
+    const actorIsSuper = actorAdmin?.role.code === 'SUPER_ADMIN';
+    const previousRole = targetAdmin?.role.code ?? null;
+
+    // Only SUPER_ADMIN may grant, modify, or revoke SUPER_ADMIN privileges
+    if ((roleCode === 'SUPER_ADMIN' || previousRole === 'SUPER_ADMIN') && !actorIsSuper) {
+      throw new ForbiddenException('Only a SUPER_ADMIN may grant or revoke SUPER_ADMIN privileges.');
+    }
+
+    // Protect the last active SUPER_ADMIN from accidental removal or demotion
+    if (previousRole === 'SUPER_ADMIN' && roleCode !== 'SUPER_ADMIN') {
+      const activeSupers = await this.prisma.adminUser.count({
+        where: { role: { code: 'SUPER_ADMIN' }, user: { isActive: true } },
+      });
+      if (activeSupers <= 1) {
+        throw new ConflictException('Cannot remove or demote the last active SUPER_ADMIN.');
       }
+    }
+
+    if (!roleCode) {
       await this.prisma.adminUser.deleteMany({ where: { userId } });
       await this.audit.record({
         actorId,
         action: 'admin.role_revoked',
         entityType: 'user',
         entityId: userId,
+        metadata: { previousRole, newRole: null },
         ipAddress: ipAddress ?? null,
       });
       return { ok: true };
@@ -259,7 +307,7 @@ export class AdminService {
       action: 'admin.role_assigned',
       entityType: 'user',
       entityId: userId,
-      metadata: { roleCode },
+      metadata: { previousRole, newRole: roleCode },
       ipAddress: ipAddress ?? null,
     });
     return assigned;
