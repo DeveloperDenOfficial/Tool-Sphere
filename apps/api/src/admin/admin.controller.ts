@@ -51,6 +51,10 @@ const UpdateUserStatusSchema = z.object({
   isActive: z.boolean(),
 });
 
+const AddUserNoteSchema = z.object({
+  note: z.string().trim().min(2).max(2000),
+});
+
 const AssignRoleSchema = z.object({
   roleCode: z.string().trim().min(1).nullable(),
 });
@@ -175,9 +179,46 @@ export class AdminController {
 
   @Get('users')
   @RequirePermissions('view')
-  async listUsers(@Query('q') q?: string) {
-    const users = await this.admin.listUsers(q);
-    return { users };
+  async listUsers(
+    @Query('q') q?: string,
+    @Query('filter') filter?: string,
+    @Query('page') pageRaw?: string,
+    @Query('pageSize') pageSizeRaw?: string,
+  ) {
+    const page = pageRaw ? Number.parseInt(pageRaw, 10) : undefined;
+    const pageSize = pageSizeRaw ? Number.parseInt(pageSizeRaw, 10) : undefined;
+    return this.admin.listUsers({
+      ...(q ? { q } : {}),
+      ...(filter ? { filter } : {}),
+      ...(page && Number.isFinite(page) ? { page } : {}),
+      ...(pageSize && Number.isFinite(pageSize) ? { pageSize } : {}),
+    });
+  }
+
+  @Get('users/:id/dossier')
+  @RequirePermissions('view')
+  getUserDossier(@Param('id') id: string) {
+    return this.admin.getUserDossier(id);
+  }
+
+  @Post('users/:id/notes')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'SUPPORT')
+  @RequirePermissions('edit')
+  addUserNote(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const parsed = AddUserNoteSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.addUserNote(id, parsed.data.note, req.principal!.userId, req.ip);
+  }
+
+  @Post('users/:id/revoke-sessions')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'SUPPORT')
+  @RequirePermissions('edit')
+  revokeUserSessions(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.admin.revokeUserSessions(id, req.principal!.userId, req.ip);
   }
 
   @Patch('users/:id/status')
@@ -249,6 +290,24 @@ export class AdminController {
     return this.admin.deleteCmsPage(id, req.principal!.userId, req.ip);
   }
 
+  @Get('cms/pages/:id/revisions')
+  @RequirePermissions('view')
+  async listCmsRevisions(@Param('id') id: string) {
+    const revisions = await this.admin.listCmsRevisions(id);
+    return { revisions };
+  }
+
+  @Post('cms/pages/:id/rollback/:revisionId')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
+  @RequirePermissions('publish')
+  rollbackCmsPage(
+    @Param('id') id: string,
+    @Param('revisionId') revisionId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.admin.rollbackCmsPage(id, revisionId, req.principal!.userId, req.ip);
+  }
+
   @Get('redirects')
   @RequirePermissions('view')
   async listRedirects() {
@@ -277,6 +336,20 @@ export class AdminController {
   async listPlans() {
     const plans = await this.admin.listPlans();
     return { plans };
+  }
+
+  @Get('subscriptions')
+  @RequirePermissions('view')
+  async listSubscriptions(
+    @Query('page') pageRaw?: string,
+    @Query('pageSize') pageSizeRaw?: string,
+  ) {
+    const page = pageRaw ? Number.parseInt(pageRaw, 10) : 1;
+    const pageSize = pageSizeRaw ? Number.parseInt(pageSizeRaw, 10) : 10;
+    return this.admin.listSubscriptions(
+      Number.isFinite(page) ? page : 1,
+      Number.isFinite(pageSize) ? pageSize : 10,
+    );
   }
 
   @Patch('plans/:id')

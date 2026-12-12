@@ -14,15 +14,16 @@ export class ToolRegistryController {
 
   @Get('runtime')
   async runtime() {
-    const [variables, seo, redirects] = await Promise.all([
+    const [variables, seo, branding, redirects] = await Promise.all([
       this.settings.getVariables(),
       this.settings.getSeoConfig(),
+      this.settings.getBrandingConfig(),
       this.prisma.redirect.findMany({
         where: { isActive: true },
         select: { fromPath: true, toPath: true, statusCode: true },
       }),
     ]);
-    return { variables, seo, redirects };
+    return { variables, seo, branding, redirects };
   }
 
   @Get('cms/:slug')
@@ -44,6 +45,27 @@ export class ToolRegistryController {
   async categories() {
     const categories = await this.registry.listPublicCategories();
     return { categories };
+  }
+
+  @Get('plans')
+  async plans() {
+    const [plans, liveToolCount] = await Promise.all([
+      this.prisma.plan.findMany({
+        where: { isActive: true },
+        orderBy: { monthlyPriceMinor: 'asc' },
+        select: {
+          code: true,
+          tier: true,
+          name: true,
+          monthlyPriceMinor: true,
+          annualPriceMinor: true,
+          currency: true,
+          limitsJson: true,
+        },
+      }),
+      this.prisma.tool.count({ where: { status: 'LIVE' } }),
+    ]);
+    return { plans, liveToolCount };
   }
 
   @Get('tools')

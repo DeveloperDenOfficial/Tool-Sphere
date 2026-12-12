@@ -22,9 +22,33 @@ interface RedirectRow {
   readonly statusCode: number;
 }
 
+interface CmsRevisionRow {
+  readonly id: string;
+  readonly title: string;
+  readonly bodyMd: string;
+  readonly status: string;
+  readonly createdAt: string;
+}
+
+interface BrandingConfig {
+  brandName: string;
+  tagline: string;
+  logoMarkText: string;
+  accentHex: string;
+  footerNote: string;
+  showPricingLink: boolean;
+  showDashboardLink: boolean;
+}
+
 export function AdminCmsClient() {
   const [pages, setPages] = useState<CmsPageRow[]>([]);
   const [redirects, setRedirects] = useState<RedirectRow[]>([]);
+  const [branding, setBranding] = useState<BrandingConfig | null>(null);
+  const [previewMode, setPreviewMode] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [savingBrand, setSavingBrand] = useState(false);
+  const [revPage, setRevPage] = useState<CmsPageRow | null>(null);
+  const [revisions, setRevisions] = useState<CmsRevisionRow[]>([]);
+  const [revBusy, setRevBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [unauth, setUnauth] = useState(false);
@@ -46,12 +70,14 @@ export function AdminCmsClient() {
     setError(null);
     setUnauth(false);
     try {
-      const [pRes, rRes] = await Promise.all([
+      const [pRes, rRes, bRes] = await Promise.all([
         adminFetch<{ pages: CmsPageRow[] }>('/admin/cms/pages'),
         adminFetch<{ redirects: RedirectRow[] }>('/admin/redirects'),
+        adminFetch<BrandingConfig>('/admin/settings/branding').catch(() => null),
       ]);
       setPages(pRes.pages);
       setRedirects(rRes.redirects);
+      if (bRes) setBranding(bRes);
     } catch (err) {
       if ((err as { status?: number }).status === 401 || (err as { status?: number }).status === 403) {
         setUnauth(true);
@@ -81,6 +107,51 @@ export function AdminCmsClient() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create CMS page.');
+    }
+  }
+
+  async function openRevisions(page: CmsPageRow) {
+    setRevPage(page);
+    setRevBusy(true);
+    try {
+      const res = await adminFetch<{ revisions: CmsRevisionRow[] }>(`/admin/cms/pages/${page.id}/revisions`);
+      setRevisions(res.revisions);
+    } catch (err) {
+      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to load revisions.');
+    } finally {
+      setRevBusy(false);
+    }
+  }
+
+  async function handleRollback(pageId: string, revisionId: string) {
+    setRevBusy(true);
+    try {
+      await adminFetch(`/admin/cms/pages/${pageId}/rollback/${revisionId}`, { method: 'POST' });
+      pushAdminToast('success', 'CMS page rolled back to selected revision.');
+      setRevPage(null);
+      await load();
+    } catch (err) {
+      pushAdminToast('error', err instanceof Error ? err.message : 'Rollback failed.');
+    } finally {
+      setRevBusy(false);
+    }
+  }
+
+  async function handleSaveBranding(e: React.FormEvent) {
+    e.preventDefault();
+    if (!branding) return;
+    setSavingBrand(true);
+    try {
+      const saved = await adminFetch<BrandingConfig>('/admin/settings/branding', {
+        method: 'PUT',
+        body: JSON.stringify(branding),
+      });
+      setBranding(saved);
+      pushAdminToast('success', 'Branding Studio settings published.');
+    } catch (err) {
+      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to save branding.');
+    } finally {
+      setSavingBrand(false);
     }
   }
 
@@ -196,9 +267,12 @@ export function AdminCmsClient() {
                     <td className="px-4 py-2.5 font-mono text-xs">/{p.slug}</td>
                     <td className="px-4 py-2.5 font-medium">{p.title}</td>
                     <td className="px-4 py-2.5"><Badge tone={p.status === 'PUBLISHED' ? 'teal' : 'neutral'}>{p.status}</Badge></td>
-                    <td className="flex gap-2 px-4 py-2.5">
+                    <td className="flex flex-wrap gap-2 px-4 py-2.5">
                       <Button size="sm" onClick={() => void togglePageStatus(p)}>
                         {p.status === 'PUBLISHED' ? 'Unpublish' : 'Publish'}
+                      </Button>
+                      <Button size="sm" variant="secondary" onClick={() => void openRevisions(p)}>
+                        Revisions
                       </Button>
                       <Button size="sm" onClick={() => deletePage(p)}>
                         Delete
@@ -279,6 +353,146 @@ export function AdminCmsClient() {
           />
         </div>
       </section>
+
+      {revPage ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="CMS page revisions"
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !revBusy) setRevPage(null);
+          }}
+        >
+          <div className="w-full max-w-lg space-y-3 rounded-2xl border border-hairline bg-surface p-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-hairline pb-3">
+              <div>
+                <h3 className="font-display text-base font-bold">Revision History · /{revPage.slug}</h3>
+                <p className="text-xs text-ink-muted">Restore any previous snapshot of this CMS page.</p>
+              </div>
+              <button type="button" onClick={() => setRevPage(null)} className="cursor-pointer text-ink-muted">✕</button>
+            </div>
+            {revBusy ? (
+              <p className="py-4 text-center font-mono text-xs text-ink-muted">Loading revisions...</p>
+            ) : revisions.length === 0 ? (
+              <p className="py-4 text-center text-xs text-ink-muted">No previous revisions yet. Edit or publish to create snapshots.</p>
+            ) : (
+              <div className="max-h-72 space-y-2 overflow-y-auto">
+                {revisions.map((r) => (
+                  <div key={r.id} className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-inset px-3 py-2 text-xs">
+                    <div>
+                      <div className="font-semibold text-ink-primary">{r.title}</div>
+                      <div className="font-mono text-[10px] text-ink-muted">
+                        {r.status} · {new Date(r.createdAt).toLocaleString()}
+                      </div>
+                    </div>
+                    <Button size="sm" onClick={() => void handleRollback(revPage.id, r.id)} disabled={revBusy}>
+                      Rollback
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="rounded-xl border border-hairline bg-surface p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg font-bold">Branding Studio &amp; Responsive Preview</h2>
+            <p className="text-xs text-ink-muted">Manage brand mark, accent color, header navigation links, and footer copy.</p>
+          </div>
+          <div className="flex gap-1.5">
+            {(['desktop', 'tablet', 'mobile'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setPreviewMode(m)}
+                className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold capitalize ${
+                  previewMode === m ? 'bg-[#2563EB] text-white' : 'bg-inset text-ink-muted'
+                }`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {branding ? (
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <form onSubmit={handleSaveBranding} className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink-muted">Brand Name</span>
+                  <input type="text" required value={branding.brandName} onChange={(e) => setBranding({ ...branding, brandName: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 text-sm" />
+                </label>
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink-muted">Logo Mark (1-4 chars)</span>
+                  <input type="text" maxLength={4} required value={branding.logoMarkText} onChange={(e) => setBranding({ ...branding, logoMarkText: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 font-mono text-sm" />
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink-muted">Tagline</span>
+                  <input type="text" value={branding.tagline} onChange={(e) => setBranding({ ...branding, tagline: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 text-sm" />
+                </label>
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink-muted">Accent Hex</span>
+                  <input type="text" pattern="^#[0-9a-fA-F]{6}$" required value={branding.accentHex} onChange={(e) => setBranding({ ...branding, accentHex: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 font-mono text-sm" />
+                </label>
+              </div>
+              <label className="block space-y-1">
+                <span className="font-semibold text-ink-muted">Footer Note</span>
+                <input type="text" value={branding.footerNote} onChange={(e) => setBranding({ ...branding, footerNote: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 text-sm" />
+              </label>
+              <div className="flex flex-wrap gap-4 pt-1">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={branding.showPricingLink} onChange={(e) => setBranding({ ...branding, showPricingLink: e.target.checked })} />
+                  <span>Show Pricing Nav Link</span>
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={branding.showDashboardLink} onChange={(e) => setBranding({ ...branding, showDashboardLink: e.target.checked })} />
+                  <span>Show Dashboard Nav Link</span>
+                </label>
+              </div>
+              <Button size="sm" variant="primary" type="submit" disabled={savingBrand}>
+                {savingBrand ? 'Publishing...' : 'Publish Branding'}
+              </Button>
+            </form>
+
+            <div className="flex justify-center rounded-xl border border-hairline bg-inset p-4">
+              <div
+                className="overflow-hidden rounded-lg border border-hairline bg-surface shadow-sm transition-all"
+                style={{
+                  width: previewMode === 'mobile' ? '320px' : previewMode === 'tablet' ? '540px' : '100%',
+                }}
+              >
+                <div className="flex items-center justify-between border-b border-hairline px-4 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="grid h-7 w-7 place-items-center rounded-md font-mono text-[11px] font-bold text-white"
+                      style={{ backgroundColor: branding.accentHex }}
+                    >
+                      {branding.logoMarkText}
+                    </span>
+                    <span className="font-display text-sm font-bold">{branding.brandName}</span>
+                  </div>
+                  <div className="flex items-center gap-3 text-[11px] text-ink-muted">
+                    <span>Tools</span>
+                    {branding.showPricingLink ? <span>Pricing</span> : null}
+                    {branding.showDashboardLink ? <span>Dashboard</span> : null}
+                  </div>
+                </div>
+                <div className="p-4 text-center">
+                  <div className="text-xs font-semibold text-ink-primary">{branding.tagline}</div>
+                  <div className="mt-2 border-t border-hairline pt-2 text-[11px] text-ink-muted">{branding.footerNote}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
 
       <AdminConfirmModal
         open={Boolean(confirmState)}

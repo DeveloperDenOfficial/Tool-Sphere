@@ -17,6 +17,7 @@ import {
   RequireRoles,
 } from '../identity/auth.guard.js';
 import {
+  BrandingConfigSchema,
   PlatformVariablesSchema,
   SeoConfigSchema,
   SystemSettingsService,
@@ -86,5 +87,20 @@ export class SystemSettingsController {
     const parsed = SeoConfigSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return this.settings.updateSeoConfig(parsed.data, req.principal!.userId, req.ip);
+  }
+
+  @Get('branding')
+  @RequirePermissions('view')
+  getBrandingConfig() {
+    return this.settings.getBrandingConfig();
+  }
+
+  @Put('branding')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
+  @RequirePermissions('configure')
+  updateBrandingConfig(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = BrandingConfigSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.settings.updateBrandingConfig(parsed.data, req.principal!.userId, req.ip);
   }
 }

@@ -5,14 +5,24 @@ import {
   Headers,
   HttpCode,
   HttpStatus,
+  Optional,
   Post,
   Req,
+  ServiceUnavailableException,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Request } from 'express';
+import { z } from 'zod';
+import { SystemSettingsService } from '../admin/system-settings.service.js';
+import { AuthGuard, type AuthenticatedRequest } from '../identity/auth.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PaymentProvider } from './payment.provider.js';
+
+const CheckoutSchema = z.object({
+  interval: z.enum(['monthly', 'annual']).default('monthly'),
+});
 
 interface RawBodyRequest extends Request {
   rawBody?: Buffer;
@@ -37,14 +47,62 @@ interface PaddleWebhookBody {
   };
 }
 
-@Controller('billing/webhooks')
+@Controller('billing')
 export class BillingController {
   constructor(
     private readonly paymentProvider: PaymentProvider,
     private readonly prisma: PrismaService,
+    @Optional() private readonly settings?: SystemSettingsService,
   ) {}
 
-  @Post('paddle')
+  @Post('checkout')
+  @UseGuards(AuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async createCheckout(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = CheckoutSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten());
+    }
+    const apiKey =
+      (await this.settings?.getDecryptedSecret('PADDLE_API_KEY')) ??
+      process.env.PADDLE_API_KEY?.trim() ??
+      null;
+    const priceId =
+      parsed.data.interval === 'annual'
+        ? process.env.PADDLE_PRO_ANNUAL_PRICE_ID?.trim()
+        : process.env.PADDLE_PRO_MONTHLY_PRICE_ID?.trim();
+
+    if (!apiKey || !priceId) {
+      throw new ServiceUnavailableException(
+        'Paddle checkout is not configured yet. Set PADDLE_API_KEY in Admin Vault and price IDs in environment.',
+      );
+    }
+
+    const res = await fetch('https://api.paddle.com/transactions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        items: [{ price_id: priceId, quantity: 1 }],
+        custom_data: { workspaceId: req.principal!.personalWorkspaceId },
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (!res.ok) {
+      throw new ServiceUnavailableException(`Paddle checkout request failed (${res.status}).`);
+    }
+    const json = (await res.json()) as { data?: { id?: string; checkout?: { url?: string } } };
+    const checkoutUrl = json.data?.checkout?.url;
+    if (!checkoutUrl) {
+      throw new ServiceUnavailableException('Paddle did not return a checkout URL.');
+    }
+    return { checkoutUrl, transactionId: json.data?.id ?? null };
+  }
+
+  @Post('webhooks/paddle')
   @HttpCode(HttpStatus.OK)
   async handlePaddleWebhook(
     @Headers('paddle-signature') signature: string | undefined,

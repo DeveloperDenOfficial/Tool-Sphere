@@ -100,8 +100,10 @@ model User {
   memberships     WorkspaceMember[]
   adminUser       AdminUser?
   notifications   Notification[]
-  supportTickets  SupportTicket[]
-  passkeys        WebAuthnCredential[]
+  supportTickets     SupportTicket[]
+  passkeys           WebAuthnCredential[]
+  adminNotesReceived AdminNote[]          @relation("AdminNoteTarget")
+  adminNotesAuthored AdminNote[]          @relation("AdminNoteAuthor")
 
   @@map("users")
 }
@@ -431,7 +433,38 @@ model CmsPage {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
 
+  revisions CmsPageRevision[]
+
   @@map("cms_pages")
+}
+
+model CmsPageRevision {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pageId    String   @map("page_id") @db.Uuid
+  title     String
+  bodyMd    String   @map("body_md")
+  status    String
+  authorId  String?  @map("author_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  page CmsPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, createdAt])
+  @@map("cms_page_revisions")
+}
+
+model AdminNote {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  targetUserId String   @map("target_user_id") @db.Uuid
+  authorId     String   @map("author_id") @db.Uuid
+  note         String
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  targetUser User @relation("AdminNoteTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  author     User @relation("AdminNoteAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([targetUserId, createdAt])
+  @@map("admin_notes")
 }
 
 model Redirect {

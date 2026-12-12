@@ -7,6 +7,29 @@ import { PrismaService } from '../prisma/prisma.service.js';
 const VARS_CMS_SLUG = '__system_variables__';
 const VAULT_CMS_SLUG = '__api_keys_vault__';
 const SEO_CMS_SLUG = '__seo_config__';
+const BRANDING_CMS_SLUG = '__branding_config__';
+
+export const BrandingConfigSchema = z.object({
+  brandName: z.string().trim().min(2).max(60),
+  tagline: z.string().trim().max(120),
+  logoMarkText: z.string().trim().min(1).max(4),
+  accentHex: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  footerNote: z.string().trim().max(240),
+  showPricingLink: z.boolean(),
+  showDashboardLink: z.boolean(),
+});
+
+export type BrandingConfig = z.infer<typeof BrandingConfigSchema>;
+
+export const DEFAULT_BRANDING_CONFIG: BrandingConfig = {
+  brandName: 'Tool Sphere',
+  tagline: 'Precision Online Utilities',
+  logoMarkText: 'TS',
+  accentHex: '#2563EB',
+  footerNote: 'Private, browser-first tools built for speed and clarity.',
+  showPricingLink: true,
+  showDashboardLink: true,
+};
 
 export const SeoConfigSchema = z.object({
   siteTitleDefault: z.string().trim().min(3).max(80),
@@ -305,5 +328,44 @@ export class SystemSettingsService {
     } catch {
       return process.env[keyName]?.trim() || null;
     }
+  }
+
+  async getBrandingConfig(): Promise<BrandingConfig> {
+    const row = await this.prisma.cmsPage.findUnique({ where: { slug: BRANDING_CMS_SLUG } });
+    if (!row) return DEFAULT_BRANDING_CONFIG;
+    try {
+      const parsed = BrandingConfigSchema.safeParse(JSON.parse(row.bodyMd));
+      return parsed.success ? parsed.data : DEFAULT_BRANDING_CONFIG;
+    } catch {
+      return DEFAULT_BRANDING_CONFIG;
+    }
+  }
+
+  async updateBrandingConfig(
+    next: BrandingConfig,
+    actorId: string,
+    ipAddress?: string,
+  ): Promise<BrandingConfig> {
+    const saved = await this.prisma.cmsPage.upsert({
+      where: { slug: BRANDING_CMS_SLUG },
+      create: {
+        slug: BRANDING_CMS_SLUG,
+        title: 'Branding Studio Configuration',
+        bodyMd: JSON.stringify(next),
+        status: 'PUBLISHED',
+      },
+      update: {
+        bodyMd: JSON.stringify(next),
+        status: 'PUBLISHED',
+      },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'settings.branding_updated',
+      entityType: 'system_settings',
+      entityId: saved.id,
+      ...(ipAddress ? { ipAddress } : {}),
+    });
+    return next;
   }
 }

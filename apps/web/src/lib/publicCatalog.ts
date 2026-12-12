@@ -43,9 +43,30 @@ export interface PublicSeoConfig {
   readonly enableStructuredData: boolean;
 }
 
+export interface PublicBrandingConfig {
+  readonly brandName: string;
+  readonly tagline: string;
+  readonly logoMarkText: string;
+  readonly accentHex: string;
+  readonly footerNote: string;
+  readonly showPricingLink: boolean;
+  readonly showDashboardLink: boolean;
+}
+
+export const DEFAULT_PUBLIC_BRANDING: PublicBrandingConfig = {
+  brandName: 'Tool Sphere',
+  tagline: 'Precision Online Utilities',
+  logoMarkText: 'TS',
+  accentHex: '#2563EB',
+  footerNote: 'Private, browser-first tools built for speed and clarity.',
+  showPricingLink: true,
+  showDashboardLink: true,
+};
+
 export interface PublicRuntimeConfig {
   readonly variables: PublicPlatformVariables;
   readonly seo: PublicSeoConfig;
+  readonly branding: PublicBrandingConfig;
   readonly redirects: readonly PublicRedirectRule[];
 }
 
@@ -88,7 +109,7 @@ export const DEFAULT_PUBLIC_VARIABLES: PublicPlatformVariables = {
   enablePricingPage: true,
 };
 
-function getServerApiBase(): string {
+export function getServerApiBase(): string {
   const upstream = process.env.API_UPSTREAM_URL?.trim();
   if (upstream) {
     return upstream.endsWith('/api/v1') ? upstream : `${upstream.replace(/\/$/, '')}/api/v1`;
@@ -188,20 +209,32 @@ export async function fetchRuntimeConfig(): Promise<PublicRuntimeConfig> {
       signal: AbortSignal.timeout(2000),
     });
     if (!res.ok) {
-      return { variables: DEFAULT_PUBLIC_VARIABLES, seo: DEFAULT_PUBLIC_SEO, redirects: [] };
+      return {
+        variables: DEFAULT_PUBLIC_VARIABLES,
+        seo: DEFAULT_PUBLIC_SEO,
+        branding: DEFAULT_PUBLIC_BRANDING,
+        redirects: [],
+      };
     }
     const data = (await res.json()) as {
       variables?: Partial<PublicPlatformVariables>;
       seo?: Partial<PublicSeoConfig>;
+      branding?: Partial<PublicBrandingConfig>;
       redirects?: PublicRedirectRule[];
     };
     return {
       variables: { ...DEFAULT_PUBLIC_VARIABLES, ...(data.variables ?? {}) },
       seo: { ...DEFAULT_PUBLIC_SEO, ...(data.seo ?? {}) },
+      branding: { ...DEFAULT_PUBLIC_BRANDING, ...(data.branding ?? {}) },
       redirects: Array.isArray(data.redirects) ? data.redirects : [],
     };
   } catch {
-    return { variables: DEFAULT_PUBLIC_VARIABLES, seo: DEFAULT_PUBLIC_SEO, redirects: [] };
+    return {
+      variables: DEFAULT_PUBLIC_VARIABLES,
+      seo: DEFAULT_PUBLIC_SEO,
+      branding: DEFAULT_PUBLIC_BRANDING,
+      redirects: [],
+    };
   }
 }
 

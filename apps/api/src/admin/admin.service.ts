@@ -222,21 +222,62 @@ export class AdminService {
     return updated;
   }
 
-  async listUsers(query?: string) {
-    const q = query?.trim();
-    return this.prisma.user.findMany({
+  async listUsers(params?: {
+    q?: string;
+    filter?: string;
+    page?: number;
+    pageSize?: number;
+  }) {
+    const q = params?.q?.trim();
+    const filter = params?.filter;
+    const where: Prisma.UserWhereInput = {
+      ...(filter === 'ACTIVE' ? { isActive: true } : {}),
+      ...(filter === 'SUSPENDED' ? { isActive: false } : {}),
+      ...(filter === 'ADMINS' ? { adminUser: { isNot: null } } : {}),
       ...(q
         ? {
-            where: {
-              OR: [
-                { email: { contains: q, mode: 'insensitive' as const } },
-                { displayName: { contains: q, mode: 'insensitive' as const } },
-              ],
-            },
+            OR: [
+              { email: { contains: q, mode: 'insensitive' as const } },
+              { displayName: { contains: q, mode: 'insensitive' as const } },
+            ],
           }
         : {}),
-      orderBy: { createdAt: 'desc' },
-      take: 100,
+    };
+    const page = params?.page ? Math.max(1, params.page) : 1;
+    const pageSize = params?.pageSize ? Math.min(Math.max(1, params.pageSize), 100) : 10;
+
+    const [users, total] = await Promise.all([
+      this.prisma.user.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: {
+          id: true,
+          email: true,
+          displayName: true,
+          emailVerified: true,
+          isActive: true,
+          accountMode: true,
+          createdAt: true,
+          adminUser: {
+            select: {
+              id: true,
+              role: { select: { id: true, code: true, name: true } },
+            },
+          },
+          _count: { select: { sessions: true, ownedWorkspaces: true } },
+        },
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+
+    return { users, total, page, pageSize };
+  }
+
+  async getUserDossier(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
       select: {
         id: true,
         email: true,
@@ -251,9 +292,134 @@ export class AdminService {
             role: { select: { id: true, code: true, name: true } },
           },
         },
-        _count: { select: { sessions: true, ownedWorkspaces: true } },
+        ownedWorkspaces: {
+          select: { id: true, name: true, type: true, createdAt: true },
+        },
       },
     });
+    if (!user) {
+      throw new NotFoundException('User not found.');
+    }
+
+    const workspaceIds = user.ownedWorkspaces.map((w) => w.id);
+    const [
+      creditAgg,
+      ledgerEntries,
+      subscriptions,
+      executions,
+      activeSessions,
+      auditLogs,
+      notes,
+    ] = await Promise.all([
+      workspaceIds.length > 0
+        ? this.prisma.creditAccount.aggregate({
+            where: { workspaceId: { in: workspaceIds } },
+            _sum: { availableBalance: true },
+          })
+        : Promise.resolve({ _sum: { availableBalance: 0 } }),
+      workspaceIds.length > 0
+        ? this.prisma.creditLedgerEntry.findMany({
+            where: { creditAccount: { workspaceId: { in: workspaceIds } } },
+            orderBy: { createdAt: 'desc' },
+            take: 10,
+            select: {
+              id: true,
+              amount: true,
+              entryType: true,
+              referenceId: true,
+              createdAt: true,
+            },
+          })
+        : Promise.resolve([]),
+      workspaceIds.length > 0
+        ? this.prisma.subscription.findMany({
+            where: { workspaceId: { in: workspaceIds } },
+            orderBy: { createdAt: 'desc' },
+            take: 5,
+            include: { plan: { select: { code: true, name: true, tier: true } } },
+          })
+        : Promise.resolve([]),
+      workspaceIds.length > 0
+        ? this.prisma.toolExecution.findMany({
+            where: { workspaceId: { in: workspaceIds } },
+            orderBy: { createdAt: 'desc' },
+            take: 10,
+            include: { tool: { select: { slug: true, name: true } } },
+          })
+        : Promise.resolve([]),
+      this.prisma.session.findMany({
+        where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, ipAddress: true, userAgent: true, mfaVerified: true, createdAt: true, expiresAt: true },
+      }),
+      this.prisma.auditLog.findMany({
+        where: { OR: [{ actorId: userId }, { entityId: userId }] },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+        select: { id: true, action: true, entityType: true, ipAddress: true, createdAt: true },
+      }),
+      this.prisma.adminNote.findMany({
+        where: { targetUserId: userId },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+        include: { author: { select: { email: true, displayName: true } } },
+      }),
+    ]);
+
+    return {
+      user,
+      creditBalance: creditAgg._sum.availableBalance ?? 0,
+      ledgerEntries: ledgerEntries.map((e) => ({
+        id: e.id,
+        deltaCredits: e.amount,
+        reason: e.entryType,
+        toolSlug: e.referenceId,
+        createdAt: e.createdAt,
+      })),
+      subscriptions,
+      executions,
+      activeSessions,
+      auditLogs,
+      notes,
+    };
+  }
+
+  async addUserNote(
+    targetUserId: string,
+    note: string,
+    authorId: string,
+    ipAddress?: string,
+  ) {
+    const target = await this.prisma.user.findUnique({ where: { id: targetUserId }, select: { id: true } });
+    if (!target) throw new NotFoundException('User not found.');
+    const created = await this.prisma.adminNote.create({
+      data: { targetUserId, authorId, note: note.trim() },
+      include: { author: { select: { email: true, displayName: true } } },
+    });
+    await this.audit.record({
+      actorId: authorId,
+      action: 'admin.user_note_added',
+      entityType: 'user',
+      entityId: targetUserId,
+      ipAddress: ipAddress ?? null,
+    });
+    return created;
+  }
+
+  async revokeUserSessions(targetUserId: string, actorId: string, ipAddress?: string) {
+    const res = await this.prisma.session.updateMany({
+      where: { userId: targetUserId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    await this.audit.record({
+      actorId,
+      action: 'admin.user_sessions_revoked',
+      entityType: 'user',
+      entityId: targetUserId,
+      metadata: { revokedCount: res.count } as Prisma.InputJsonValue,
+      ipAddress: ipAddress ?? null,
+    });
+    return { revokedCount: res.count };
   }
 
   async updateUserStatus(
@@ -418,13 +584,28 @@ export class AdminService {
     actorId: string,
     ipAddress?: string,
   ) {
-    const page = await this.prisma.cmsPage.update({
-      where: { id },
-      data: {
-        ...data,
-        ...(data.status === 'PUBLISHED' ? { publishedAt: new Date() } : {}),
-      },
+    const existing = await this.prisma.cmsPage.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('CMS page not found.');
+
+    const page = await this.prisma.$transaction(async (tx) => {
+      await tx.cmsPageRevision.create({
+        data: {
+          pageId: existing.id,
+          title: existing.title,
+          bodyMd: existing.bodyMd,
+          status: existing.status,
+          authorId: actorId,
+        },
+      });
+      return tx.cmsPage.update({
+        where: { id },
+        data: {
+          ...data,
+          ...(data.status === 'PUBLISHED' ? { publishedAt: new Date() } : {}),
+        },
+      });
     });
+
     await this.audit.record({
       actorId,
       action: 'admin.cms_updated',
@@ -434,6 +615,60 @@ export class AdminService {
       ipAddress: ipAddress ?? null,
     });
     return page;
+  }
+
+  async listCmsRevisions(pageId: string) {
+    return this.prisma.cmsPageRevision.findMany({
+      where: { pageId },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+  }
+
+  async rollbackCmsPage(
+    pageId: string,
+    revisionId: string,
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    const [existing, rev] = await Promise.all([
+      this.prisma.cmsPage.findUnique({ where: { id: pageId } }),
+      this.prisma.cmsPageRevision.findFirst({ where: { id: revisionId, pageId } }),
+    ]);
+    if (!existing || !rev) {
+      throw new NotFoundException('CMS page or revision not found.');
+    }
+
+    const restored = await this.prisma.$transaction(async (tx) => {
+      await tx.cmsPageRevision.create({
+        data: {
+          pageId: existing.id,
+          title: existing.title,
+          bodyMd: existing.bodyMd,
+          status: existing.status,
+          authorId: actorId,
+        },
+      });
+      return tx.cmsPage.update({
+        where: { id: pageId },
+        data: {
+          title: rev.title,
+          bodyMd: rev.bodyMd,
+          status: rev.status,
+          ...(rev.status === 'PUBLISHED' ? { publishedAt: new Date() } : {}),
+        },
+      });
+    });
+
+    await this.audit.record({
+      actorId,
+      action: 'admin.cms_rolled_back',
+      entityType: 'cms_page',
+      entityId: pageId,
+      metadata: { revisionId } as Prisma.InputJsonValue,
+      ipAddress: ipAddress ?? null,
+    });
+    return restored;
   }
 
   async deleteCmsPage(id: string, actorId: string, ipAddress?: string) {
@@ -493,6 +728,30 @@ export class AdminService {
       orderBy: { monthlyPriceMinor: 'asc' },
       include: { _count: { select: { subscriptions: true } } },
     });
+  }
+
+  async listSubscriptions(page = 1, pageSize = 10) {
+    const safePage = Math.max(1, page);
+    const safeSize = Math.min(Math.max(1, pageSize), 50);
+    const [subscriptions, total] = await Promise.all([
+      this.prisma.subscription.findMany({
+        orderBy: { createdAt: 'desc' },
+        skip: (safePage - 1) * safeSize,
+        take: safeSize,
+        include: {
+          plan: { select: { code: true, name: true, tier: true } },
+          workspace: {
+            select: {
+              id: true,
+              name: true,
+              owner: { select: { email: true, displayName: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.subscription.count(),
+    ]);
+    return { subscriptions, total, page: safePage, pageSize: safeSize };
   }
 
   async updatePlan(
