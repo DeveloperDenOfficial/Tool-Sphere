@@ -7,23 +7,47 @@ import { StudioLiveSvg } from './LiveToolSvg';
 
 interface StudioPalette {
   readonly color: string;
-  readonly tint: string;
+  readonly gradient: string;
 }
 
 const DEFAULT_PALETTE: StudioPalette = {
-  color: '#2563EB',
-  tint: 'rgba(37,99,235,0.12)',
+  color: '#E11D48',
+  gradient: 'linear-gradient(135deg, #DC2626, #E11D48, #EA580C)',
 };
 
 const PALETTES_BY_SLUG: Record<string, StudioPalette> = {
-  'developer-programming': { color: '#2563EB', tint: 'rgba(37,99,235,0.12)' },
-  'pdf-document': { color: '#DC2626', tint: 'rgba(220,38,38,0.12)' },
-  'image-photography': { color: '#7C3AED', tint: 'rgba(124,58,237,0.12)' },
-  'writing-text-publishing': { color: '#059669', tint: 'rgba(5,150,105,0.12)' },
-  'math-science-engineering': { color: '#D97706', tint: 'rgba(217,119,6,0.12)' },
-  'seo-search': { color: '#DB2777', tint: 'rgba(219,39,119,0.12)' },
-  'personal-productivity': { color: '#0284C7', tint: 'rgba(2,132,199,0.12)' },
-  'ai-ml-automation': { color: '#4F46E5', tint: 'rgba(79,70,229,0.12)' },
+  'developer-programming': {
+    color: '#E11D48',
+    gradient: 'linear-gradient(135deg, #DC2626, #E11D48, #EA580C)',
+  },
+  'pdf-document': {
+    color: '#7C3AED',
+    gradient: 'linear-gradient(135deg, #4F46E5, #6D28D9, #9333EA)',
+  },
+  'image-photography': {
+    color: '#1D4ED8',
+    gradient: 'linear-gradient(135deg, #0F172A, #1E3A8A, #2563EB)',
+  },
+  'writing-text-publishing': {
+    color: '#0D9488',
+    gradient: 'linear-gradient(135deg, #059669, #0D9488, #0F766E)',
+  },
+  'math-science-engineering': {
+    color: '#EA580C',
+    gradient: 'linear-gradient(135deg, #D97706, #EA580C, #DC2626)',
+  },
+  'seo-search': {
+    color: '#DB2777',
+    gradient: 'linear-gradient(135deg, #DB2777, #9333EA, #6D28D9)',
+  },
+  'personal-productivity': {
+    color: '#0284C7',
+    gradient: 'linear-gradient(135deg, #0284C7, #0369A1, #0F766E)',
+  },
+  'ai-ml-automation': {
+    color: '#475569',
+    gradient: 'linear-gradient(135deg, #334155, #1E293B, #0F172A)',
+  },
 };
 
 const FALLBACK_PALETTES: readonly StudioPalette[] = Object.values(PALETTES_BY_SLUG);
@@ -161,7 +185,7 @@ export function StudioDeck({
   const activeCategory = deckItems[activeIndex] ?? deckItems[0]!;
   const activePalette = getPalette(activeCategory.slug, activeIndex);
   const alignLeft = heroConfig.textAlign === 'left' || heroConfig.layout === 'left';
-  const spreadPx = viewportWidth < 900 ? 124 : viewportWidth < 1024 ? 156 : 192;
+  const spreadPx = viewportWidth < 900 ? 128 : viewportWidth < 1024 ? 164 : 204;
 
   const step = (delta: number) => {
     setUserPaused(true);
@@ -205,7 +229,7 @@ export function StudioDeck({
       <div
         aria-hidden="true"
         style={{ backgroundColor: activePalette.color }}
-        className="pointer-events-none absolute left-1/2 top-36 h-56 w-[min(520px,90vw)] -translate-x-1/2 rounded-full opacity-[0.18] blur-[80px] transition-colors duration-700 dark:opacity-[0.22]"
+        className="pointer-events-none absolute left-1/2 top-36 h-56 w-[min(540px,90vw)] -translate-x-1/2 rounded-full opacity-[0.22] blur-[80px] transition-colors duration-700"
       />
 
       <div className={`relative ${alignLeft ? 'mx-auto max-w-5xl text-left' : 'mx-auto max-w-2xl text-center'} space-y-2.5`}>
@@ -217,7 +241,7 @@ export function StudioDeck({
         </p>
       </div>
 
-      {/* MOBILE FIRST (< md): Scroll-snap embossed cards */}
+      {/* MOBILE FIRST (< md): Scroll-snap rich gradient cards with live Micro-App UI SVG */}
       {heroConfig.showCategoryCards ? (
         <div
           ref={mobileTrackRef}
@@ -245,51 +269,49 @@ export function StudioDeck({
                   }
                 }}
                 style={{
-                  borderColor: isActive ? `${palette.color}99` : undefined,
+                  background: palette.gradient,
                   boxShadow: isActive
-                    ? `inset 0 2px 0 rgba(255,255,255,0.9), inset 0 -2px 0 rgba(15,23,42,0.08), 0 20px 44px ${palette.color}2e, 0 8px 20px rgba(15,23,42,0.12)`
-                    : 'inset 0 1px 0 rgba(255,255,255,0.5), 0 8px 20px rgba(15,23,42,0.08)',
+                    ? `inset 0 2px 0 rgba(255,255,255,0.72), inset 0 -3px 0 rgba(0,0,0,0.24), 0 0 0 1px rgba(255,255,255,0.22), 0 24px 52px ${palette.color}40, 0 10px 24px rgba(15,23,42,0.26)`
+                    : 'inset 0 1px 0 rgba(255,255,255,0.34), 0 10px 22px rgba(15,23,42,0.16)',
                 }}
-                className={`flex h-[284px] w-[76vw] max-w-[264px] shrink-0 snap-center flex-col overflow-hidden rounded-[22px] border border-hairline bg-surface text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
-                  isActive ? 'scale-100 opacity-100' : 'scale-[0.94] opacity-75'
+                className={`relative flex h-[296px] w-[76vw] max-w-[264px] shrink-0 snap-center flex-col overflow-hidden rounded-[24px] border text-left text-white transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
+                  isActive
+                    ? 'scale-100 border-white/70 opacity-100'
+                    : 'scale-[0.94] border-white/25 opacity-75 saturate-75'
                 }`}
               >
                 <div
-                  className="flex flex-1 flex-col justify-between border-b border-hairline p-3.5"
-                  style={{ background: `linear-gradient(155deg, ${palette.tint}, transparent 68%)` }}
-                >
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/25 via-transparent to-black/15"
+                />
+                <div className="relative flex flex-1 flex-col justify-between p-3.5 pb-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full border border-hairline bg-surface/90 px-2 py-0.5 font-mono text-[9.5px] font-bold text-ink-primary">
+                    <span className="rounded-full bg-black/28 px-2 py-0.5 font-mono text-[9.5px] font-bold tracking-wider backdrop-blur-xs">
                       {toolCount} TOOLS
                     </span>
-                    <span
-                      className="inline-flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider"
-                      style={{ color: palette.color }}
-                    >
-                      <span
-                        className="h-1.5 w-1.5 rounded-full motion-safe:animate-pulse"
-                        style={{ backgroundColor: palette.color }}
-                      />
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/22 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider backdrop-blur-xs">
+                      {isActive ? (
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 motion-safe:animate-pulse" />
+                      ) : null}
                       {isActive ? 'Featured' : 'Studio'}
                     </span>
                   </div>
-                  <div className="grid h-[108px] place-items-center overflow-hidden rounded-xl border border-hairline bg-canvas p-1.5 shadow-[inset_0_2px_8px_rgba(15,23,42,0.06)]">
+                  <div className="grid h-[110px] place-items-center overflow-hidden rounded-xl border border-white/20 bg-slate-950/25 p-1.5 shadow-[inset_0_2px_10px_rgba(0,0,0,0.18)]">
                     <StudioLiveSvg categorySlug={cat.slug} />
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-1 bg-surface p-3.5">
-                  <h2 className="font-display text-[15px] font-extrabold tracking-tight text-ink-primary">
+                <div className="relative border-t border-white/25 bg-slate-950/40 p-3.5 backdrop-blur-md">
+                  <h2 className="font-display text-[16px] font-extrabold leading-tight tracking-tight">
                     {cat.name}
                   </h2>
-                  <p className="line-clamp-1 text-[11px] text-ink-muted">{cat.description}</p>
+                  <p className="mt-0.5 line-clamp-1 text-[11px] text-white/85">{cat.description}</p>
                   {isActive ? (
-                    <div
-                      className="mt-2 flex items-center justify-between rounded-lg px-3 py-1.5 text-[11px] font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_6px_14px_rgba(15,23,42,0.2)]"
-                      style={{ backgroundColor: palette.color }}
-                    >
+                    <div className="mt-2.5 flex items-center justify-between rounded-[11px] bg-white/18 px-3 py-1.5 text-[11px] font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_6px_14px_rgba(0,0,0,0.18)]">
                       <span>Open {getShortLabel(cat.name)} Studio</span>
-                      <span>→</span>
+                      <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-[11px] font-extrabold text-slate-900">
+                        →
+                      </span>
                     </div>
                   ) : null}
                 </div>
@@ -299,15 +321,15 @@ export function StudioDeck({
         </div>
       ) : null}
 
-      {/* TABLET & DESKTOP (>= md): Persistent-DOM 5-Card 3D Embossed Fan */}
+      {/* TABLET & DESKTOP (>= md): Rich Gradient 5-Card 3D Embossed Fan */}
       {heroConfig.showCategoryCards ? (
         <div
-          className="relative mx-auto mt-6 hidden h-[326px] max-w-[1140px] items-center justify-center md:flex"
+          className="relative mx-auto mt-6 hidden h-[344px] max-w-[1140px] items-center justify-center md:flex"
           style={{ perspective: '1200px' }}
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-2 left-1/2 h-6 w-80 -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(15,23,42,0.22)_0%,transparent_72%)] blur-[7px] dark:bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.65)_0%,transparent_72%)]"
+            className="pointer-events-none absolute bottom-2 left-1/2 h-7 w-80 -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(15,23,42,0.24)_0%,transparent_72%)] blur-[8px] dark:bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.68)_0%,transparent_72%)]"
           />
 
           <button
@@ -319,7 +341,7 @@ export function StudioDeck({
             ‹
           </button>
 
-          <div className="relative h-[292px] w-[262px]">
+          <div className="relative h-[306px] w-[266px]">
             {deckItems.map((cat, index) => {
               let delta = index - activeIndex;
               if (count > 2) {
@@ -333,11 +355,11 @@ export function StudioDeck({
               const palette = getPalette(cat.slug, index);
 
               const tx = delta * spreadPx;
-              const ty = isActive ? -8 : abs * 10;
-              const tz = isActive ? 88 : abs === 1 ? -40 : -160;
-              const ry = delta * -16;
-              const rz = delta * 2;
-              const sc = isActive ? 1.06 : abs === 1 ? 0.86 : 0.72;
+              const ty = isActive ? -10 : abs === 1 ? 8 : 22;
+              const tz = isActive ? 92 : abs === 1 ? -38 : -165;
+              const ry = delta * -18;
+              const rz = delta * 1.8;
+              const sc = isActive ? 1.07 : abs === 1 ? 0.87 : 0.72;
 
               return (
                 <button
@@ -354,62 +376,59 @@ export function StudioDeck({
                     }
                   }}
                   style={{
+                    background: palette.gradient,
                     transform: `translate3d(${tx}px, ${ty}px, ${tz}px) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${sc})`,
-                    opacity: isHidden ? 0 : isActive ? 1 : abs === 1 ? 0.84 : 0.42,
+                    opacity: isHidden ? 0 : isActive ? 1 : abs === 1 ? 0.86 : 0.42,
+                    filter: isActive ? 'none' : abs === 1 ? 'saturate(0.86)' : 'saturate(0.55)',
                     zIndex: 30 - abs,
                     pointerEvents: isHidden ? 'none' : 'auto',
-                    borderColor: isActive ? `${palette.color}99` : undefined,
                     boxShadow: isActive
-                      ? `inset 0 2px 0 rgba(255,255,255,0.95), inset 0 -3px 0 rgba(15,23,42,0.08), 0 38px 80px ${palette.color}33, 0 18px 34px rgba(15,23,42,0.16), 0 2px 4px rgba(15,23,42,0.08)`
-                      : 'inset 0 1px 0 rgba(255,255,255,0.55), 0 14px 28px rgba(15,23,42,0.09)',
+                      ? `inset 0 2px 0 rgba(255,255,255,0.72), inset 0 -3px 0 rgba(0,0,0,0.24), 0 0 0 1px rgba(255,255,255,0.22), 0 40px 84px ${palette.color}44, 0 20px 38px rgba(15,23,42,0.28)`
+                      : 'inset 0 1px 0 rgba(255,255,255,0.34), 0 16px 32px rgba(15,23,42,0.16)',
                     transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
                     willChange: 'transform, opacity',
                   }}
-                  className="absolute inset-0 flex cursor-pointer flex-col overflow-hidden rounded-[22px] border border-hairline bg-surface text-left transition-[transform,opacity,box-shadow,border-color] duration-[620ms] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                  className={`group absolute inset-0 flex cursor-pointer flex-col overflow-hidden rounded-[24px] border text-left text-white transition-[transform,opacity,box-shadow,filter] duration-[620ms] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 ${
+                    isActive ? 'border-white/75' : 'border-white/28'
+                  }`}
                 >
                   <div
-                    className="flex flex-1 flex-col justify-between border-b border-hairline p-3.5"
-                    style={{ background: `linear-gradient(155deg, ${palette.tint}, transparent 68%)` }}
-                  >
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/25 via-transparent to-black/15"
+                  />
+                  <div className="relative flex flex-1 flex-col justify-between p-4 pb-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full border border-hairline bg-surface/90 px-2 py-0.5 font-mono text-[9.5px] font-bold text-ink-primary">
+                      <span className="rounded-full bg-black/28 px-2.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wider backdrop-blur-xs">
                         {toolCount} TOOLS
                       </span>
-                      <span
-                        className="inline-flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider"
-                        style={{ color: palette.color }}
-                      >
-                        <span
-                          className="h-1.5 w-1.5 rounded-full motion-safe:animate-pulse"
-                          style={{ backgroundColor: palette.color }}
-                        />
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-white/22 px-2.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wider backdrop-blur-xs">
+                        {isActive ? (
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 motion-safe:animate-pulse" />
+                        ) : null}
                         {isActive ? 'Featured' : 'Studio'}
                       </span>
                     </div>
 
-                    <div
-                      className={`grid h-[112px] place-items-center overflow-hidden rounded-xl border border-hairline bg-canvas p-2 ${
-                        isActive ? 'shadow-[inset_0_2px_8px_rgba(15,23,42,0.08),0_1px_0_rgba(255,255,255,0.75)]' : ''
-                      }`}
-                    >
+                    <div className="grid h-[112px] place-items-center overflow-hidden rounded-[14px] border border-white/20 bg-slate-950/24 p-2 shadow-[inset_0_2px_10px_rgba(0,0,0,0.18)] backdrop-blur-xs">
                       <StudioLiveSvg categorySlug={cat.slug} />
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-1 bg-surface p-4">
-                    <h2 className="font-display text-[15.5px] font-extrabold leading-snug tracking-tight text-ink-primary">
+                  <div className="relative border-t border-white/25 bg-slate-950/40 p-4 backdrop-blur-md">
+                    <h2 className="font-display text-[16.5px] font-extrabold leading-tight tracking-tight">
                       {cat.name}
                     </h2>
-                    <p className="line-clamp-1 text-[11.5px] text-ink-muted">{cat.description}</p>
+                    <p className="mt-0.5 line-clamp-1 text-[11.5px] text-white/85">
+                      {cat.description}
+                    </p>
                     <div
-                      className="mt-2 flex items-center justify-between rounded-[10px] px-3 py-1.5 text-[11.5px] font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_14px_rgba(15,23,42,0.22)] transition-opacity duration-300"
-                      style={{
-                        backgroundColor: palette.color,
-                        opacity: isActive ? 1 : 0,
-                      }}
+                      className="mt-2.5 flex items-center justify-between rounded-[11px] bg-white/18 px-3 py-1.5 text-[11.5px] font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_6px_14px_rgba(0,0,0,0.18)] transition-opacity duration-300"
+                      style={{ opacity: isActive ? 1 : 0 }}
                     >
                       <span>Open {getShortLabel(cat.name)} Studio</span>
-                      <span>→</span>
+                      <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-white text-[12px] font-extrabold text-slate-900 transition-transform duration-200 group-hover:translate-x-0.5">
+                        →
+                      </span>
                     </div>
                   </div>
                 </button>
@@ -428,14 +447,20 @@ export function StudioDeck({
         </div>
       ) : null}
 
-      {/* Single-Row Horizontal Auto-Scrolling Category Pill Rail */}
+      {/* Single-Row Horizontal Auto-Scrolling Category Pill Rail with Edge Fade */}
       {heroConfig.showCategoryCards ? (
         <div className="relative mt-4 flex w-full justify-center">
           <div
             ref={railRef}
             role="group"
             aria-label="Select category studio"
-            className="no-scrollbar inline-flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-full border border-hairline bg-surface/90 px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_8px_24px_rgba(15,23,42,0.06)] backdrop-blur-md"
+            style={{
+              WebkitMaskImage:
+                'linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%)',
+              maskImage:
+                'linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%)',
+            }}
+            className="no-scrollbar inline-flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-full border border-hairline bg-surface/92 px-3 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_10px_28px_rgba(15,23,42,0.06)] backdrop-blur-md"
           >
             {deckItems.map((cat, index) => {
               const isActive = index === activeIndex;
@@ -453,9 +478,9 @@ export function StudioDeck({
                     setUserPaused(true);
                     setActiveIndex(index);
                   }}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[11.5px] font-semibold transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
                     isActive
-                      ? 'bg-ink-primary text-canvas shadow-[0_4px_12px_rgba(15,23,42,0.18)]'
+                      ? 'bg-ink-primary text-canvas shadow-[0_4px_12px_rgba(15,23,42,0.2)]'
                       : 'text-ink-muted hover:bg-inset hover:text-ink-primary'
                   }`}
                 >
@@ -463,7 +488,7 @@ export function StudioDeck({
                     className="h-1.5 w-1.5 rounded-full"
                     style={{
                       backgroundColor: palette.color,
-                      opacity: isActive ? 1 : 0.65,
+                      opacity: isActive ? 1 : 0.7,
                     }}
                   />
                   <span>{getShortLabel(cat.name)}</span>
