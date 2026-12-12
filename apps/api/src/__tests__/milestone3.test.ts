@@ -1,10 +1,12 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { createHmac } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiOrchestratorService } from '../ai/ai-orchestrator.service.js';
 import type { AiProvider } from '../ai/ai.provider.js';
 import { PaddlePaymentProvider } from '../billing/paddle-payment.provider.js';
+import { DeveloperApiService } from '../developer-api/developer-api.service.js';
 import type { LedgerService } from '../ledger/ledger.service.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   generateTotpCode,
   generateTotpSecret,
@@ -129,5 +131,35 @@ describe('AiOrchestratorService credit lifecycle', () => {
     ).rejects.toThrow('Provider timeout');
 
     expect(ledger.releaseCredits).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('DeveloperApiService security', () => {
+  it('generates hashed ts_live_ API keys and blocks internal webhook URLs', async () => {
+    const prisma = {
+      apiKey: {
+        create: vi.fn().mockImplementation(({ data }: { data: { name: string; keyPrefix: string; scopes: string[] } }) =>
+          Promise.resolve({
+            id: 'key-1',
+            name: data.name,
+            keyPrefix: data.keyPrefix,
+            scopes: data.scopes,
+            createdAt: new Date(),
+          }),
+        ),
+      },
+      webhookEndpoint: {
+        create: vi.fn(),
+      },
+    } as unknown as PrismaService;
+
+    const svc = new DeveloperApiService(prisma);
+    const created = await svc.createApiKey('ws-1', 'CI Key', ['tools:read']);
+    expect(created.secretKey.startsWith('ts_live_')).toBe(true);
+    expect(created.keyPrefix).toBe(created.secretKey.slice(0, 14));
+
+    await expect(
+      svc.registerWebhook('ws-1', 'http://127.0.0.1:8080/hook', ['execution.completed']),
+    ).rejects.toThrow(BadRequestException);
   });
 });

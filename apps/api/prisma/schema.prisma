@@ -101,6 +101,7 @@ model User {
   adminUser       AdminUser?
   notifications   Notification[]
   supportTickets  SupportTicket[]
+  passkeys        WebAuthnCredential[]
 
   @@map("users")
 }
@@ -175,6 +176,9 @@ model Workspace {
   toolExecutions ToolExecution[]
   savedItems     SavedItem[]
   storedFiles    StoredFile[]
+  invitations    WorkspaceInvitation[]
+  apiKeys        ApiKey[]
+  webhooks       WebhookEndpoint[]
 
   @@index([ownerId])
   @@map("workspaces")
@@ -486,4 +490,69 @@ model AuditLog {
   @@index([actorId, createdAt(sort: Desc)])
   @@index([entityType, entityId])
   @@map("audit_logs")
+}
+
+model WorkspaceInvitation {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String        @map("workspace_id") @db.Uuid
+  email       String
+  role        WorkspaceRole @default(MEMBER)
+  tokenHash   String        @unique @map("token_hash")
+  invitedById String        @map("invited_by_id") @db.Uuid
+  acceptedAt  DateTime?     @map("accepted_at") @db.Timestamptz()
+  revokedAt   DateTime?     @map("revoked_at") @db.Timestamptz()
+  expiresAt   DateTime      @map("expires_at") @db.Timestamptz()
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, email])
+  @@map("workspace_invitations")
+}
+
+model WebAuthnCredential {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  credentialId String   @unique @map("credential_id")
+  publicKey    String   @map("public_key")
+  counter      Int      @default(0)
+  deviceName   String   @default("Passkey") @map("device_name")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("webauthn_credentials")
+}
+
+model ApiKey {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  name        String
+  keyPrefix   String    @map("key_prefix")
+  keyHash     String    @unique @map("key_hash")
+  scopes      String[]  @default(["tools:read"])
+  lastUsedAt  DateTime? @map("last_used_at") @db.Timestamptz()
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz()
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, revokedAt])
+  @@map("api_keys")
+}
+
+model WebhookEndpoint {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  url         String
+  secretHash  String   @map("secret_hash")
+  events      String[] @default(["execution.completed"])
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, isActive])
+  @@map("webhook_endpoints")
 }

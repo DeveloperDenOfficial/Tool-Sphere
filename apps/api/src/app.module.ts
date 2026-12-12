@@ -2,12 +2,14 @@ import { Module } from '@nestjs/common';
 import { AiModule } from './ai/ai.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { BillingModule } from './billing/billing.module.js';
+import { DeveloperApiModule } from './developer-api/developer-api.module.js';
 import { EntitlementModule } from './entitlement/entitlement.module.js';
 import { HealthController } from './health/health.controller.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { CronController } from './internal/cron.controller.js';
 import { LedgerModule } from './ledger/ledger.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { QueueModule } from './queue/queue.module.js';
 import { SsrfModule } from './ssrf/ssrf.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { ToolRegistryModule } from './tool-registry/tool-registry.module.js';
@@ -16,9 +18,11 @@ import { WorkspaceModule } from './workspace/workspace.module.js';
 @Module({
   imports: [
     PrismaModule,
+    QueueModule,
     AuditModule,
     IdentityModule,
     WorkspaceModule,
+    DeveloperApiModule,
     ToolRegistryModule,
     StorageModule,
     SsrfModule,
