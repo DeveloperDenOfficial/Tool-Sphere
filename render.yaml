@@ -44,6 +44,8 @@ services:
         sync: false
       - key: R2_BUCKET_NAME
         sync: false
+      - key: GEMINI_API_KEY
+        sync: false
 
   - type: web
     name: toolsphere-web

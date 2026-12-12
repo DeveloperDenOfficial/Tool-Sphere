@@ -1,5 +1,6 @@
 import { CATEGORY_MIN_LIVE_TOOLS } from '@toolsphere/types';
 import type { CategorySeed, ToolMetadata } from './contract.js';
+import { AI_TOOLS } from './tools/ai.js';
 import { CALCULATOR_TOOLS } from './tools/calculators.js';
 import { CONVERTER_TOOLS } from './tools/converters.js';
 import { DEVELOPER_TOOLS } from './tools/developer.js';
@@ -59,6 +60,13 @@ export const LAUNCH_CATEGORIES: readonly CategorySeed[] = [
     sortOrder: 7,
     minToolsToShow: CATEGORY_MIN_LIVE_TOOLS,
   },
+  {
+    slug: 'ai-ml-automation',
+    name: 'AI Writing & Assistants',
+    description: 'Credit-metered AI summarization, rewriting, grammar, email, and code explanation.',
+    sortOrder: 8,
+    minToolsToShow: CATEGORY_MIN_LIVE_TOOLS,
+  },
 ];
 
 export const LAUNCH_TOOLS: readonly ToolMetadata[] = [
@@ -70,6 +78,7 @@ export const LAUNCH_TOOLS: readonly ToolMetadata[] = [
   ...CALCULATOR_TOOLS,
   ...SEO_TOOLS,
   ...PRODUCTIVITY_TOOLS,
+  ...AI_TOOLS,
 ];
 
 const BY_SLUG = new Map<string, ToolMetadata>(LAUNCH_TOOLS.map((t) => [t.slug, t]));

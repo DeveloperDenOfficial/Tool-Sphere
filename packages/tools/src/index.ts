@@ -1,5 +1,6 @@
 export * from './contract.js';
 export * from './catalog.js';
+export * from './tools/ai.js';
 export * from './tools/calculators.js';
 export * from './tools/converters.js';
 export * from './tools/developer.js';

@@ -60,10 +60,17 @@ const SAMPLE_BY_SLUG: Record<string, string> = {
   'sql-formatter': 'select id, email, created_at from users where is_active = true order by created_at desc limit 25',
   'html-markdown-converter': '<h1>Tool Sphere</h1><p>Fast <strong>browser-first</strong> utilities.</p>',
   'chmod-calculator': '755',
+  'ai-text-summarizer': 'Tool Sphere is a privacy-first online utility platform running PDF, image, developer, and SEO tools locally in your browser.',
+  'ai-paraphraser': 'Our team ships reliable software by writing clear tests and keeping architecture boundaries clean.',
+  'ai-grammar-fixer': 'The system have several issue when user upload large file without checking limits first.',
+  'ai-email-writer': 'Follow up with client about Q1 launch timeline, confirm Friday review call at 2pm.',
+  'ai-seo-meta-writer': 'Compress, merge, and split PDFs locally in your browser without uploading sensitive files to external servers.',
+  'ai-code-explainer': 'const res = await Promise.all(items.map((x) => fetch(x.url).then((r) => r.json())));',
 };
 
 export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
   const isFileTool = tool.categorySlug === 'pdf-document' || tool.categorySlug === 'image-photography';
+  const isAiTool = tool.executionMethod === 'AI';
   const [input, setInput] = useState(SAMPLE_BY_SLUG[tool.slug] ?? '');
   const [files, setFiles] = useState<File[]>([]);
   const [output, setOutput] = useState('');
@@ -87,6 +94,7 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
         if (oversized) {
           throw new Error(`"${oversized.name}" exceeds the ${maxMb} MB Free tier limit.`);
         }
+        // PDF / Image file handling continues below...
         if (tool.canonicalId === 'pdf.merge') {
           const buffers = await Promise.all(files.map(async (f) => new Uint8Array(await f.arrayBuffer())));
           const res = await mergePdfTool.run({ files: buffers });
@@ -120,6 +128,31 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
         } else {
           setOutput(`Ready: ${files.map((f) => `${f.name} (${f.size} bytes)`).join(', ')}`);
         }
+        setStatus('complete');
+        return;
+      }
+
+      if (isAiTool) {
+        const res = await fetch(`${apiUrl}/tools/ai/run`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            toolSlug: tool.slug,
+            prompt: input,
+            idempotencyKey: globalThis.crypto.randomUUID(),
+          }),
+        });
+        if (!res.ok) {
+          const errBody = (await res.json().catch(() => ({}))) as { message?: string };
+          throw new Error(
+            res.status === 401
+              ? 'Sign in at /auth to run credit-metered AI tools.'
+              : (errBody.message ?? `AI execution failed (${res.status})`),
+          );
+        }
+        const data = (await res.json()) as { output: unknown; model: string; creditCost: number };
+        setOutput(JSON.stringify(data.output, null, 2));
         setStatus('complete');
         return;
       }
@@ -304,7 +337,11 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="teal">
-            {tool.executionMethod === 'SERVER' ? 'Server · SSRF-safe' : 'Browser-only · No upload'}
+            {isAiTool
+              ? 'AI · 1 credit / run'
+              : tool.executionMethod === 'SERVER'
+                ? 'Server · SSRF-safe'
+                : 'Browser-only · No upload'}
           </Badge>
           {isFileTool ? <Badge className="font-mono">Max {maxMb} MB · Free</Badge> : null}
           <Button variant="primary" onClick={handleRun} disabled={status === 'running'} className="hidden sm:inline-flex">

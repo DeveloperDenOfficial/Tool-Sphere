@@ -1,7 +1,10 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { createHmac } from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AiOrchestratorService } from '../ai/ai-orchestrator.service.js';
+import type { AiProvider } from '../ai/ai.provider.js';
 import { PaddlePaymentProvider } from '../billing/paddle-payment.provider.js';
+import type { LedgerService } from '../ledger/ledger.service.js';
 import {
   generateTotpCode,
   generateTotpSecret,
@@ -78,5 +81,53 @@ describe('SsrfFetchService', () => {
     const service = new SsrfFetchService();
     await expect(service.fetchPublicText('http://127.0.0.1/robots.txt')).rejects.toThrow();
     await expect(service.fetchPublicText('http://169.254.169.254/latest/meta-data')).rejects.toThrow();
+  });
+});
+
+describe('AiOrchestratorService credit lifecycle', () => {
+  it('reserves and settles credits on success, and releases on AI failure', async () => {
+    const ledger = {
+      reserveCredits: vi.fn().mockResolvedValue({ idempotentReplay: false }),
+      settleCredits: vi.fn().mockResolvedValue({ idempotentReplay: false }),
+      releaseCredits: vi.fn().mockResolvedValue({ idempotentReplay: false }),
+    } as unknown as LedgerService;
+
+    const okProvider: AiProvider = {
+      providerName: 'mock',
+      generateStructuredJson: vi.fn().mockResolvedValue({
+        model: 'gemini-2.5-flash',
+        jsonText: JSON.stringify({ summary: 'Concise summary', keyPoints: ['Point 1'] }),
+        totalTokens: 42,
+      }),
+    };
+
+    const orchestrator = new AiOrchestratorService(okProvider, ledger);
+    const res = await orchestrator.runAiTool({
+      toolSlug: 'ai-text-summarizer',
+      prompt: 'Long text to summarize...',
+      workspaceId: 'ws-123',
+      idempotencyKey: 'req-12345678',
+    });
+
+    expect(res.creditCost).toBe(1);
+    expect(ledger.reserveCredits).toHaveBeenCalledTimes(1);
+    expect(ledger.settleCredits).toHaveBeenCalledTimes(1);
+    expect(ledger.releaseCredits).not.toHaveBeenCalled();
+
+    const failProvider: AiProvider = {
+      providerName: 'mock',
+      generateStructuredJson: vi.fn().mockRejectedValue(new Error('Provider timeout')),
+    };
+    const failOrchestrator = new AiOrchestratorService(failProvider, ledger);
+    await expect(
+      failOrchestrator.runAiTool({
+        toolSlug: 'ai-text-summarizer',
+        prompt: 'Long text to summarize...',
+        workspaceId: 'ws-123',
+        idempotencyKey: 'req-87654321',
+      }),
+    ).rejects.toThrow('Provider timeout');
+
+    expect(ledger.releaseCredits).toHaveBeenCalledTimes(1);
   });
 });
