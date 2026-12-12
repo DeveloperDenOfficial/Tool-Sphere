@@ -1,11 +1,20 @@
 import { LAUNCH_CATEGORIES, LAUNCH_TOOLS } from '@toolsphere/tools';
 import type { MetadataRoute } from 'next';
+import { headers } from 'next/headers';
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://toolsphere.app';
-  if (siteUrl !== 'https://toolsphere.app') {
+export const dynamic = 'force-dynamic';
+
+const CANONICAL_HOSTS = new Set(['toolsphere.app', 'www.toolsphere.app']);
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const hdrs = await headers();
+  const host = (hdrs.get('host') ?? '').split(':')[0]?.toLowerCase() ?? '';
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? '';
+
+  if (!CANONICAL_HOSTS.has(host) || siteUrl !== 'https://toolsphere.app') {
     return [];
   }
+
   const base = 'https://toolsphere.app';
   const now = new Date();
 
