@@ -6,6 +6,64 @@ import { BeforeAfterCompare } from './ImageVisualWorkspace';
 
 export type BgStudioMode = 'transparent' | 'solid' | 'blur';
 
+const MAX_INFERENCE_DIM = 1280;
+
+async function detectPreferredDevice(): Promise<'gpu' | 'cpu'> {
+  if (typeof navigator === 'undefined') return 'cpu';
+  const nav = navigator as Navigator & {
+    gpu?: { requestAdapter?: () => Promise<unknown | null> };
+  };
+  if (nav.gpu?.requestAdapter) {
+    try {
+      const adapter = await nav.gpu.requestAdapter();
+      if (adapter) return 'gpu';
+    } catch {
+      return 'cpu';
+    }
+  }
+  return 'cpu';
+}
+
+let preloadStarted = false;
+
+export function preloadBgModel(): void {
+  if (preloadStarted || typeof window === 'undefined') return;
+  preloadStarted = true;
+  void (async () => {
+    try {
+      const [{ preload }, device] = await Promise.all([
+        import('@imgly/background-removal'),
+        detectPreferredDevice(),
+      ]);
+      await preload({
+        model: 'isnet_quint8',
+        device,
+        proxyToWorker: true,
+      });
+    } catch {
+      // Non-fatal: runRemoval will load/retry when the user picks an image
+      preloadStarted = false;
+    }
+  })();
+}
+
+async function createInferenceProxy(bitmap: ImageBitmap): Promise<Blob | null> {
+  const maxDim = Math.max(bitmap.width, bitmap.height);
+  if (maxDim <= MAX_INFERENCE_DIM) return null;
+  const scale = MAX_INFERENCE_DIM / maxDim;
+  const w = Math.max(1, Math.round(bitmap.width * scale));
+  const h = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+}
+
 interface BgRemoverWorkspaceProps {
   readonly file: File;
   readonly onResultReady: (blob: Blob, filename: string, summary: string) => void;
@@ -90,28 +148,48 @@ export function BgRemoverWorkspace({ file, onResultReady, onError }: BgRemoverWo
   const runRemoval = useCallback(async () => {
     setPhase('processing');
     setProgressPct(5);
-    setProgressText('Loading client-side AI model (cached after first run)...');
+    setProgressText('Preparing fast AI engine (WebGPU / quantized IS-Net)...');
     try {
-      const { removeBackground } = await import('@imgly/background-removal');
-      const resultBlob = await removeBackground(file, {
-        model: 'isnet_fp16',
-        output: { format: 'image/png', quality: 1 },
-        progress: (key, current, total) => {
+      const [{ removeBackground }, preferredDevice, origBitmap] = await Promise.all([
+        import('@imgly/background-removal'),
+        detectPreferredDevice(),
+        createImageBitmap(file),
+      ]);
+
+      const proxyBlob = await createInferenceProxy(origBitmap);
+      const inferenceInput: Blob = proxyBlob ?? file;
+
+      const makeConfig = (device: 'gpu' | 'cpu') => ({
+        model: 'isnet_quint8' as const,
+        device,
+        proxyToWorker: true,
+        output: { format: 'image/png' as const, quality: 1 },
+        progress: (key: string, current: number, total: number) => {
           const pct = total > 0 ? Math.min(99, Math.round((current / total) * 100)) : 25;
           setProgressPct(pct);
           setProgressText(
             key.includes('fetch')
-              ? `Downloading AI weights (${pct}%)...`
-              : `Isolating subject at full resolution (${pct}%)...`,
+              ? `Downloading fast AI model (${pct}%) · cached for future runs...`
+              : `Isolating subject via ${device === 'gpu' ? 'WebGPU' : 'WASM'} (${pct}%)...`,
           );
         },
       });
 
-      const [origBitmap, cutoutBitmap] = await Promise.all([
-        createImageBitmap(file),
-        createImageBitmap(resultBlob),
-      ]);
+      let resultBlob: Blob;
+      try {
+        resultBlob = await removeBackground(inferenceInput, makeConfig(preferredDevice));
+      } catch (firstErr) {
+        if (preferredDevice === 'gpu') {
+          setProgressText('WebGPU unavailable — falling back to WASM...');
+          resultBlob = await removeBackground(inferenceInput, makeConfig('cpu'));
+        } else {
+          throw firstErr;
+        }
+      }
 
+      const cutoutBitmap = await createImageBitmap(resultBlob);
+
+      // Keep 100% original resolution for compositing & restore brush
       const origCanvas = document.createElement('canvas');
       origCanvas.width = origBitmap.width;
       origCanvas.height = origBitmap.height;
@@ -123,10 +201,23 @@ export function BgRemoverWorkspace({ file, onResultReady, onError }: BgRemoverWo
       });
       origImgRef.current = origImg;
 
+      // Apply AI alpha mask at 100% full original resolution
       const cutoutCanvas = document.createElement('canvas');
-      cutoutCanvas.width = cutoutBitmap.width;
-      cutoutCanvas.height = cutoutBitmap.height;
-      cutoutCanvas.getContext('2d')?.drawImage(cutoutBitmap, 0, 0);
+      cutoutCanvas.width = origBitmap.width;
+      cutoutCanvas.height = origBitmap.height;
+      const cutoutCtx = cutoutCanvas.getContext('2d');
+      if (cutoutCtx) {
+        if (cutoutBitmap.width === origBitmap.width && cutoutBitmap.height === origBitmap.height) {
+          cutoutCtx.drawImage(cutoutBitmap, 0, 0);
+        } else {
+          cutoutCtx.drawImage(origBitmap, 0, 0);
+          cutoutCtx.globalCompositeOperation = 'destination-in';
+          cutoutCtx.imageSmoothingEnabled = true;
+          cutoutCtx.imageSmoothingQuality = 'high';
+          cutoutCtx.drawImage(cutoutBitmap, 0, 0, origBitmap.width, origBitmap.height);
+          cutoutCtx.globalCompositeOperation = 'source-over';
+        }
+      }
       maskCanvasRef.current = cutoutCanvas;
 
       origBitmap.close();

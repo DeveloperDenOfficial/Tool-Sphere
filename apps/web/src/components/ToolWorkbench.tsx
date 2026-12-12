@@ -51,7 +51,7 @@ import {
 } from '@toolsphere/tools';
 import { Badge, Button, Notice } from '@toolsphere/ui';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BgRemoverWorkspace } from './workbench/BgRemoverWorkspace';
+import { BgRemoverWorkspace, preloadBgModel } from './workbench/BgRemoverWorkspace';
 import { CodeEditor, type CodeLanguage } from './workbench/CodeEditor';
 import { BeforeAfterCompare, InteractiveRegionSelector } from './workbench/ImageVisualWorkspace';
 import { deepCompressPdf, PdfPageSelector } from './workbench/PdfVisualWorkspace';
@@ -274,6 +274,12 @@ export function ToolWorkbench({ tool }: ToolWorkbenchProps) {
   }
 
   const isBgRemover = tool.canonicalId === 'image.remove-bg';
+
+  useEffect(() => {
+    if (isBgRemover) {
+      preloadBgModel();
+    }
+  }, [isBgRemover]);
 
   const handleBgResultReady = useCallback(
     (blob: Blob, filename: string, summary: string) => {
