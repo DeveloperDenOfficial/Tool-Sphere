@@ -126,8 +126,9 @@ export function SearchIndex({ categories, tools }: SearchIndexProps) {
         </div>
       ) : null}
 
-      {/* Approved Mobile-First Studio Deck Hero */}
+      {/* Approved Mobile-First Dynamic Auto-Animating Studio Deck */}
       <StudioDeck
+        categories={categories}
         totalTools={tools.length}
         countByCategory={countByCat}
         onExploreCategory={handleExploreCategory}

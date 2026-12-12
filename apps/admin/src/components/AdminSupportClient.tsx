@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Notice } from '@toolsphere/ui';
+import { ADMIN_MAX_PAGE_SIZE, Badge, Button, Notice, PaginationBar, usePagination } from '@toolsphere/ui';
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/adminApi';
@@ -20,6 +20,7 @@ export function AdminSupportClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [unauth, setUnauth] = useState(false);
+  const pagination = usePagination(tickets, ADMIN_MAX_PAGE_SIZE);
 
   const load = useCallback(async (status: string) => {
     setLoading(true);
@@ -83,7 +84,7 @@ export function AdminSupportClient() {
             ) : tickets.length === 0 ? (
               <tr><td colSpan={4} className="px-4 py-6 text-center text-xs text-ink-muted">No support tickets found.</td></tr>
             ) : (
-              tickets.map((t) => (
+              pagination.pageItems.map((t) => (
                 <tr key={t.id} className="border-b border-hairline last:border-none">
                   <td className="px-4 py-3">
                     <div className="font-semibold">{t.subject}</div>
@@ -108,6 +109,13 @@ export function AdminSupportClient() {
             )}
           </tbody>
         </table>
+        <PaginationBar
+          page={pagination.page}
+          pageSize={pagination.pageSize}
+          totalCount={pagination.totalCount}
+          loading={loading}
+          onPageChange={pagination.setPage}
+        />
       </div>
     </div>
   );

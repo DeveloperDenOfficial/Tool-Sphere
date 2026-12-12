@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Notice } from '@toolsphere/ui';
+import { ADMIN_MAX_PAGE_SIZE, Badge, Button, Notice, PaginationBar, usePagination } from '@toolsphere/ui';
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/adminApi';
@@ -93,6 +93,8 @@ export function AdminRegistryClient() {
     if (!q) return true;
     return t.name.toLowerCase().includes(q) || t.canonicalId.toLowerCase().includes(q);
   });
+  const toolPager = usePagination(filteredTools, ADMIN_MAX_PAGE_SIZE);
+  const catPager = usePagination(categories, ADMIN_MAX_PAGE_SIZE);
 
   return (
     <div className="space-y-4">
@@ -134,7 +136,7 @@ export function AdminRegistryClient() {
               </tr>
             </thead>
             <tbody>
-              {filteredTools.map((tool) => (
+              {toolPager.pageItems.map((tool) => (
                 <tr key={tool.id} className="border-b border-hairline last:border-none hover:bg-inset">
                   <td className="px-4 py-2.5">
                     <div className="font-semibold">{tool.name}</div>
@@ -168,6 +170,13 @@ export function AdminRegistryClient() {
               ))}
             </tbody>
           </table>
+          <PaginationBar
+            page={toolPager.page}
+            pageSize={toolPager.pageSize}
+            totalCount={toolPager.totalCount}
+            loading={loading}
+            onPageChange={toolPager.setPage}
+          />
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-hairline bg-surface">
@@ -181,7 +190,7 @@ export function AdminRegistryClient() {
               </tr>
             </thead>
             <tbody>
-              {categories.map((cat) => (
+              {catPager.pageItems.map((cat) => (
                 <tr key={cat.id} className="border-b border-hairline last:border-none">
                   <td className="px-4 py-2.5">
                     <div className="font-semibold">{cat.name}</div>
@@ -207,6 +216,13 @@ export function AdminRegistryClient() {
               ))}
             </tbody>
           </table>
+          <PaginationBar
+            page={catPager.page}
+            pageSize={catPager.pageSize}
+            totalCount={catPager.totalCount}
+            loading={loading}
+            onPageChange={catPager.setPage}
+          />
         </div>
       )}
     </div>

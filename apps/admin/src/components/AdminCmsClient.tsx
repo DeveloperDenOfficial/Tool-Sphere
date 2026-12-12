@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Notice } from '@toolsphere/ui';
+import { ADMIN_MAX_PAGE_SIZE, Badge, Button, Notice, PaginationBar, usePagination } from '@toolsphere/ui';
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/adminApi';
@@ -34,6 +34,8 @@ export function AdminCmsClient() {
   const [fromPath, setFromPath] = useState('');
   const [toPath, setToPath] = useState('');
   const [statusCode, setStatusCode] = useState<'301' | '302'>('301');
+  const pagePager = usePagination(pages, ADMIN_MAX_PAGE_SIZE);
+  const redirectPager = usePagination(redirects, ADMIN_MAX_PAGE_SIZE);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -165,7 +167,7 @@ export function AdminCmsClient() {
               ) : pages.length === 0 ? (
                 <tr><td colSpan={4} className="px-4 py-5 text-center text-xs text-ink-muted">No CMS pages yet.</td></tr>
               ) : (
-                pages.map((p) => (
+                pagePager.pageItems.map((p) => (
                   <tr key={p.id} className="border-b border-hairline last:border-none">
                     <td className="px-4 py-2.5 font-mono text-xs">/{p.slug}</td>
                     <td className="px-4 py-2.5 font-medium">{p.title}</td>
@@ -183,6 +185,13 @@ export function AdminCmsClient() {
               )}
             </tbody>
           </table>
+          <PaginationBar
+            page={pagePager.page}
+            pageSize={pagePager.pageSize}
+            totalCount={pagePager.totalCount}
+            loading={loading}
+            onPageChange={pagePager.setPage}
+          />
         </div>
       </section>
 
@@ -226,7 +235,7 @@ export function AdminCmsClient() {
               {redirects.length === 0 ? (
                 <tr><td colSpan={4} className="px-4 py-5 text-center text-xs text-ink-muted">No redirects configured.</td></tr>
               ) : (
-                redirects.map((r) => (
+                redirectPager.pageItems.map((r) => (
                   <tr key={r.id} className="border-b border-hairline last:border-none">
                     <td className="px-4 py-2.5 font-mono text-xs">{r.fromPath}</td>
                     <td className="px-4 py-2.5 font-mono text-xs">{r.toPath}</td>
@@ -237,6 +246,13 @@ export function AdminCmsClient() {
               )}
             </tbody>
           </table>
+          <PaginationBar
+            page={redirectPager.page}
+            pageSize={redirectPager.pageSize}
+            totalCount={redirectPager.totalCount}
+            loading={loading}
+            onPageChange={redirectPager.setPage}
+          />
         </div>
       </section>
     </div>

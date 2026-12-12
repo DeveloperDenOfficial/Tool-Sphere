@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Notice } from '@toolsphere/ui';
+import { ADMIN_MAX_PAGE_SIZE, Badge, Button, Notice, PaginationBar, usePagination } from '@toolsphere/ui';
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 
@@ -25,6 +25,7 @@ export function AdminAuditClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [unauth, setUnauth] = useState(false);
+  const pagination = usePagination(logs, ADMIN_MAX_PAGE_SIZE);
 
   const loadLogs = useCallback(async () => {
     setLoading(true);
@@ -103,7 +104,7 @@ export function AdminAuditClient() {
                 </td>
               </tr>
             ) : (
-              logs.map((row) => (
+              pagination.pageItems.map((row) => (
                 <tr key={row.id} className="border-b border-hairline last:border-none">
                   <td className="px-4 py-2.5 font-mono text-xs text-ink-muted">
                     {new Date(row.createdAt).toLocaleString()}
@@ -121,6 +122,13 @@ export function AdminAuditClient() {
             )}
           </tbody>
         </table>
+        <PaginationBar
+          page={pagination.page}
+          pageSize={pagination.pageSize}
+          totalCount={pagination.totalCount}
+          loading={loading}
+          onPageChange={pagination.setPage}
+        />
       </div>
     </div>
   );

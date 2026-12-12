@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Notice } from '@toolsphere/ui';
+import { ADMIN_MAX_PAGE_SIZE, Badge, Button, Notice, PaginationBar, usePagination } from '@toolsphere/ui';
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/adminApi';
@@ -27,6 +27,7 @@ export function AdminUsersClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [unauth, setUnauth] = useState(false);
+  const pagination = usePagination(users, ADMIN_MAX_PAGE_SIZE);
 
   const load = useCallback(async (searchTerm = '') => {
     setLoading(true);
@@ -134,7 +135,7 @@ export function AdminUsersClient() {
                 </td>
               </tr>
             ) : (
-              users.map((u) => (
+              pagination.pageItems.map((u) => (
                 <tr key={u.id} className="border-b border-hairline last:border-none">
                   <td className="px-4 py-2.5">
                     <div className="font-semibold">{u.displayName}</div>
@@ -167,6 +168,13 @@ export function AdminUsersClient() {
             )}
           </tbody>
         </table>
+        <PaginationBar
+          page={pagination.page}
+          pageSize={pagination.pageSize}
+          totalCount={pagination.totalCount}
+          loading={loading}
+          onPageChange={pagination.setPage}
+        />
       </div>
     </div>
   );

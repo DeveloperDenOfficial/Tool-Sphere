@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/adminApi';
+import { AdminCommandPalette } from './AdminCommandPalette';
+import { AdminShortcutsModal } from './AdminShortcutsModal';
 
 interface AdminSessionUser {
   readonly userId: string;
@@ -144,6 +146,8 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
   const [adminUser, setAdminUser] = useState<AdminSessionUser | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const isLoginRoute = pathname === '/login';
 
@@ -168,7 +172,21 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDrawerOpen(false);
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      } else if (
+        e.key === '?' &&
+        document.activeElement?.tagName !== 'INPUT' &&
+        document.activeElement?.tagName !== 'TEXTAREA'
+      ) {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setDrawerOpen(false);
+        setCmdOpen(false);
+        setShortcutsOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -353,29 +371,47 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5">
-              <Badge tone="teal" className="hidden font-mono text-[10px] sm:inline-flex">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCmdOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-hairline bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-[#2563EB] hover:text-ink-primary"
+                aria-label="Open command palette"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+                <span className="hidden sm:inline">Search</span>
+                <kbd className="hidden rounded border border-hairline bg-inset px-1 font-mono text-[10px] sm:inline">⌘K</kbd>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(true)}
+                title="Keyboard shortcuts (?)"
+                aria-label="Keyboard shortcuts"
+                className="hidden h-8 w-8 cursor-pointer place-items-center rounded-lg border border-hairline bg-canvas font-mono text-xs font-bold text-ink-muted transition-colors hover:border-[#2563EB] hover:text-ink-primary md:grid"
+              >
+                ?
+              </button>
+              <Badge tone="teal" className="hidden font-mono text-[10px] xl:inline-flex">
                 RBAC + AUDIT LIVE
               </Badge>
-              {adminUser ? (
-                <Link
-                  href="/audit"
-                  className="hidden rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:text-ink-primary md:inline-flex"
-                >
-                  Security Logs
-                </Link>
-              ) : (
+              {!adminUser ? (
                 <Link href="/login">
                   <Button size="sm" variant="primary">
                     Sign In
                   </Button>
                 </Link>
-              )}
+              ) : null}
             </div>
           </header>
 
           <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-6 md:py-8">{children}</main>
         </div>
+
+        <AdminCommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
+        <AdminShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       </div>
     </ThemeProvider>
   );
