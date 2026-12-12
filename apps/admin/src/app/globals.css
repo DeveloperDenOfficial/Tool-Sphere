@@ -8,6 +8,14 @@
   --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Map GCS Admin module tokens to Tool Sphere design tokens (light + dark aware) */
+  --border: var(--ts-border-hairline);
+  --bg-surface: var(--ts-bg-surface);
+  --bg-subtle: var(--ts-bg-inset);
+  --fg: var(--ts-ink-primary);
+  --fg-muted: var(--ts-ink-muted);
+  --primary: var(--ts-accent-signal);
 }
 
 @layer base {
