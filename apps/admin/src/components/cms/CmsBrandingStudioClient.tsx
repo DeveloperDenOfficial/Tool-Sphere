@@ -147,27 +147,54 @@ export function CmsBrandingStudioClient() {
   ) => {
     setUploadingSlot(slot);
     try {
-      const presigned = await adminFetch<{ uploadUrl: string; publicUrl: string }>(
-        '/admin/cms/site-branding/upload-url',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            slot,
-            contentType: file.type || 'image/png',
-            sizeBytes: file.size,
-          }),
-        },
-      );
-      const putRes = await fetch(presigned.uploadUrl, {
-        method: 'PUT',
-        headers: { 'Content-Type': file.type || 'image/png' },
-        body: file,
+      const presigned = await adminFetch<{
+        provider?: 'CLOUDINARY' | 'S3_R2';
+        uploadUrl: string;
+        publicUrl: string;
+        fields?: Record<string, string>;
+      }>('/admin/cms/site-branding/upload-url', {
+        method: 'POST',
+        body: JSON.stringify({
+          slot,
+          contentType: file.type || 'image/png',
+          sizeBytes: file.size,
+        }),
       });
-      if (!putRes.ok) {
-        throw new Error(`Upload to R2 failed (${putRes.status}).`);
+
+      let finalUrl = presigned.publicUrl;
+      if (presigned.provider === 'CLOUDINARY' && presigned.fields) {
+        const fd = new FormData();
+        for (const [k, v] of Object.entries(presigned.fields)) {
+          fd.append(k, v);
+        }
+        fd.append('file', file);
+        const upRes = await fetch(presigned.uploadUrl, {
+          method: 'POST',
+          body: fd,
+        });
+        if (!upRes.ok) {
+          const errText = await upRes.text().catch(() => '');
+          throw new Error(`Cloudinary upload failed (${upRes.status}). ${errText.slice(0, 140)}`);
+        }
+        const upJson = (await upRes.json()) as { secure_url?: string };
+        if (!upJson.secure_url) {
+          throw new Error('Cloudinary did not return a secure_url.');
+        }
+        finalUrl = upJson.secure_url;
+        onUploaded(finalUrl);
+        pushAdminToast('success', 'Asset uploaded to Cloudinary — save draft or publish to apply.');
+      } else {
+        const putRes = await fetch(presigned.uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': file.type || 'image/png' },
+          body: file,
+        });
+        if (!putRes.ok) {
+          throw new Error(`Upload to R2 failed (${putRes.status}).`);
+        }
+        onUploaded(finalUrl);
+        pushAdminToast('success', 'Asset uploaded to R2 — save draft or publish to apply.');
       }
-      onUploaded(presigned.publicUrl);
-      pushAdminToast('success', 'Asset uploaded to R2 — save draft or publish to apply.');
     } catch (e) {
       pushAdminToast('error', e instanceof Error ? e.message : 'Asset upload failed');
     } finally {
@@ -335,7 +362,7 @@ export function CmsBrandingStudioClient() {
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-[var(--fg-muted)]">Logo URL (Light Mode)</span>
                 <label className="cursor-pointer font-semibold text-[var(--primary)] hover:underline">
-                  {uploadingSlot === 'logoLight' ? 'Uploading…' : 'Upload to R2'}
+                  {uploadingSlot === 'logoLight' ? 'Uploading…' : 'Upload Asset'}
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp,image/svg+xml"
@@ -359,7 +386,7 @@ export function CmsBrandingStudioClient() {
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-[var(--fg-muted)]">Logo URL (Dark Mode)</span>
                 <label className="cursor-pointer font-semibold text-[var(--primary)] hover:underline">
-                  {uploadingSlot === 'logoDark' ? 'Uploading…' : 'Upload to R2'}
+                  {uploadingSlot === 'logoDark' ? 'Uploading…' : 'Upload Asset'}
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp,image/svg+xml"
@@ -383,7 +410,7 @@ export function CmsBrandingStudioClient() {
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-[var(--fg-muted)]">Favicon URL</span>
                 <label className="cursor-pointer font-semibold text-[var(--primary)] hover:underline">
-                  {uploadingSlot === 'favicon' ? 'Uploading…' : 'Upload to R2'}
+                  {uploadingSlot === 'favicon' ? 'Uploading…' : 'Upload Asset'}
                   <input
                     type="file"
                     accept="image/png,image/x-icon,image/svg+xml,image/webp"
@@ -407,7 +434,7 @@ export function CmsBrandingStudioClient() {
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-[var(--fg-muted)]">OpenGraph Banner URL</span>
                 <label className="cursor-pointer font-semibold text-[var(--primary)] hover:underline">
-                  {uploadingSlot === 'ogBanner' ? 'Uploading…' : 'Upload to R2'}
+                  {uploadingSlot === 'ogBanner' ? 'Uploading…' : 'Upload Asset'}
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp"

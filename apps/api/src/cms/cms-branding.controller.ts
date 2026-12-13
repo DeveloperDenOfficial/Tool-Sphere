@@ -19,6 +19,7 @@ import {
   RequirePermissions,
   RequireRoles,
 } from '../identity/auth.guard.js';
+import { CloudinaryStorageService } from '../storage/cloudinary-storage.service.js';
 import { StorageProvider } from '../storage/storage.provider.js';
 import { CmsBrandingService, SiteBrandingInputSchema } from './cms-branding.service.js';
 
@@ -67,6 +68,7 @@ export class CmsBrandingAdminController {
   constructor(
     private readonly branding: CmsBrandingService,
     @Optional() private readonly storage?: StorageProvider,
+    @Optional() private readonly cloudinary?: CloudinaryStorageService,
   ) {}
 
   @Get()
@@ -89,6 +91,32 @@ export class CmsBrandingAdminController {
         'Unsupported image type. Allowed: PNG, JPEG, WebP, SVG, ICO.',
       );
     }
+    const key = `branding/${parsed.data.slot}-${randomUUID()}.${ext}`;
+
+    // Route dynamically to Cloudinary when selected in FILE_STORAGE_POLICY
+    if (this.cloudinary) {
+      const policy = await this.cloudinary.getActiveTarget();
+      if (policy.target === 'CLOUDINARY') {
+        try {
+          const signed = await this.cloudinary.createSignedUpload({
+            key,
+            resourceType: 'image',
+          });
+          return {
+            provider: 'CLOUDINARY' as const,
+            uploadUrl: signed.uploadUrl,
+            fields: signed.fields,
+            key: signed.publicId,
+            publicUrl: '',
+          };
+        } catch (err) {
+          throw new ServiceUnavailableException(
+            err instanceof Error ? err.message : 'Cloudinary signed upload failed.',
+          );
+        }
+      }
+    }
+
     if (!this.storage) {
       throw new ServiceUnavailableException('Storage provider is not available.');
     }
@@ -99,10 +127,9 @@ export class CmsBrandingAdminController {
     ).replace(/\/$/, '');
     if (!publicBase) {
       throw new ServiceUnavailableException(
-        'R2_PUBLIC_URL is not configured. Set R2_PUBLIC_URL on the API service to enable direct branding uploads.',
+        'R2_PUBLIC_URL is not configured. Set R2_PUBLIC_URL on the API service, or switch Storage Target to Cloudinary.',
       );
     }
-    const key = `branding/${parsed.data.slot}-${randomUUID()}.${ext}`;
     let uploadUrl: string;
     try {
       uploadUrl = await this.storage.createSignedUploadUrl({
@@ -117,6 +144,7 @@ export class CmsBrandingAdminController {
       );
     }
     return {
+      provider: 'S3_R2' as const,
       uploadUrl,
       publicUrl: `${publicBase}/${key}`,
       key,
