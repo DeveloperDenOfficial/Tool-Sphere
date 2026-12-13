@@ -49,6 +49,7 @@ const DEFAULT_PROVIDERS_CONFIG: TranslationProvidersConfig = {
 export class TranslationEngineService {
   private readonly logger = new Logger(TranslationEngineService.name);
   private readonly jobs = new Map<string, TranslationSyncJob>();
+  private edgeAuthCache: { token: string; expiresAt: number } | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -214,9 +215,99 @@ export class TranslationEngineService {
     return enabled;
   }
 
+  private mapEdgeLangCode(code: string): string {
+    const lc = (code || 'en').toLowerCase().trim();
+    if (lc === 'zh' || lc === 'zh-cn') return 'zh-Hans';
+    if (lc === 'zh-tw' || lc === 'zh-hk') return 'zh-Hant';
+    if (lc === 'tl' || lc === 'fil') return 'fil';
+    if (lc === 'no' || lc === 'nb') return 'nb';
+    if (lc === 'iw' || lc === 'he') return 'he';
+    return lc.split('-')[0] ?? lc;
+  }
+
+  private async getEdgeFreeToken(): Promise<string | null> {
+    if (this.edgeAuthCache && Date.now() < this.edgeAuthCache.expiresAt) {
+      return this.edgeAuthCache.token;
+    }
+    try {
+      const res = await fetch('https://edge.microsoft.com/translate/auth', {
+        signal: AbortSignal.timeout(8000),
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0',
+        },
+      });
+      if (!res.ok) return null;
+      const token = (await res.text()).trim();
+      if (!token) return null;
+      this.edgeAuthCache = { token, expiresAt: Date.now() + 6 * 60 * 1000 };
+      return token;
+    } catch {
+      return null;
+    }
+  }
+
+  private async translateBatchViaEdgePublic(
+    texts: readonly string[],
+    targetLang: string,
+    retried = false,
+  ): Promise<string[] | null> {
+    if (texts.length === 0) return [];
+    const token = await this.getEdgeFreeToken();
+    if (!token) return null;
+    const toLang = this.mapEdgeLangCode(targetLang);
+    const url = `https://api-edge.cognitive.microsofttranslator.com/translate?from=en&to=${encodeURIComponent(toLang)}&api-version=3.0&includeSentenceLength=true`;
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        signal: AbortSignal.timeout(12000),
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0',
+        },
+        body: JSON.stringify(texts.map((Text) => ({ Text }))),
+      });
+      if (res.status === 401 && !retried) {
+        this.edgeAuthCache = null;
+        return this.translateBatchViaEdgePublic(texts, targetLang, true);
+      }
+      if (!res.ok) return null;
+      const data = (await res.json()) as Array<{ translations?: Array<{ text?: string }> }>;
+      if (!Array.isArray(data) || data.length !== texts.length) return null;
+      return data.map((row) => String(row?.translations?.[0]?.text ?? '').trim());
+    } catch {
+      return null;
+    }
+  }
+
+  private async translateViaGoogleClients5(text: string, targetLang: string): Promise<string> {
+    const langCode = targetLang.toLowerCase() === 'zh' ? 'zh-CN' : targetLang;
+    const url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=${encodeURIComponent(langCode)}&q=${encodeURIComponent(text)}`;
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(9000),
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+    });
+    if (!res.ok) throw new Error(`Clients5 HTTP ${res.status}`);
+    const data = (await res.json()) as unknown;
+    if (Array.isArray(data)) {
+      const first = data[0];
+      if (typeof first === 'string' && first.trim()) return first.trim();
+      if (Array.isArray(first) && typeof first[0] === 'string' && first[0].trim()) {
+        return first[0].trim();
+      }
+    }
+    throw new Error('Clients5 returned empty translation');
+  }
+
   private async translateViaFreeGtx(text: string, targetLang: string): Promise<string> {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(text)}`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    const langCode = targetLang.toLowerCase() === 'zh' ? 'zh-CN' : targetLang;
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(langCode)}&dt=t&q=${encodeURIComponent(text)}`;
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+    });
     if (!res.ok) throw new Error(`GTX HTTP ${res.status}`);
     const data = (await res.json()) as unknown[][];
     const parts = Array.isArray(data?.[0]) ? data[0] : [];
@@ -317,11 +408,34 @@ export class TranslationEngineService {
 
     const tryProvider = async (id: TranslationProviderId): Promise<string> => {
       if (id === 'free_auto') {
+        const errs: string[] = [];
+        // 1. Microsoft Edge Public Translator (exact GCS primary free engine — immune to MyMemory 429)
+        try {
+          const edgeRes = await this.translateBatchViaEdgePublic([masked], targetLang);
+          if (edgeRes?.[0]) return edgeRes[0];
+          errs.push('Edge returned empty');
+        } catch (e) {
+          errs.push(`Edge: ${e instanceof Error ? e.message : 'failed'}`);
+        }
+        // 2. Google Clients5 (dict-chrome-ex)
+        try {
+          return await this.translateViaGoogleClients5(masked, targetLang);
+        } catch (e) {
+          errs.push(e instanceof Error ? e.message : 'Clients5 failed');
+        }
+        // 3. Google GTX
         try {
           return await this.translateViaFreeGtx(masked, targetLang);
-        } catch {
-          return await this.translateViaMyMemory(masked, targetLang);
+        } catch (e) {
+          errs.push(e instanceof Error ? e.message : 'GTX failed');
         }
+        // 4. MyMemory (last resort)
+        try {
+          return await this.translateViaMyMemory(masked, targetLang);
+        } catch (e) {
+          errs.push(e instanceof Error ? e.message : 'MyMemory failed');
+        }
+        throw new Error(`Free Auto Flow failed (${errs.join(' | ')})`);
       }
       if (id === 'gemini') {
         const key = await this.getVaultKey('GEMINI_API_KEY');
@@ -344,11 +458,13 @@ export class TranslationEngineService {
     }
 
     const cfg = await this.getProvidersConfig();
+    let freeAutoErr: unknown = null;
     if (cfg.freeAutoFlowEnabled) {
       try {
         const raw = await tryProvider('free_auto');
         return { translated: this.unmaskProtectedTokens(raw, tokens), providerUsed: 'free_auto' };
       } catch (err) {
+        freeAutoErr = err;
         this.logger.warn(
           `Free Auto Flow failed (${err instanceof Error ? err.message : String(err)}); checking fallbacks.`,
         );
@@ -368,7 +484,8 @@ export class TranslationEngineService {
       [fallbacks[i], fallbacks[j]] = [fallbacks[j]!, fallbacks[i]!];
     }
 
-    let lastErr: unknown = new Error('No translation providers are enabled or configured.');
+    let lastErr: unknown =
+      freeAutoErr ?? new Error('No translation providers are enabled or configured.');
     for (const id of fallbacks) {
       try {
         const raw = await tryProvider(id);
@@ -462,9 +579,48 @@ export class TranslationEngineService {
         for (const [k, v] of Object.entries(defaults)) existingMap.set(k, v);
         for (const e of pack.entries) existingMap.set(e.key, e.value);
 
+        const pending: Array<{ key: string; enVal: string }> = [];
         for (const [key, enVal] of Object.entries(sourceMap)) {
           const cur = existingMap.get(key);
           if (job.onlyMissing && cur && cur.trim() && cur.trim() !== enVal.trim()) continue;
+          pending.push({ key, enVal });
+        }
+
+        // Fast GCS-style batch translation via Microsoft Edge first (chunks of 25)
+        const cfg = await this.getProvidersConfig();
+        const remaining: Array<{ key: string; enVal: string }> = [];
+        if (cfg.freeAutoFlowEnabled && pending.length > 0) {
+          for (let offset = 0; offset < pending.length; offset += 25) {
+            const chunk = pending.slice(offset, offset + 25);
+            const maskedChunk = chunk.map((c) => this.maskProtectedTokens(c.enVal));
+            const batchOut = await this.translateBatchViaEdgePublic(
+              maskedChunk.map((m) => m.masked),
+              code,
+            );
+            for (let idx = 0; idx < chunk.length; idx++) {
+              const item = chunk[idx]!;
+              const raw = batchOut?.[idx];
+              if (raw && raw.trim()) {
+                const translated = this.unmaskProtectedTokens(raw.trim(), maskedChunk[idx]!.tokens);
+                if (defaults[item.key]?.trim() !== translated.trim()) {
+                  await this.prisma.translationEntry.upsert({
+                    where: { packId_key: { packId: pack.id, key: item.key } },
+                    create: { packId: pack.id, key: item.key, value: translated },
+                    update: { value: translated },
+                  });
+                }
+                job.translatedTotal++;
+              } else {
+                remaining.push(item);
+              }
+            }
+          }
+        } else {
+          remaining.push(...pending);
+        }
+
+        // Fallback single-item chain for any keys Edge did not translate
+        for (const { key, enVal } of remaining) {
           try {
             const { translated } = await this.translateSingle(enVal, code, 'auto_chain');
             if (defaults[key]?.trim() === translated.trim()) continue;
