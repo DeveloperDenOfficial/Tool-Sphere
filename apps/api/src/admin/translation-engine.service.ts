@@ -50,8 +50,80 @@ export class TranslationEngineService {
   private readonly logger = new Logger(TranslationEngineService.name);
   private readonly jobs = new Map<string, TranslationSyncJob>();
   private readonly liveCache = new Map<string, Record<string, string>>();
+  private readonly cooldownUntil = new Map<string, number>();
   private edgeAuthCache: { token: string; expiresAt: number } | null = null;
   private lastEdgeDiagnostic = '';
+
+  private isCoolingDown(name: string): boolean {
+    const until = this.cooldownUntil.get(name);
+    if (!until) return false;
+    if (Date.now() >= until) {
+      this.cooldownUntil.delete(name);
+      return false;
+    }
+    return true;
+  }
+
+  private setCooldown(name: string, statusCode: number): void {
+    if (statusCode === 404 || statusCode === 429) {
+      // Skip failing/rate-limited providers for 10 minutes
+      this.cooldownUntil.set(name, Date.now() + 10 * 60 * 1000);
+    }
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  private parseMarkerBatch(raw: string, count: number): string[] | null {
+    const out: string[] = [];
+    for (let i = 0; i < count; i++) {
+      const curMatch = new RegExp(`\\[\\[\\[\\s*${i}\\s*\\]\\]\\]`).exec(raw);
+      if (!curMatch) return null;
+      const startPos = curMatch.index + curMatch[0].length;
+      let endPos = raw.length;
+      if (i + 1 < count) {
+        const nextMatch = new RegExp(`\\[\\[\\[\\s*${i + 1}\\s*\\]\\]\\]`).exec(raw.slice(startPos));
+        if (!nextMatch) return null;
+        endPos = startPos + nextMatch.index;
+      }
+      const piece = raw.slice(startPos, endPos).trim();
+      if (!piece) return null;
+      out.push(piece);
+    }
+    return out.length === count ? out : null;
+  }
+
+  private async translateBatchViaMarkers(
+    maskedTexts: readonly string[],
+    targetLang: string,
+  ): Promise<string[] | null> {
+    if (maskedTexts.length === 0) return [];
+    const combined = maskedTexts.map((t, i) => `[[[${i}]]] ${t}`).join('\n');
+    if (!this.isCoolingDown('clients5')) {
+      try {
+        const raw = await this.translateViaGoogleClients5(combined, targetLang);
+        const parsed = this.parseMarkerBatch(raw, maskedTexts.length);
+        if (parsed) return parsed;
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : '';
+        if (msg.includes('429')) this.setCooldown('clients5', 429);
+        if (msg.includes('404')) this.setCooldown('clients5', 404);
+      }
+    }
+    if (!this.isCoolingDown('gtx')) {
+      try {
+        const raw = await this.translateViaFreeGtx(combined, targetLang);
+        const parsed = this.parseMarkerBatch(raw, maskedTexts.length);
+        if (parsed) return parsed;
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : '';
+        if (msg.includes('429')) this.setCooldown('gtx', 429);
+        if (msg.includes('404')) this.setCooldown('gtx', 404);
+      }
+    }
+    return null;
+  }
 
   constructor(
     private readonly prisma: PrismaService,
@@ -241,6 +313,7 @@ export class TranslationEngineService {
       });
       if (!res.ok) {
         this.lastEdgeDiagnostic = `Auth HTTP ${res.status}`;
+        this.setCooldown('edge', res.status);
         return null;
       }
       const token = (await res.text()).trim();
@@ -449,37 +522,66 @@ export class TranslationEngineService {
     const tryProvider = async (id: TranslationProviderId): Promise<string> => {
       if (id === 'free_auto') {
         const errs: string[] = [];
-        // 1. Microsoft Edge Public Translator (exact GCS primary free engine — immune to MyMemory 429)
-        try {
-          const edgeRes = await this.translateBatchViaEdgePublic([masked], targetLang);
-          if (edgeRes?.[0]) return edgeRes[0];
-          errs.push(`Edge: ${this.lastEdgeDiagnostic || 'empty'}`);
-        } catch (e) {
-          errs.push(`Edge: ${e instanceof Error ? e.message : 'failed'}`);
+        // 1. Microsoft Edge Public Translator (skipped if cooling down after 404/429)
+        if (!this.isCoolingDown('edge')) {
+          try {
+            const edgeRes = await this.translateBatchViaEdgePublic([masked], targetLang);
+            if (edgeRes?.[0]) return edgeRes[0];
+            errs.push(`Edge: ${this.lastEdgeDiagnostic || 'empty'}`);
+          } catch (e) {
+            errs.push(`Edge: ${e instanceof Error ? e.message : 'failed'}`);
+          }
+        } else {
+          errs.push('Edge: cooldown');
         }
         // 2. Google Clients5 (dict-chrome-ex)
-        try {
-          return await this.translateViaGoogleClients5(masked, targetLang);
-        } catch (e) {
-          errs.push(e instanceof Error ? e.message : 'Clients5 failed');
+        if (!this.isCoolingDown('clients5')) {
+          try {
+            return await this.translateViaGoogleClients5(masked, targetLang);
+          } catch (e) {
+            const msg = e instanceof Error ? e.message : 'Clients5 failed';
+            if (msg.includes('429')) this.setCooldown('clients5', 429);
+            if (msg.includes('404')) this.setCooldown('clients5', 404);
+            errs.push(msg);
+          }
+        } else {
+          errs.push('Clients5: cooldown');
         }
         // 3. Google GTX
-        try {
-          return await this.translateViaFreeGtx(masked, targetLang);
-        } catch (e) {
-          errs.push(e instanceof Error ? e.message : 'GTX failed');
+        if (!this.isCoolingDown('gtx')) {
+          try {
+            return await this.translateViaFreeGtx(masked, targetLang);
+          } catch (e) {
+            const msg = e instanceof Error ? e.message : 'GTX failed';
+            if (msg.includes('429')) this.setCooldown('gtx', 429);
+            if (msg.includes('404')) this.setCooldown('gtx', 404);
+            errs.push(msg);
+          }
+        } else {
+          errs.push('GTX: cooldown');
         }
-        // 4. Lingva public mirrors (exact GCS fallback)
-        try {
-          return await this.translateViaLingva(masked, targetLang);
-        } catch (e) {
-          errs.push(e instanceof Error ? e.message : 'Lingva failed');
+        // 4. Lingva public mirrors
+        if (!this.isCoolingDown('lingva')) {
+          try {
+            return await this.translateViaLingva(masked, targetLang);
+          } catch (e) {
+            this.setCooldown('lingva', 429);
+            errs.push(e instanceof Error ? e.message : 'Lingva failed');
+          }
+        } else {
+          errs.push('Lingva: cooldown');
         }
         // 5. MyMemory with &de= contact email (10x higher quota)
-        try {
-          return await this.translateViaMyMemory(masked, targetLang);
-        } catch (e) {
-          errs.push(e instanceof Error ? e.message : 'MyMemory failed');
+        if (!this.isCoolingDown('mymemory')) {
+          try {
+            return await this.translateViaMyMemory(masked, targetLang);
+          } catch (e) {
+            const msg = e instanceof Error ? e.message : 'MyMemory failed';
+            if (msg.includes('429')) this.setCooldown('mymemory', 429);
+            errs.push(msg);
+          }
+        } else {
+          errs.push('MyMemory: cooldown');
         }
         throw new Error(`Free Auto Flow failed (${errs.join(' | ')})`);
       }
@@ -620,15 +722,19 @@ export class TranslationEngineService {
       let dirty = false;
       const remaining: string[] = [];
 
-      // Try Edge native batch first (single fast request for up to 80 items)
+      // Try Edge native batch, then marker-batched Clients5/GTX (chunks of 25, throttled 600ms)
       if (cfg.freeAutoFlowEnabled) {
         for (let offset = 0; offset < missing.length; offset += 25) {
           const chunk = missing.slice(offset, offset + 25);
           const maskedChunk = chunk.map((t) => this.maskProtectedTokens(t));
-          const batchOut = await this.translateBatchViaEdgePublic(
-            maskedChunk.map((m) => m.masked),
-            code,
-          );
+          const maskedList = maskedChunk.map((m) => m.masked);
+          let batchOut: string[] | null = null;
+          if (!this.isCoolingDown('edge')) {
+            batchOut = await this.translateBatchViaEdgePublic(maskedList, code);
+          }
+          if (!batchOut || !batchOut.some((v) => v && v.trim())) {
+            batchOut = await this.translateBatchViaMarkers(maskedList, code);
+          }
           for (let i = 0; i < chunk.length; i++) {
             const orig = chunk[i]!;
             const raw = batchOut?.[i];
@@ -641,6 +747,7 @@ export class TranslationEngineService {
               remaining.push(orig);
             }
           }
+          if (offset + 25 < missing.length) await this.sleep(600);
         }
       } else {
         remaining.push(...missing);
