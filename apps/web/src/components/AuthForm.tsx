@@ -3,6 +3,7 @@
 import { Button, Notice, TurnstileWidget } from '@toolsphere/ui';
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
+import { useI18n } from './SiteShell';
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ??
@@ -15,6 +16,7 @@ export function AuthForm({ initialDisplayName }: { readonly initialDisplayName: 
   const [wbName, setWbName] = useState<string | null>(initialDisplayName);
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
+  const { t } = useI18n();
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null);
@@ -108,14 +110,14 @@ export function AuthForm({ initialDisplayName }: { readonly initialDisplayName: 
             variant={mode === 'login' ? 'primary' : 'ghost'}
             onClick={() => setMode('login')}
           >
-            Sign In
+            {t('nav.signIn', 'Sign In')}
           </Button>
           <Button
             size="sm"
             variant={mode === 'register' ? 'primary' : 'ghost'}
             onClick={() => setMode('register')}
           >
-            Create Account
+            {t('auth.register', 'Create Account')}
           </Button>
         </div>
 
@@ -141,7 +143,7 @@ export function AuthForm({ initialDisplayName }: { readonly initialDisplayName: 
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="auth-email">
-              Email address
+              {t('auth.email', 'Email address')}
             </label>
             <input
               id="auth-email"
@@ -156,7 +158,7 @@ export function AuthForm({ initialDisplayName }: { readonly initialDisplayName: 
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="auth-password">
-              Password
+              {t('auth.password', 'Password')}
             </label>
             <input
               id="auth-password"

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useI18n } from './SiteShell';
 
 interface HowItWorksProps {
   readonly totalTools: number;
@@ -106,6 +107,7 @@ export function HowItWorksSection({ totalTools, browserCount, categoriesCount }:
   }, [openStat]);
 
   const current = steps[active] ?? steps[0];
+  const { t } = useI18n();
 
   return (
     <section aria-label="How Tool Sphere works" className="space-y-4">
@@ -118,7 +120,7 @@ export function HowItWorksSection({ totalTools, browserCount, categoriesCount }:
       >
         <div className="space-y-1.5">
           <div className="mb-3 font-mono text-[11px] font-bold uppercase tracking-widest text-[#4F46E5] dark:text-[#818CF8]">
-            How Tool Sphere works
+            {t('home.howItWorks.title', 'How Tool Sphere works')}
           </div>
 
           {steps.map((step, i) => {

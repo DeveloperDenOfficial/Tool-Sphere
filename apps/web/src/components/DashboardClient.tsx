@@ -3,6 +3,7 @@
 import { Badge, Button, Notice } from '@toolsphere/ui';
 import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
+import { useI18n } from './SiteShell';
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ??
@@ -74,6 +75,7 @@ export function DashboardClient() {
   const [executions, setExecutions] = useState<ExecutionItem[]>([]);
   const [savedItems, setSavedItems] = useState<SavedItemRow[]>([]);
   const [workspaces, setWorkspaces] = useState<WorkspaceRow[]>([]);
+  const { t } = useI18n();
   const [apiKeys, setApiKeys] = useState<ApiKeyRow[]>([]);
   const [entitlement, setEntitlement] = useState<EntitlementSnapshot | null>(null);
   const [tickets, setTickets] = useState<SupportTicketRow[]>([]);
@@ -159,7 +161,7 @@ export function DashboardClient() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-hairline pb-3">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight">Workspace</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight">{t('dashboard.title', 'Workspace')}</h1>
           <p className="mt-1 text-sm text-ink-muted">
             {user ? `${user.displayName} (${user.email})` : 'Free Plan · 25 MB PDF / 15 MB Image caps'}
           </p>
