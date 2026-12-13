@@ -139,6 +139,7 @@ export const DEFAULT_SEO_CONFIG: SeoConfig = {
 
 export const VAULT_KEY_DEFS = [
   { key: 'GEMINI_API_KEY', group: 'AI Providers', label: 'Gemini API Key', envFallback: true },
+  { key: 'RAPIDROUTER_API_KEY', group: 'Translation Engine', label: 'RapidRouter API Key (gemma-4-31b-it:free)', envFallback: true },
   { key: 'DEEPL_API_KEY', group: 'Translation Engine', label: 'DeepL API Key (Free / Pro)', envFallback: true },
   { key: 'GOOGLE_TRANSLATE_API_KEY', group: 'Translation Engine', label: 'Google Cloud Translation API Key', envFallback: true },
   { key: 'PADDLE_API_KEY', group: 'Billing (Paddle)', label: 'Paddle API Key', envFallback: true },

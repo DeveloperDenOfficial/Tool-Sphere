@@ -50,13 +50,14 @@ const UpsertEntrySchema = z.object({
 
 const UpdateProvidersSchema = z.object({
   freeAutoFlowEnabled: z.boolean().optional(),
+  rapidRouterEnabled: z.boolean().optional(),
   geminiEnabled: z.boolean().optional(),
   deeplEnabled: z.boolean().optional(),
   googleCloudEnabled: z.boolean().optional(),
 });
 
 const TestProviderSchema = z.object({
-  provider: z.enum(['auto_chain', 'free_auto', 'gemini', 'deepl', 'google_cloud']),
+  provider: z.enum(['auto_chain', 'free_auto', 'rapidrouter', 'gemini', 'deepl', 'google_cloud']),
 });
 
 const DailySyncSchema = z.object({ enabled: z.boolean() });

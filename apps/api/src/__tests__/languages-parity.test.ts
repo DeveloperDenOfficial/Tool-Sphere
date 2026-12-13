@@ -64,7 +64,7 @@ describe('Languages & Translations GCS 1:1 parity', () => {
     const engine = new TranslationEngineService(prisma as never, settings as never);
     const status = await engine.getProvidersStatus();
 
-    expect(status.providers).toHaveLength(4);
+    expect(status.providers).toHaveLength(5);
     const free = status.providers.find((p) => p.id === 'free_auto')!;
     const gemini = status.providers.find((p) => p.id === 'gemini')!;
     const deepl = status.providers.find((p) => p.id === 'deepl')!;

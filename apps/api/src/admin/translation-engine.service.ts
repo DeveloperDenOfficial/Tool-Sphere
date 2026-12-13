@@ -10,12 +10,14 @@ import {
 
 export type TranslationProviderId =
   | 'free_auto'
+  | 'rapidrouter'
   | 'gemini'
   | 'deepl'
   | 'google_cloud';
 
 export interface TranslationProvidersConfig {
   freeAutoFlowEnabled: boolean;
+  rapidRouterEnabled: boolean;
   geminiEnabled: boolean;
   deeplEnabled: boolean;
   googleCloudEnabled: boolean;
@@ -40,6 +42,7 @@ export const I18N_DAILY_SYNC_KEY = 'I18N_DAILY_SYNC_ENABLED';
 
 const DEFAULT_PROVIDERS_CONFIG: TranslationProvidersConfig = {
   freeAutoFlowEnabled: true,
+  rapidRouterEnabled: true,
   geminiEnabled: false,
   deeplEnabled: false,
   googleCloudEnabled: false,
@@ -168,6 +171,7 @@ export class TranslationEngineService {
       const parsed = JSON.parse(row.value) as Partial<TranslationProvidersConfig>;
       return {
         freeAutoFlowEnabled: parsed.freeAutoFlowEnabled !== false,
+        rapidRouterEnabled: parsed.rapidRouterEnabled !== false,
         geminiEnabled: Boolean(parsed.geminiEnabled),
         deeplEnabled: Boolean(parsed.deeplEnabled),
         googleCloudEnabled: Boolean(parsed.googleCloudEnabled),
@@ -180,6 +184,7 @@ export class TranslationEngineService {
   async updateProvidersConfig(
     patch: {
       freeAutoFlowEnabled?: boolean | undefined;
+      rapidRouterEnabled?: boolean | undefined;
       geminiEnabled?: boolean | undefined;
       deeplEnabled?: boolean | undefined;
       googleCloudEnabled?: boolean | undefined;
@@ -189,6 +194,7 @@ export class TranslationEngineService {
     const current = await this.getProvidersConfig();
     const next: TranslationProvidersConfig = {
       freeAutoFlowEnabled: patch.freeAutoFlowEnabled ?? current.freeAutoFlowEnabled,
+      rapidRouterEnabled: patch.rapidRouterEnabled ?? current.rapidRouterEnabled,
       geminiEnabled: patch.geminiEnabled ?? current.geminiEnabled,
       deeplEnabled: patch.deeplEnabled ?? current.deeplEnabled,
       googleCloudEnabled: patch.googleCloudEnabled ?? current.googleCloudEnabled,
@@ -213,8 +219,9 @@ export class TranslationEngineService {
   }
 
   async getProvidersStatus() {
-    const [cfg, geminiKey, deeplKey, googleKey] = await Promise.all([
+    const [cfg, rapidKey, geminiKey, deeplKey, googleKey] = await Promise.all([
       this.getProvidersConfig(),
+      this.getVaultKey('RAPIDROUTER_API_KEY'),
       this.getVaultKey('GEMINI_API_KEY'),
       this.getVaultKey('DEEPL_API_KEY'),
       this.getVaultKey('GOOGLE_TRANSLATE_API_KEY'),
@@ -232,6 +239,14 @@ export class TranslationEngineService {
           enabled: cfg.freeAutoFlowEnabled,
           hasKey: true,
           activeForRouting: cfg.freeAutoFlowEnabled,
+        },
+        {
+          id: 'rapidrouter' as TranslationProviderId,
+          name: 'RapidRouter (gemma-4-31b-it:free)',
+          vaultKeyName: 'RAPIDROUTER_API_KEY',
+          enabled: cfg.rapidRouterEnabled,
+          hasKey: Boolean(rapidKey),
+          activeForRouting: cfg.rapidRouterEnabled && Boolean(rapidKey),
         },
         {
           id: 'gemini' as TranslationProviderId,
@@ -442,6 +457,73 @@ export class TranslationEngineService {
     return out;
   }
 
+  private stripJsonFences(raw: string): string {
+    return raw
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+  }
+
+  private async translateBatchViaRapidRouter(
+    maskedMap: Record<string, string>,
+    targetLang: string,
+    apiKey: string,
+  ): Promise<Record<string, string>> {
+    const res = await fetch('https://rapidrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      signal: AbortSignal.timeout(20000),
+      body: JSON.stringify({
+        model: 'google/gemma-4-31b-it:free',
+        temperature: 0.1,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are a professional UI translator. Translate every JSON string value from English into the requested target language code. Keep all JSON keys unchanged. Preserve any __TS0__, __TS1__ placeholders verbatim. Return ONLY a valid JSON object with no explanation.',
+          },
+          {
+            role: 'user',
+            content: `Target language: ${targetLang}\nJSON:\n${JSON.stringify(maskedMap)}`,
+          },
+        ],
+      }),
+    });
+    if (!res.ok) {
+      if (res.status === 429 || res.status === 404) this.setCooldown('rapidrouter', res.status);
+      throw new Error(`RapidRouter HTTP ${res.status}`);
+    }
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const rawContent = data?.choices?.[0]?.message?.content?.trim();
+    if (!rawContent) throw new Error('RapidRouter returned empty response');
+    const cleaned = this.stripJsonFences(rawContent);
+    const parsed = JSON.parse(cleaned) as Record<string, unknown>;
+    const out: Record<string, string> = {};
+    for (const key of Object.keys(maskedMap)) {
+      if (typeof parsed[key] === 'string' && parsed[key]!.trim()) {
+        out[key] = parsed[key]!.trim();
+      }
+    }
+    return out;
+  }
+
+  private async translateViaRapidRouter(
+    text: string,
+    targetLang: string,
+    apiKey: string,
+  ): Promise<string> {
+    const map = await this.translateBatchViaRapidRouter({ t: text }, targetLang, apiKey);
+    const out = map.t?.trim();
+    if (!out) throw new Error('RapidRouter returned empty translation');
+    return out;
+  }
+
   private async translateViaGemini(text: string, targetLang: string, apiKey: string): Promise<string> {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
     const res = await fetch(url, {
@@ -585,6 +667,11 @@ export class TranslationEngineService {
         }
         throw new Error(`Free Auto Flow failed (${errs.join(' | ')})`);
       }
+      if (id === 'rapidrouter') {
+        const key = await this.getVaultKey('RAPIDROUTER_API_KEY');
+        if (!key) throw new Error('RAPIDROUTER_API_KEY is not configured in Vault');
+        return await this.translateViaRapidRouter(masked, targetLang, key);
+      }
       if (id === 'gemini') {
         const key = await this.getVaultKey('GEMINI_API_KEY');
         if (!key) throw new Error('GEMINI_API_KEY is not configured in Vault');
@@ -620,6 +707,9 @@ export class TranslationEngineService {
     }
 
     const fallbacks: TranslationProviderId[] = [];
+    if (cfg.rapidRouterEnabled && !this.isCoolingDown('rapidrouter') && (await this.getVaultKey('RAPIDROUTER_API_KEY'))) {
+      fallbacks.push('rapidrouter');
+    }
     if (cfg.geminiEnabled && (await this.getVaultKey('GEMINI_API_KEY'))) fallbacks.push('gemini');
     if (cfg.deeplEnabled && (await this.getVaultKey('DEEPL_API_KEY'))) fallbacks.push('deepl');
     if (cfg.googleCloudEnabled && (await this.getVaultKey('GOOGLE_TRANSLATE_API_KEY'))) {

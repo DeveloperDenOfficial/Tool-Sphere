@@ -26,7 +26,7 @@ interface WorldLanguageDef {
 }
 
 interface TranslationProviderItem {
-  id: 'free_auto' | 'gemini' | 'deepl' | 'google_cloud';
+  id: 'free_auto' | 'rapidrouter' | 'gemini' | 'deepl' | 'google_cloud';
   name: string;
   vaultKeyName: string | null;
   enabled: boolean;
@@ -297,6 +297,7 @@ export function AdminLanguagesClient() {
     setTestResultMsg(null);
     const payload: Record<string, boolean> = {};
     if (id === 'free_auto') payload.freeAutoFlowEnabled = nextEnabled;
+    if (id === 'rapidrouter') payload.rapidRouterEnabled = nextEnabled;
     if (id === 'gemini') payload.geminiEnabled = nextEnabled;
     if (id === 'deepl') payload.deeplEnabled = nextEnabled;
     if (id === 'google_cloud') payload.googleCloudEnabled = nextEnabled;
@@ -709,7 +710,7 @@ export function AdminLanguagesClient() {
           </div>
         ) : null}
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {providers.map((p) => (
             <div
               key={p.id}
