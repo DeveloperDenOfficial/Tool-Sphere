@@ -7,10 +7,15 @@ export function assertImageWithinLimits(params: {
   readonly width: number;
   readonly height: number;
   readonly tier: 'GUEST' | 'FREE' | 'PRO';
+  readonly maxBytesOverride?: number | undefined;
 }): void {
   const limits = PLAN_FILE_LIMITS[params.tier];
-  if (params.byteLength > limits.imageMaxBytes) {
-    throw new Error(`Image exceeds ${Math.round(limits.imageMaxBytes / (1024 * 1024))} MB limit.`);
+  const maxBytes =
+    typeof params.maxBytesOverride === 'number' && params.maxBytesOverride > 0
+      ? params.maxBytesOverride
+      : limits.imageMaxBytes;
+  if (params.byteLength > maxBytes) {
+    throw new Error(`Image exceeds ${Math.round(maxBytes / (1024 * 1024))} MB limit.`);
   }
   const mp = (params.width * params.height) / 1_000_000;
   if (mp > limits.imageMaxMegapixels) {

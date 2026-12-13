@@ -167,6 +167,15 @@ describe('PDF & Image tools', () => {
       rotateDegrees: '90',
     });
     expect(rotated.pageCount).toBe(2);
+
+    const largeDoc = await PDFDocument.create();
+    for (let i = 0; i < 120; i++) largeDoc.addPage([100, 100]);
+    const largePdf = await largeDoc.save();
+    const rotatedAll = await rotateReorderPdfTool.run({
+      file: largePdf,
+      rotateDegrees: '90',
+    });
+    expect(rotatedAll.pageCount).toBe(120);
   });
 
   it('enforces Free vs Pro image byte and megapixel limits', () => {
@@ -176,6 +185,24 @@ describe('PDF & Image tools', () => {
     expect(() =>
       assertImageWithinLimits({ byteLength: 20 * 1024 * 1024, width: 1000, height: 1000, tier: 'PRO' }),
     ).not.toThrow();
+    expect(() =>
+      assertImageWithinLimits({
+        byteLength: 20 * 1024 * 1024,
+        width: 1000,
+        height: 1000,
+        tier: 'FREE',
+        maxBytesOverride: 25 * 1024 * 1024,
+      }),
+    ).not.toThrow();
+    expect(() =>
+      assertImageWithinLimits({
+        byteLength: 12 * 1024 * 1024,
+        width: 1000,
+        height: 1000,
+        tier: 'PRO',
+        maxBytesOverride: 10 * 1024 * 1024,
+      }),
+    ).toThrow();
   });
 
   it('watermarks, numbers, and strips metadata from real PDFs', async () => {

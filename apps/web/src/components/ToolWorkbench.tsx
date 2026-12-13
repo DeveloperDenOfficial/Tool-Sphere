@@ -184,6 +184,7 @@ function formatBytes(bytes: number): string {
 interface ToolWorkbenchProps {
   readonly tool: ToolMetadata;
   readonly maxUploadMb?: number | undefined;
+  readonly planTier?: 'GUEST' | 'FREE' | 'PRO' | undefined;
 }
 
 const SAMPLE_BY_SLUG: Record<string, string> = {
@@ -223,7 +224,7 @@ const SAMPLE_BY_SLUG: Record<string, string> = {
   'utm-link-builder': JSON.stringify({ url: 'https://toolsphere.app/', source: 'newsletter', medium: 'email', campaign: 'spring_launch' }, null, 2),
 };
 
-export function ToolWorkbench({ tool, maxUploadMb }: ToolWorkbenchProps) {
+export function ToolWorkbench({ tool, maxUploadMb, planTier }: ToolWorkbenchProps) {
   useEffect(() => {
     recordRecentTool(tool.slug);
   }, [tool.slug]);
@@ -235,7 +236,14 @@ export function ToolWorkbench({ tool, maxUploadMb }: ToolWorkbenchProps) {
   if (tool.canonicalId === 'pdf.extract-delete') return <ExtractDeletePdfWorkspace />;
   if (tool.canonicalId === 'seo.keyword-density') return <KeywordDensityWorkspace />;
 
-  return <StandardToolWorkbench key={tool.slug} tool={tool} maxUploadMb={maxUploadMb} />;
+  return (
+    <StandardToolWorkbench
+      key={tool.slug}
+      tool={tool}
+      maxUploadMb={maxUploadMb}
+      planTier={planTier}
+    />
+  );
 }
 
 function replaceFileExtension(filename: string, ext: string): string {
@@ -245,7 +253,7 @@ function replaceFileExtension(filename: string, ext: string): string {
   return `${stem}.${cleanExt}`;
 }
 
-function StandardToolWorkbench({ tool, maxUploadMb }: ToolWorkbenchProps) {
+function StandardToolWorkbench({ tool, maxUploadMb, planTier }: ToolWorkbenchProps) {
   const isFileTool = tool.categorySlug === 'pdf-document' || tool.categorySlug === 'image-photography';
   const isMultiFileTool = tool.canonicalId === 'pdf.merge' || tool.canonicalId === 'pdf.images-to-pdf';
   const isAiTool = tool.executionMethod === 'AI';
@@ -277,6 +285,16 @@ function StandardToolWorkbench({ tool, maxUploadMb }: ToolWorkbenchProps) {
   const [cropY, setCropY] = useState(0);
   const [textAction, setTextAction] = useState<'encode' | 'decode'>('encode');
   const [jsonMode, setJsonMode] = useState<'format' | 'minify'>('format');
+  const [hashAlgorithm, setHashAlgorithm] = useState<'MD5' | 'SHA-1' | 'SHA-256' | 'SHA-512'>('SHA-256');
+  const [regexPattern, setRegexPattern] = useState('\\d+');
+  const [regexFlags, setRegexFlags] = useState('g');
+  const [uuidCount, setUuidCount] = useState(5);
+  const [caseTarget, setCaseTarget] = useState<'upper' | 'lower' | 'title' | 'camel' | 'snake' | 'kebab'>('kebab');
+  const [validatorKind, setValidatorKind] = useState<'robots' | 'sitemap'>('robots');
+  const [passwordLength, setPasswordLength] = useState(24);
+  const [passwordSymbols, setPasswordSymbols] = useState(true);
+  const [csvDirection, setCsvDirection] = useState<'csv-to-json' | 'json-to-csv'>('csv-to-json');
+  const [yamlDirection, setYamlDirection] = useState<'json-to-yaml' | 'yaml-to-json'>('json-to-yaml');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -301,7 +319,7 @@ function StandardToolWorkbench({ tool, maxUploadMb }: ToolWorkbenchProps) {
     if (incoming.length === 0) return;
     const oversized = incoming.find((f) => f.size > maxMb * 1024 * 1024);
     if (oversized) {
-      setErrorMsg(`"${oversized.name}" exceeds the ${maxMb} MB Free tier limit. Please choose a smaller file.`);
+      setErrorMsg(`"${oversized.name}" exceeds the ${maxMb} MB upload limit. Please choose a smaller file.`);
       setStatus('error');
       return;
     }
@@ -430,7 +448,7 @@ function StandardToolWorkbench({ tool, maxUploadMb }: ToolWorkbenchProps) {
           }
         } else if (tool.canonicalId === 'pdf.rotate-reorder') {
           const buf = new Uint8Array(await files[0]!.arrayBuffer());
-          const order = pdfPageOrder.length > 0 ? pdfPageOrder : Array.from({ length: 100 }, (_, i) => i);
+          const order = pdfPageOrder.length > 0 ? pdfPageOrder : undefined;
           const res = await rotateReorderPdfTool.run({
             file: buf,
             order,
@@ -486,7 +504,8 @@ function StandardToolWorkbench({ tool, maxUploadMb }: ToolWorkbenchProps) {
                 byteLength: files[0]!.size,
                 width: bmp.width,
                 height: bmp.height,
-                tier: 'FREE',
+                tier: planTier ?? 'FREE',
+                maxBytesOverride: maxUploadMb ? maxUploadMb * 1024 * 1024 : undefined,
               });
             } finally {
               bmp.close();
@@ -604,8 +623,8 @@ function StandardToolWorkbench({ tool, maxUploadMb }: ToolWorkbenchProps) {
           break;
         }
         case 'dev.hash-generator': {
-          const res = await hashGeneratorTool.run({ text: input, algorithm: 'SHA-256' });
-          setOutput(`SHA-256:\n${res.hex}`);
+          const res = await hashGeneratorTool.run({ text: input, algorithm: hashAlgorithm });
+          setOutput(`${hashAlgorithm}:\n${res.hex}`);
           break;
         }
         case 'dev.jwt-decoder': {
@@ -614,12 +633,13 @@ function StandardToolWorkbench({ tool, maxUploadMb }: ToolWorkbenchProps) {
           break;
         }
         case 'dev.regex-tester': {
-          const res = await regexTesterTool.run({ pattern: '\\d+', flags: 'g', text: input });
+          const res = await regexTesterTool.run({ pattern: regexPattern, flags: regexFlags, text: input });
           setOutput(JSON.stringify(res, null, 2));
           break;
         }
         case 'dev.uuid-generator': {
-          const res = await uuidGeneratorTool.run({ count: 5 });
+          const clampedCount = Math.min(100, Math.max(1, Math.round(uuidCount)));
+          const res = await uuidGeneratorTool.run({ count: clampedCount });
           setOutput(res.uuids.join('\n'));
           break;
         }
@@ -639,7 +659,7 @@ function StandardToolWorkbench({ tool, maxUploadMb }: ToolWorkbenchProps) {
           break;
         }
         case 'text.case-converter': {
-          const res = await caseConverterTool.run({ text: input, target: 'kebab' });
+          const res = await caseConverterTool.run({ text: input, target: caseTarget });
           setOutput(res.output);
           break;
         }
@@ -659,12 +679,13 @@ function StandardToolWorkbench({ tool, maxUploadMb }: ToolWorkbenchProps) {
           break;
         }
         case 'seo.robots-sitemap-validator': {
-          const res = await robotsSitemapValidatorTool.run({ kind: 'robots', content: input });
+          const res = await robotsSitemapValidatorTool.run({ kind: validatorKind, content: input });
           setOutput(JSON.stringify(res, null, 2));
           break;
         }
         case 'prod.password-generator': {
-          const res = await passwordGeneratorTool.run({ length: 24, symbols: true });
+          const clampedLen = Math.min(128, Math.max(8, Math.round(passwordLength)));
+          const res = await passwordGeneratorTool.run({ length: clampedLen, symbols: passwordSymbols });
           setOutput(res.password);
           break;
         }
@@ -676,12 +697,12 @@ function StandardToolWorkbench({ tool, maxUploadMb }: ToolWorkbenchProps) {
           break;
         }
         case 'dev.csv-json': {
-          const res = await csvJsonTool.run({ raw: input, direction: 'csv-to-json' });
+          const res = await csvJsonTool.run({ raw: input, direction: csvDirection });
           setOutput(res.output);
           break;
         }
         case 'dev.yaml-json': {
-          const res = await yamlJsonTool.run({ raw: input, direction: 'json-to-yaml' });
+          const res = await yamlJsonTool.run({ raw: input, direction: yamlDirection });
           setOutput(res.output);
           break;
         }
@@ -1283,6 +1304,157 @@ function StandardToolWorkbench({ tool, maxUploadMb }: ToolWorkbenchProps) {
                     </Button>
                     <Button size="sm" variant={jsonMode === 'minify' ? 'primary' : 'secondary'} onClick={() => setJsonMode('minify')}>
                       Minify
+                    </Button>
+                  </div>
+                ) : null}
+                {tool.canonicalId === 'dev.hash-generator' ? (
+                  <label className="block max-w-xs text-xs font-medium text-ink-muted">
+                    Hash algorithm
+                    <select
+                      value={hashAlgorithm}
+                      onChange={(e) => setHashAlgorithm(e.target.value as 'MD5' | 'SHA-1' | 'SHA-256' | 'SHA-512')}
+                      className="mt-1 w-full rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink-primary"
+                    >
+                      <option value="SHA-256">SHA-256</option>
+                      <option value="SHA-512">SHA-512</option>
+                      <option value="SHA-1">SHA-1</option>
+                      <option value="MD5">MD5</option>
+                    </select>
+                  </label>
+                ) : null}
+                {tool.canonicalId === 'dev.regex-tester' ? (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <label className="text-xs font-medium text-ink-muted sm:col-span-2">
+                      Pattern
+                      <input
+                        type="text"
+                        value={regexPattern}
+                        onChange={(e) => setRegexPattern(e.target.value)}
+                        placeholder="e.g. \\d+"
+                        className="mt-1 w-full rounded-md border border-hairline bg-surface px-2.5 py-1.5 font-mono text-xs text-ink-primary"
+                      />
+                    </label>
+                    <label className="text-xs font-medium text-ink-muted">
+                      Flags
+                      <input
+                        type="text"
+                        value={regexFlags}
+                        onChange={(e) => setRegexFlags(e.target.value)}
+                        placeholder="g, i, m"
+                        className="mt-1 w-full rounded-md border border-hairline bg-surface px-2.5 py-1.5 font-mono text-xs text-ink-primary"
+                      />
+                    </label>
+                  </div>
+                ) : null}
+                {tool.canonicalId === 'dev.uuid-generator' ? (
+                  <label className="block max-w-xs text-xs font-medium text-ink-muted">
+                    Count (1–100)
+                    <input
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={uuidCount}
+                      onChange={(e) => setUuidCount(Number(e.target.value))}
+                      className="mt-1 w-full rounded-md border border-hairline bg-surface px-2.5 py-1.5 font-mono text-xs text-ink-primary"
+                    />
+                  </label>
+                ) : null}
+                {tool.canonicalId === 'text.case-converter' ? (
+                  <label className="block max-w-xs text-xs font-medium text-ink-muted">
+                    Target case
+                    <select
+                      value={caseTarget}
+                      onChange={(e) =>
+                        setCaseTarget(
+                          e.target.value as 'upper' | 'lower' | 'title' | 'camel' | 'snake' | 'kebab',
+                        )
+                      }
+                      className="mt-1 w-full rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink-primary"
+                    >
+                      <option value="kebab">kebab-case</option>
+                      <option value="snake">snake_case</option>
+                      <option value="camel">camelCase</option>
+                      <option value="title">Title Case</option>
+                      <option value="upper">UPPERCASE</option>
+                      <option value="lower">lowercase</option>
+                    </select>
+                  </label>
+                ) : null}
+                {tool.canonicalId === 'seo.robots-sitemap-validator' ? (
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant={validatorKind === 'robots' ? 'primary' : 'secondary'}
+                      onClick={() => setValidatorKind('robots')}
+                    >
+                      robots.txt
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={validatorKind === 'sitemap' ? 'primary' : 'secondary'}
+                      onClick={() => setValidatorKind('sitemap')}
+                    >
+                      XML Sitemap
+                    </Button>
+                  </div>
+                ) : null}
+                {tool.canonicalId === 'prod.password-generator' ? (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <label className="text-xs font-medium text-ink-muted">
+                      Length ({passwordLength})
+                      <input
+                        type="range"
+                        min={8}
+                        max={128}
+                        value={passwordLength}
+                        onChange={(e) => setPasswordLength(Number(e.target.value))}
+                        className="mt-2 w-full"
+                      />
+                    </label>
+                    <label className="flex items-center gap-2 self-end pb-1 text-xs font-medium text-ink-muted">
+                      <input
+                        type="checkbox"
+                        checked={passwordSymbols}
+                        onChange={(e) => setPasswordSymbols(e.target.checked)}
+                        className="h-4 w-4 accent-[#2563EB]"
+                      />
+                      Include symbols (!@#$%)
+                    </label>
+                  </div>
+                ) : null}
+                {tool.canonicalId === 'dev.csv-json' ? (
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant={csvDirection === 'csv-to-json' ? 'primary' : 'secondary'}
+                      onClick={() => setCsvDirection('csv-to-json')}
+                    >
+                      CSV → JSON
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={csvDirection === 'json-to-csv' ? 'primary' : 'secondary'}
+                      onClick={() => setCsvDirection('json-to-csv')}
+                    >
+                      JSON → CSV
+                    </Button>
+                  </div>
+                ) : null}
+                {tool.canonicalId === 'dev.yaml-json' ? (
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant={yamlDirection === 'json-to-yaml' ? 'primary' : 'secondary'}
+                      onClick={() => setYamlDirection('json-to-yaml')}
+                    >
+                      JSON → YAML
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={yamlDirection === 'yaml-to-json' ? 'primary' : 'secondary'}
+                      onClick={() => setYamlDirection('yaml-to-json')}
+                    >
+                      YAML → JSON
                     </Button>
                   </div>
                 ) : null}

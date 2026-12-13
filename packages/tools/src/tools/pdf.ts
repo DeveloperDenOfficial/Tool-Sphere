@@ -94,7 +94,7 @@ export const rotateReorderPdfTool = defineTool({
   synonyms: ['turn pdf pages'],
   inputSchema: z.object({
     file: BytesSchema,
-    order: z.array(z.number().int().nonnegative()).min(1),
+    order: z.array(z.number().int().nonnegative()).min(1).optional(),
     rotateDegrees: z.enum(['0', '90', '180', '270']).default('90'),
   }),
   outputSchema: z.object({ pdf: BytesSchema, pageCount: z.number().int().positive() }),
@@ -102,7 +102,10 @@ export const rotateReorderPdfTool = defineTool({
     const src = await PDFDocument.load(file);
     const out = await PDFDocument.create();
     const total = src.getPageCount();
-    const valid = order.filter((i) => i >= 0 && i < total);
+    const valid =
+      order && order.length > 0
+        ? order.filter((i) => i >= 0 && i < total)
+        : src.getPageIndices();
     if (valid.length === 0) throw new Error('No valid page indices specified.');
     const copied = await out.copyPages(src, valid);
     const deg = Number(rotateDegrees);
