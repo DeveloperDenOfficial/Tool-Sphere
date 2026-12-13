@@ -139,14 +139,19 @@ export const DEFAULT_SEO_CONFIG: SeoConfig = {
 
 export const VAULT_KEY_DEFS = [
   { key: 'GEMINI_API_KEY', group: 'AI Providers', label: 'Gemini API Key', envFallback: true },
+  { key: 'DEEPL_API_KEY', group: 'Translation Engine', label: 'DeepL API Key (Free / Pro)', envFallback: true },
+  { key: 'GOOGLE_TRANSLATE_API_KEY', group: 'Translation Engine', label: 'Google Cloud Translation API Key', envFallback: true },
   { key: 'PADDLE_API_KEY', group: 'Billing (Paddle)', label: 'Paddle API Key', envFallback: true },
   { key: 'PADDLE_WEBHOOK_SECRET', group: 'Billing (Paddle)', label: 'Paddle Webhook Secret', envFallback: true },
-  { key: 'TURNSTILE_SECRET_KEY', group: 'Security', label: 'Cloudflare Turnstile Secret', envFallback: true },
+  { key: 'TURNSTILE_SECRET_KEY', group: 'Security', label: 'Cloudflare Turnstile Secret Key', envFallback: true },
+  { key: 'TURNSTILE_SITE_KEY', group: 'Security', label: 'Cloudflare Turnstile Site Key', envFallback: true },
   { key: 'R2_ENDPOINT', group: 'Object Storage (R2)', label: 'R2 Endpoint URL', envFallback: true },
   { key: 'R2_BUCKET', group: 'Object Storage (R2)', label: 'R2 Bucket Name', envFallback: true },
   { key: 'R2_ACCESS_KEY_ID', group: 'Object Storage (R2)', label: 'R2 Access Key ID', envFallback: true },
   { key: 'R2_SECRET_ACCESS_KEY', group: 'Object Storage (R2)', label: 'R2 Secret Access Key', envFallback: true },
   { key: 'RESEND_API_KEY', group: 'Email', label: 'Resend API Key', envFallback: true },
+  { key: 'SMTP_PASSWORD', group: 'Email', label: 'SMTP Password', envFallback: true },
+  { key: 'TELEGRAM_ADMIN_BOT_TOKEN', group: 'Telegram Bot', label: 'Telegram Bot Token', envFallback: true },
 ] as const;
 
 export const ALLOWED_VAULT_KEYS = new Set<string>(VAULT_KEY_DEFS.map((d) => d.key));

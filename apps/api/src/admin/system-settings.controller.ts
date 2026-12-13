@@ -313,4 +313,177 @@ export class SystemSettingsController {
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return this.settings.updateTwoFaPolicy(parsed.data, req.principal!.userId, req.ip);
   }
+
+  @Get('telegram/status')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
+  async getTelegramStatus() {
+    const token =
+      (await this.settings.getDecryptedSecret('TELEGRAM_ADMIN_BOT_TOKEN').catch(() => null)) ??
+      process.env.TELEGRAM_ADMIN_BOT_TOKEN?.trim() ??
+      null;
+    const hasWebhookSecret = Boolean(process.env.TELEGRAM_WEBHOOK_SECRET?.trim());
+    if (!token) {
+      return {
+        hasBotToken: false,
+        botUsername: '',
+        hasWebhookSecret,
+        webhookUrl: null,
+        pendingUpdateCount: 0,
+        lastErrorMessage: null,
+        connected: false,
+      };
+    }
+
+    try {
+      const [meRes, hookRes] = await Promise.all([
+        fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/getMe`, {
+          signal: AbortSignal.timeout(5000),
+        }),
+        fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/getWebhookInfo`, {
+          signal: AbortSignal.timeout(5000),
+        }),
+      ]);
+      const me = (await meRes.json().catch(() => ({}))) as {
+        ok?: boolean;
+        result?: { username?: string };
+      };
+      const hook = (await hookRes.json().catch(() => ({}))) as {
+        ok?: boolean;
+        result?: { url?: string; pending_update_count?: number; last_error_message?: string };
+      };
+      const webhookUrl = hook.result?.url?.trim() || null;
+      return {
+        hasBotToken: true,
+        botUsername: me.result?.username ?? '',
+        hasWebhookSecret,
+        webhookUrl,
+        pendingUpdateCount: hook.result?.pending_update_count ?? 0,
+        lastErrorMessage: hook.result?.last_error_message ?? null,
+        connected: Boolean(me.ok && webhookUrl),
+      };
+    } catch (err) {
+      return {
+        hasBotToken: true,
+        botUsername: '',
+        hasWebhookSecret,
+        webhookUrl: null,
+        pendingUpdateCount: 0,
+        lastErrorMessage: err instanceof Error ? err.message : 'Unable to reach Telegram API.',
+        connected: false,
+      };
+    }
+  }
+
+  @Post('telegram/register-webhook')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
+  async registerTelegramWebhook(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = z.object({ apiBaseUrl: z.string().trim().url().max(300) }).safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException('Provide a valid public HTTPS API base URL.');
+    }
+    const token =
+      (await this.settings.getDecryptedSecret('TELEGRAM_ADMIN_BOT_TOKEN').catch(() => null)) ??
+      process.env.TELEGRAM_ADMIN_BOT_TOKEN?.trim() ??
+      null;
+    if (!token) {
+      throw new BadRequestException('Save TELEGRAM_ADMIN_BOT_TOKEN in the Vault first.');
+    }
+    const base = parsed.data.apiBaseUrl.replace(/\/$/, '');
+    const webhookUrl = `${base}/api/v1/webhooks/telegram`;
+    const secret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
+    const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/setWebhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({
+        url: webhookUrl,
+        ...(secret ? { secret_token: secret } : {}),
+      }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; description?: string };
+    if (!res.ok || !data.ok) {
+      throw new BadRequestException(data.description || 'Telegram setWebhook failed.');
+    }
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: req.principal?.userId ?? null,
+        action: 'settings.telegram.webhook_registered',
+        entityType: 'system_settings',
+        entityId: 'telegram',
+        metadataJson: { webhookUrl },
+      },
+    });
+    return { ok: true, webhookUrl, status: await this.getTelegramStatus() };
+  }
+
+  @Get('storage/policy')
+  @RequirePermissions('view')
+  async getStoragePolicy() {
+    const row = await this.prisma.systemVariable.findUnique({
+      where: { key: 'FILE_STORAGE_POLICY' },
+    });
+    const defaults = {
+      target: 'S3_R2' as 'DB_INLINE' | 'S3_R2' | 'VPS_LOCAL',
+      vpsLocalPath: '/var/lib/toolsphere/uploads',
+      retentionHours: 48,
+    };
+    if (!row?.value) return defaults;
+    try {
+      const parsed = JSON.parse(row.value) as Partial<typeof defaults>;
+      return {
+        target:
+          parsed.target === 'DB_INLINE' || parsed.target === 'VPS_LOCAL'
+            ? parsed.target
+            : 'S3_R2',
+        vpsLocalPath: parsed.vpsLocalPath?.trim() || defaults.vpsLocalPath,
+        retentionHours: Number(parsed.retentionHours) || defaults.retentionHours,
+      };
+    } catch {
+      return defaults;
+    }
+  }
+
+  @Put('storage/policy')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
+  async updateStoragePolicy(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
+    const parsed = z
+      .object({
+        target: z.enum(['DB_INLINE', 'S3_R2', 'VPS_LOCAL']),
+        vpsLocalPath: z.string().trim().max(260).default('/var/lib/toolsphere/uploads'),
+        retentionHours: z.number().int().min(1).max(720).default(48),
+      })
+      .safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.issues.map((i) => i.message).join(' '));
+    }
+    await this.prisma.systemVariable.upsert({
+      where: { key: 'FILE_STORAGE_POLICY' },
+      create: {
+        key: 'FILE_STORAGE_POLICY',
+        value: JSON.stringify(parsed.data),
+        valueType: 'JSON',
+        category: 'STORAGE',
+        description: 'Document storage destination and retention cleanup policy',
+        isPublic: false,
+        updatedByAdmin: req.principal?.userId ?? null,
+      },
+      update: {
+        value: JSON.stringify(parsed.data),
+        updatedByAdmin: req.principal?.userId ?? null,
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: req.principal?.userId ?? null,
+        action: 'settings.storage_policy.updated',
+        entityType: 'system_variables',
+        entityId: 'FILE_STORAGE_POLICY',
+        metadataJson: parsed.data,
+      },
+    });
+    return parsed.data;
+  }
 }
