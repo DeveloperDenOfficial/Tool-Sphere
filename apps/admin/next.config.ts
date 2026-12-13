@@ -11,7 +11,15 @@ const apiOrigin = (() => {
 })();
 
 const connectSources = Array.from(
-  new Set(["'self'", 'https://api.toolsphere.app', 'http://localhost:4000', apiOrigin].filter(Boolean)),
+  new Set(
+    [
+      "'self'",
+      'https://api.toolsphere.app',
+      'https://api.cloudinary.com',
+      'http://localhost:4000',
+      apiOrigin,
+    ].filter(Boolean),
+  ),
 ).join(' ');
 
 function parseApprovedOrigin(raw?: string): string | null {
@@ -35,6 +43,7 @@ const imgSources = Array.from(
       'data:',
       'blob:',
       'https://toolsphere.app',
+      'https://res.cloudinary.com',
       parseApprovedOrigin(process.env.R2_PUBLIC_URL),
       parseApprovedOrigin(process.env.NEXT_PUBLIC_ASSET_ORIGIN),
       parseApprovedOrigin(process.env.NEXT_PUBLIC_SITE_URL),

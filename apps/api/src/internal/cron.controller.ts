@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Logger,
+  Optional,
   Post,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -14,6 +15,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { AuditService } from '../audit/audit.service.js';
 import { LedgerService } from '../ledger/ledger.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { CloudinaryStorageService } from '../storage/cloudinary-storage.service.js';
 import { StorageProvider } from '../storage/storage.provider.js';
 
 function verifyCronSecret(provided: string | undefined, expected: string | undefined): boolean {
@@ -40,6 +42,7 @@ export class CronController {
     private readonly storage: StorageProvider,
     private readonly ledger: LedgerService,
     private readonly audit: AuditService,
+    @Optional() private readonly cloudinary?: CloudinaryStorageService,
   ) {}
 
   @Post('maintenance')
@@ -96,10 +99,20 @@ export class CronController {
 
     let deleted = 0;
     let failed = 0;
+    const activeTarget = this.cloudinary ? (await this.cloudinary.getActiveTarget()).target : 'S3_R2';
 
     for (const file of expired) {
       try {
-        await this.storage.deleteObject(file.r2Key);
+        if (
+          this.cloudinary &&
+          (file.r2Key.startsWith('cloudinary:') || activeTarget === 'CLOUDINARY')
+        ) {
+          const publicId = file.r2Key.replace(/^cloudinary:/, '');
+          await this.cloudinary.deleteAsset(publicId, 'raw');
+          await this.cloudinary.deleteAsset(publicId, 'image');
+        } else {
+          await this.storage.deleteObject(file.r2Key);
+        }
         await this.prisma.storedFile.delete({ where: { id: file.id } });
         deleted += 1;
       } catch (err) {
