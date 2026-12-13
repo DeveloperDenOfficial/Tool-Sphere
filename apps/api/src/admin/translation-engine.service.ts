@@ -69,8 +69,9 @@ export class TranslationEngineService {
 
   private setCooldown(name: string, statusCode: number): void {
     if (statusCode === 404 || statusCode === 429) {
-      // Skip failing/rate-limited providers for 10 minutes
-      this.cooldownUntil.set(name, Date.now() + 10 * 60 * 1000);
+      // RapidRouter uses a shorter 2-minute backoff; unofficial free endpoints cool down for 10 minutes
+      const durationMs = name === 'rapidrouter' && statusCode === 429 ? 2 * 60 * 1000 : 10 * 60 * 1000;
+      this.cooldownUntil.set(name, Date.now() + durationMs);
     }
   }
 
@@ -483,15 +484,16 @@ export class TranslationEngineService {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(60000),
       body: JSON.stringify({
         model: 'google/gemma-4-31b-it:free',
         temperature: 0.1,
+        max_tokens: 1500,
         messages: [
           {
             role: 'system',
             content:
-              'You are a professional UI translator. Translate every JSON string value from English into the requested target language code. Keep all JSON keys unchanged. Preserve any __TS0__, __TS1__ placeholders verbatim. Return ONLY a valid JSON object with no explanation.',
+              'You are a concise UI translator. Translate every JSON string value from English into the requested target language code. Keep all JSON keys unchanged. Preserve any __TS0__, __TS1__ placeholders verbatim. Do not reason or explain—output ONLY the raw JSON object immediately.',
           },
           {
             role: 'user',
@@ -873,14 +875,14 @@ export class TranslationEngineService {
         remaining.push(...missing);
       }
 
-      // Batch fallback via RapidRouter (chunks of 25, throttled 600ms)
+      // Batch fallback via RapidRouter (chunks of 10, throttled 2000ms to avoid 429 & 499 timeouts)
       let stillRemaining: string[] = remaining;
       if (stillRemaining.length > 0 && cfg.rapidRouterEnabled && !this.isCoolingDown('rapidrouter')) {
         const rapidKey = await this.getVaultKey('RAPIDROUTER_API_KEY');
         if (rapidKey) {
           const nextRemaining: string[] = [];
-          for (let offset = 0; offset < stillRemaining.length; offset += 25) {
-            const chunk = stillRemaining.slice(offset, offset + 25);
+          for (let offset = 0; offset < stillRemaining.length; offset += 10) {
+            const chunk = stillRemaining.slice(offset, offset + 10);
             const maskedItems = chunk.map((t) => this.maskProtectedTokens(t));
             const maskedMap: Record<string, string> = {};
             maskedItems.forEach((m, i) => {
@@ -903,11 +905,11 @@ export class TranslationEngineService {
             } catch {
               nextRemaining.push(...chunk);
               if (this.isCoolingDown('rapidrouter')) {
-                nextRemaining.push(...stillRemaining.slice(offset + 25));
+                nextRemaining.push(...stillRemaining.slice(offset + 10));
                 break;
               }
             }
-            if (offset + 25 < stillRemaining.length) await this.sleep(600);
+            if (offset + 10 < stillRemaining.length) await this.sleep(2000);
           }
           stillRemaining = nextRemaining;
         }
@@ -1067,13 +1069,13 @@ export class TranslationEngineService {
           remaining.push(...pending);
         }
 
-        // Batch translation via RapidRouter (chunks of 25 keys, throttled 600ms)
+        // Batch translation via RapidRouter (chunks of 10 keys, throttled 2000ms to prevent 429 & 499 timeouts)
         if (remaining.length > 0 && cfg.rapidRouterEnabled && !this.isCoolingDown('rapidrouter')) {
           const rapidKey = await this.getVaultKey('RAPIDROUTER_API_KEY');
           if (rapidKey) {
             const nextRemaining: Array<{ key: string; enVal: string }> = [];
-            for (let offset = 0; offset < remaining.length; offset += 25) {
-              const chunk = remaining.slice(offset, offset + 25);
+            for (let offset = 0; offset < remaining.length; offset += 10) {
+              const chunk = remaining.slice(offset, offset + 10);
               const maskedItems = chunk.map((c) => this.maskProtectedTokens(c.enVal));
               const maskedMap: Record<string, string> = {};
               chunk.forEach((item, idx) => {
@@ -1102,11 +1104,11 @@ export class TranslationEngineService {
                 job.error = err instanceof Error ? err.message : 'RapidRouter batch translation failed.';
                 nextRemaining.push(...chunk);
                 if (this.isCoolingDown('rapidrouter')) {
-                  nextRemaining.push(...remaining.slice(offset + 25));
+                  nextRemaining.push(...remaining.slice(offset + 10));
                   break;
                 }
               }
-              if (offset + 25 < remaining.length) await this.sleep(600);
+              if (offset + 10 < remaining.length) await this.sleep(2000);
             }
             remaining = nextRemaining;
           }

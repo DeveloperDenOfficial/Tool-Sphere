@@ -14,6 +14,7 @@ import { LedgerService } from '../ledger/ledger.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ToolRegistryService } from '../tool-registry/tool-registry.service.js';
 import { AiProvider } from './ai.provider.js';
+import { RapidRouterAiProvider } from './rapidrouter-ai.provider.js';
 
 export interface AiRunResult {
   readonly toolSlug: string;
@@ -32,6 +33,7 @@ export class AiOrchestratorService {
     private readonly settings?: SystemSettingsService,
     @Optional() private readonly toolRegistry?: ToolRegistryService,
     @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly rapidRouterProvider?: RapidRouterAiProvider,
   ) {}
 
   private computeRequestHash(workspaceId: string | undefined, toolSlug: string, prompt: string): string {
@@ -181,6 +183,9 @@ export class AiOrchestratorService {
       slotNumber: number;
       provider: string;
       modelName: string;
+      temperature?: number;
+      maxTokens?: number;
+      timeoutMs?: number;
       fallbackOnError: boolean;
     }> = [];
     if (this.prisma?.aiSupportSlotConfig) {
@@ -192,6 +197,9 @@ export class AiOrchestratorService {
             slotNumber: true,
             provider: true,
             modelName: true,
+            temperature: true,
+            maxTokens: true,
+            timeoutMs: true,
             fallbackOnError: true,
           },
         });
@@ -201,13 +209,26 @@ export class AiOrchestratorService {
       }
     }
     if (slots.length === 0) {
+      const hasRapidRouter = this.rapidRouterProvider
+        ? await this.rapidRouterProvider.hasApiKey().catch(() => false)
+        : false;
       slots = [
         {
           slotNumber: 1,
           provider: 'GEMINI',
           modelName: requestedModel,
-          fallbackOnError: false,
+          fallbackOnError: hasRapidRouter,
         },
+        ...(hasRapidRouter
+          ? [
+              {
+                slotNumber: 2,
+                provider: 'RAPIDROUTER',
+                modelName: process.env.RAPIDROUTER_MODEL?.trim() || 'google/gemma-4-31b-it:free',
+                fallbackOnError: false,
+              },
+            ]
+          : []),
       ];
     }
 
@@ -226,7 +247,11 @@ export class AiOrchestratorService {
       for (const slot of slots) {
         const slotStartedAt = Date.now();
         try {
-          res = await this.aiProvider.generateStructuredJson({
+          const activeProvider =
+            slot.provider.toUpperCase() === 'RAPIDROUTER' && this.rapidRouterProvider
+              ? this.rapidRouterProvider
+              : this.aiProvider;
+          res = await activeProvider.generateStructuredJson({
             systemInstruction: instruction,
             prompt: params.prompt,
             ...(slot.modelName && slot.modelName !== 'gemini-default'
@@ -234,6 +259,9 @@ export class AiOrchestratorService {
               : gov?.published.defaultModel
                 ? { model: gov.published.defaultModel }
                 : {}),
+            ...(typeof slot.temperature === 'number' ? { temperature: slot.temperature } : {}),
+            ...(typeof slot.maxTokens === 'number' ? { maxTokens: slot.maxTokens } : {}),
+            ...(typeof slot.timeoutMs === 'number' ? { timeoutMs: slot.timeoutMs } : {}),
           });
           usedSlot = slot;
           await this.recordAiEvent({

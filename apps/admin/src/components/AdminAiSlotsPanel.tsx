@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/adminApi';
 import { pushAdminToast } from './AdminToastHost';
 
-type AiProvider = 'GEMINI' | 'OPENAI' | 'ANTHROPIC' | 'OPENROUTER';
+type AiProvider = 'GEMINI' | 'RAPIDROUTER' | 'OPENAI' | 'ANTHROPIC' | 'OPENROUTER';
 
 interface AiSlotRow {
   slotNumber: number;
@@ -31,6 +31,7 @@ interface AiEventRow {
 
 const MODEL_SUGGESTIONS: Record<AiProvider, readonly string[]> = {
   GEMINI: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'],
+  RAPIDROUTER: ['google/gemma-4-31b-it:free'],
   OPENAI: ['gpt-4o-mini', 'gpt-4.1-mini', 'gpt-4o'],
   ANTHROPIC: ['claude-3-5-haiku-latest', 'claude-sonnet-4-20250514'],
   OPENROUTER: ['openai/gpt-4o-mini', 'google/gemini-2.5-flash', 'anthropic/claude-3.5-haiku'],
@@ -180,6 +181,7 @@ export function AdminAiSlotsPanel() {
               className="w-full rounded-lg glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
             >
               <option value="GEMINI">GEMINI</option>
+              <option value="RAPIDROUTER">RAPIDROUTER</option>
               <option value="OPENAI">OPENAI</option>
               <option value="ANTHROPIC">ANTHROPIC</option>
               <option value="OPENROUTER">OPENROUTER</option>

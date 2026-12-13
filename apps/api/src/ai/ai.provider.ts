@@ -2,6 +2,9 @@ export interface AiGenerateRequest {
   readonly systemInstruction: string;
   readonly prompt: string;
   readonly model?: string | undefined;
+  readonly temperature?: number | undefined;
+  readonly maxTokens?: number | undefined;
+  readonly timeoutMs?: number | undefined;
 }
 
 export interface AiGenerateResponse {

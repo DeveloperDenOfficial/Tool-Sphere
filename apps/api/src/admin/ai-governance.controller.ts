@@ -20,7 +20,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const UpsertSlotSchema = z.object({
-  provider: z.enum(['GEMINI', 'OPENAI', 'ANTHROPIC', 'OPENROUTER']).default('GEMINI'),
+  provider: z.enum(['GEMINI', 'RAPIDROUTER', 'OPENAI', 'ANTHROPIC', 'OPENROUTER']).default('GEMINI'),
   modelName: z.string().trim().min(1).max(120),
   enabled: z.boolean().default(true),
   priority: z.number().int().min(1).max(10).default(1),
