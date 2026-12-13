@@ -20,7 +20,7 @@ function ThemeToggle() {
   const { mode, setMode } = useTheme();
   return (
     <div
-      className="inline-flex overflow-hidden rounded-lg border border-hairline bg-inset p-0.5"
+      className="inline-flex shrink-0 overflow-hidden rounded-lg border border-hairline bg-inset p-0.5"
       role="group"
       aria-label="Color theme"
     >
@@ -29,7 +29,7 @@ function ThemeToggle() {
           key={m}
           type="button"
           onClick={() => setMode(m)}
-          className={`rounded-md px-2 py-1 text-xs font-medium capitalize transition-colors duration-fast cursor-pointer ${
+          className={`cursor-pointer whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium capitalize transition-colors duration-fast ${
             mode === m ? 'bg-surface text-ink-primary shadow-sm' : 'text-ink-muted hover:text-ink-primary'
           }`}
         >
@@ -158,68 +158,70 @@ export function SiteShell({
           </div>
         ) : null}
         <header className="sticky top-0 z-40 border-b border-hairline bg-surface/95 backdrop-blur-sm">
-          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 md:h-16 md:px-6">
-            <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-bold tracking-tight">
+          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 md:h-16 md:px-6">
+            <Link href="/" className="flex shrink-0 items-center gap-2.5 whitespace-nowrap font-display text-lg font-bold tracking-tight">
               {branding.logoUrl ? (
                 <img
                   src={branding.logoUrl}
                   alt={branding.brandName}
-                  className="h-8 w-8 rounded-lg object-contain"
+                  className="h-8 w-8 shrink-0 rounded-lg object-contain"
                 />
               ) : (
                 <span
                   aria-hidden="true"
-                  className="grid h-8 w-8 place-items-center rounded-lg font-mono text-xs font-bold text-white"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg font-mono text-xs font-bold text-white"
                   style={{ backgroundColor: branding.accentHex || '#0071e7' }}
                 >
                   {branding.logoMarkText || 'TS'}
                 </span>
               )}
-              <span>{branding.brandName}</span>
+              <span className="whitespace-nowrap">{branding.brandName}</span>
             </Link>
 
-            <nav className="hidden items-center gap-6 text-sm font-medium text-ink-muted md:flex">
-              <Link href="/tools" className="transition-colors hover:text-ink-primary">
+            <nav className="hidden items-center gap-5 text-sm font-medium text-ink-muted lg:flex">
+              <Link href="/tools" className="whitespace-nowrap transition-colors hover:text-ink-primary">
                 All Tools
               </Link>
-              <Link href="/category/pdf-document" className="transition-colors hover:text-ink-primary">
+              <Link href="/category/pdf-document" className="whitespace-nowrap transition-colors hover:text-ink-primary">
                 PDF
               </Link>
-              <Link href="/category/image-photography" className="transition-colors hover:text-ink-primary">
+              <Link href="/category/image-photography" className="whitespace-nowrap transition-colors hover:text-ink-primary">
                 Image
               </Link>
-              <Link href="/category/ai-ml-automation" className="transition-colors hover:text-ink-primary">
+              <Link href="/category/ai-ml-automation" className="whitespace-nowrap transition-colors hover:text-ink-primary">
                 AI Write
               </Link>
               {branding.showPricingLink && (runtimeVars?.enablePricingPage ?? true) ? (
-                <Link href="/pricing" className="transition-colors hover:text-ink-primary">
+                <Link href="/pricing" className="whitespace-nowrap transition-colors hover:text-ink-primary">
                   Pricing
                 </Link>
               ) : null}
               {branding.showDashboardLink ? (
-                <Link href="/dashboard" className="transition-colors hover:text-ink-primary">
+                <Link href="/dashboard" className="whitespace-nowrap transition-colors hover:text-ink-primary">
                   Workspace
                 </Link>
               ) : null}
             </nav>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => openGlobalSearch()}
                 aria-label="Search tools (Ctrl+K)"
-                className="inline-flex min-h-[36px] items-center gap-2 rounded-xl border border-hairline bg-inset px-2.5 text-xs font-medium text-ink-muted transition hover:border-[#0071e7] hover:text-ink-primary"
+                className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-hairline bg-inset px-3 text-xs font-medium text-ink-muted transition hover:border-[#0071e7] hover:text-ink-primary"
               >
-                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <circle cx="11" cy="11" r="8" />
                   <path d="m21 21-4.3-4.3" />
                 </svg>
                 <span className="hidden sm:inline">Search</span>
-                <kbd className="hidden rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px] md:inline-block">
+                <kbd className="hidden whitespace-nowrap rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px] xl:inline-block">
                   Ctrl K
                 </kbd>
               </button>
-              <ThemeToggle />
+              <div className="hidden sm:block">
+                <ThemeToggle />
+              </div>
               {languages.allowUserSwitch && languages.enabledLocales.length > 1 ? (
                 <select
                   aria-label="Select language"
@@ -234,20 +236,49 @@ export function SiteShell({
                       // Ignore
                     }
                   }}
-                  className="hidden h-8 rounded-lg border border-hairline bg-inset px-2 font-mono text-[11px] uppercase text-ink-primary sm:block"
+                  className="hidden h-8 shrink-0 rounded-full border border-hairline bg-inset px-2.5 font-mono text-[11px] uppercase text-ink-primary sm:block"
                 >
                   {languages.enabledLocales.map((code) => (
                     <option key={code} value={code}>{code}</option>
                   ))}
                 </select>
               ) : null}
-              <Link href="/auth" className="hidden sm:inline-flex">
-                <Button variant="primary" size="sm">
+              <Link href="/auth" className="hidden shrink-0 whitespace-nowrap sm:inline-flex">
+                <Button variant="primary" size="sm" className="whitespace-nowrap">
                   Sign In
                 </Button>
               </Link>
             </div>
           </div>
+
+          {/* Mobile & Tablet single-line horizontal nav strip (< lg) */}
+          <nav
+            aria-label="Quick navigation"
+            className="no-scrollbar flex items-center gap-4 overflow-x-auto border-t border-hairline/70 px-4 py-2 text-xs font-medium text-ink-muted lg:hidden"
+          >
+            <Link href="/tools" className="shrink-0 whitespace-nowrap hover:text-ink-primary">
+              All Tools
+            </Link>
+            <Link href="/category/pdf-document" className="shrink-0 whitespace-nowrap hover:text-ink-primary">
+              PDF
+            </Link>
+            <Link href="/category/image-photography" className="shrink-0 whitespace-nowrap hover:text-ink-primary">
+              Image
+            </Link>
+            <Link href="/category/ai-ml-automation" className="shrink-0 whitespace-nowrap hover:text-ink-primary">
+              AI Write
+            </Link>
+            {branding.showPricingLink && (runtimeVars?.enablePricingPage ?? true) ? (
+              <Link href="/pricing" className="shrink-0 whitespace-nowrap hover:text-ink-primary">
+                Pricing
+              </Link>
+            ) : null}
+            {branding.showDashboardLink ? (
+              <Link href="/dashboard" className="shrink-0 whitespace-nowrap hover:text-ink-primary">
+                Workspace
+              </Link>
+            ) : null}
+          </nav>
         </header>
 
         <main className="mx-auto max-w-7xl px-4 py-8 md:px-6 md:py-10">{children}</main>

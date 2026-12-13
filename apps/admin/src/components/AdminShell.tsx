@@ -73,6 +73,19 @@ const NAV_ITEMS: readonly NavItem[] = [
     ),
   },
   {
+    href: '/cms-appearance/branding',
+    label: 'Branding & Storefront',
+    section: 'Content & Billing',
+    icon: (
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 2a10 10 0 0 0 0 20 2 2 0 0 0 2-2v-1a2 2 0 0 1 2-2h1a5 5 0 0 0 0-10A10 10 0 0 0 12 2z" />
+        <circle cx="8" cy="10" r="1" />
+        <circle cx="12" cy="7" r="1" />
+        <circle cx="16" cy="10" r="1" />
+      </svg>
+    ),
+  },
+  {
     href: '/homepage',
     label: 'Homepage Hero',
     section: 'Content & Billing',

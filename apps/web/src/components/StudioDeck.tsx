@@ -185,7 +185,7 @@ export function StudioDeck({
   const activeCategory = deckItems[activeIndex] ?? deckItems[0]!;
   const activePalette = getPalette(activeCategory.slug, activeIndex);
   const alignLeft = heroConfig.textAlign === 'left' || heroConfig.layout === 'left';
-  const spreadPx = viewportWidth < 900 ? 128 : viewportWidth < 1024 ? 164 : 204;
+  const spreadPx = viewportWidth < 900 ? 108 : viewportWidth < 1024 ? 152 : 204;
 
   const step = (delta: number) => {
     setUserPaused(true);
@@ -324,7 +324,7 @@ export function StudioDeck({
       {/* TABLET & DESKTOP (>= md): Rich Gradient 5-Card 3D Embossed Fan */}
       {heroConfig.showCategoryCards ? (
         <div
-          className="relative mx-auto mt-6 hidden h-[344px] max-w-[1140px] items-center justify-center md:flex"
+          className="relative mx-auto mt-6 hidden h-[344px] w-full max-w-[1140px] items-center justify-center overflow-hidden rounded-3xl md:flex"
           style={{ perspective: '1200px' }}
         >
           <div

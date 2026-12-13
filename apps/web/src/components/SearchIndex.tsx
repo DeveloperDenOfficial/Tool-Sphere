@@ -264,7 +264,7 @@ export function SearchIndex({
                 type="button"
                 onClick={() => openGlobalSearch(query)}
                 title="Open Global Search (Ctrl+K)"
-                className="hidden shrink-0 rounded border border-hairline bg-inset px-2 py-0.5 font-mono text-[10px] text-ink-muted transition hover:border-[#0071e7] hover:text-[#0071e7] sm:inline-block"
+                className="hidden shrink-0 whitespace-nowrap rounded border border-hairline bg-inset px-2 py-0.5 font-mono text-[10px] text-ink-muted transition hover:border-[#0071e7] hover:text-[#0071e7] sm:inline-block"
               >
                 Ctrl+K
               </button>
