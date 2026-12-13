@@ -77,7 +77,7 @@ export class CloudinaryStorageService {
     const cfg = await this.resolveConfig();
     const resourceType = params.resourceType ?? 'image';
     const timestamp = String(Math.floor(Date.now() / 1000));
-    const cleanKey = params.key.replace(/^\/+/, '').replace(/\.[^.]+$/, '');
+    const cleanKey = params.key.replace(/^\/+/, '').replace(/\.[^.]+$/, '').replace(/\//g, '-');
     const publicId = cleanKey;
     const folder = cfg.folder;
 

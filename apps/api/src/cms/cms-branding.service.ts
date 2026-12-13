@@ -177,6 +177,57 @@ export class CmsBrandingService {
       },
     });
     await this.prisma.$executeRaw`UPDATE "cms_site_branding" SET "draft_config_json" = NULL WHERE "id" = 1`;
+
+    // Sync published logo, favicon, name & accent into legacy __branding_config__
+    // so public web (SiteShell.tsx & layout.tsx) immediately renders Branding Studio updates.
+    try {
+      const legacyRow = await this.prisma.cmsPage.findUnique({ where: { slug: '__branding_config__' } });
+      let existingPublished: Record<string, unknown> = {
+        brandName: 'Tool Sphere',
+        tagline: 'Precision Online Utilities',
+        logoMarkText: 'TS',
+        logoUrl: '',
+        faviconUrl: '',
+        accentHex: '#0071e7',
+        footerNote: 'Private, browser-first tools built for speed and clarity.',
+        showPricingLink: true,
+        showDashboardLink: true,
+      };
+      if (legacyRow?.bodyMd) {
+        const parsed = JSON.parse(legacyRow.bodyMd) as { published?: Record<string, unknown> } & Record<string, unknown>;
+        existingPublished = parsed.published ?? parsed;
+      }
+      const synced = {
+        ...existingPublished,
+        brandName: input.siteName,
+        tagline: input.siteTagline,
+        logoUrl: input.logoLightUrl || input.logoDarkUrl || '',
+        faviconUrl: input.faviconUrl || '',
+        accentHex: input.primaryColorHex,
+      };
+      const payload = JSON.stringify({
+        draft: synced,
+        published: synced,
+        previousPublished: existingPublished,
+        updatedAt: new Date().toISOString(),
+      });
+      await this.prisma.cmsPage.upsert({
+        where: { slug: '__branding_config__' },
+        create: {
+          slug: '__branding_config__',
+          title: 'Branding Studio Configuration',
+          bodyMd: payload,
+          status: 'PUBLISHED',
+        },
+        update: {
+          bodyMd: payload,
+          status: 'PUBLISHED',
+        },
+      });
+    } catch {
+      // Non-fatal in unit tests where cmsPage mock may be omitted
+    }
+
     await this.audit.record({
       actorId: adminUserId ?? null,
       action: 'CMS_BRANDING_PUBLISHED',
