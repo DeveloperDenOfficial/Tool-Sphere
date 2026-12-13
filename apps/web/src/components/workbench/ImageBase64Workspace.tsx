@@ -105,10 +105,10 @@ export function ImageBase64Workspace() {
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-surface px-4 py-3 text-xs">
         <span className="font-semibold text-ink-muted">Next step:</span>
-        <Link href="/tools/compress-image" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#2563EB]">
+        <Link href="/tools/compress-image" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#0071e7]">
           Compress Image First →
         </Link>
-        <Link href="/tools/svg-to-png-converter" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#2563EB]">
+        <Link href="/tools/svg-to-png-converter" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#0071e7]">
           SVG to PNG/WebP →
         </Link>
       </div>

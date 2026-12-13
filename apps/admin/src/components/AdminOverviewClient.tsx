@@ -85,7 +85,7 @@ export function AdminOverviewClient() {
   if (unauth) {
     return (
       <div className="mx-auto max-w-lg rounded-2xl border border-hairline bg-surface p-8 text-center shadow-xs">
-        <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-xl bg-[#2563EB]/10 font-mono text-sm font-bold text-[#2563EB]">
+        <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-xl bg-[#0071e7]/10 font-mono text-sm font-bold text-[#0071e7]">
           TS
         </div>
         <h2 className="font-display text-xl font-bold text-ink-primary">Admin Sign-In Required</h2>
@@ -156,7 +156,7 @@ export function AdminOverviewClient() {
               type="button"
               onClick={() => setDays(d)}
               className={`cursor-pointer rounded-md px-2.5 py-1 font-mono text-xs font-semibold ${
-                days === d ? 'bg-[#2563EB] text-white' : 'border border-hairline bg-surface text-ink-muted hover:text-ink-primary'
+                days === d ? 'bg-[#0071e7] text-white' : 'border border-hairline bg-surface text-ink-muted hover:text-ink-primary'
               }`}
             >
               {d}d
@@ -183,7 +183,7 @@ export function AdminOverviewClient() {
                 <div key={pt.date} className="flex flex-col items-center gap-1" title={`${pt.date}: ${pt.executions} execs, ${pt.users} users`}>
                   <div className="flex h-24 w-full items-end justify-center gap-0.5 rounded bg-inset/60 p-1">
                     <div
-                      className="w-1/2 rounded-t bg-[#2563EB]"
+                      className="w-1/2 rounded-t bg-[#0071e7]"
                       style={{ height: `${Math.max(4, Math.round((pt.executions / maxVal) * 100))}%` }}
                     />
                     <div
@@ -201,10 +201,10 @@ export function AdminOverviewClient() {
 
       {/* Primary KPI Row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-hairline bg-surface p-5 transition-colors hover:border-[#2563EB]/40">
+        <div className="rounded-2xl border border-hairline bg-surface p-5 transition-colors hover:border-[#0071e7]/40">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Total Users</span>
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#2563EB]/10 text-[#2563EB]">
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#0071e7]/10 text-[#0071e7]">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
                 <circle cx="9" cy="7" r="4" />
@@ -216,13 +216,13 @@ export function AdminOverviewClient() {
           </div>
           <div className="mt-1 flex items-center justify-between text-xs text-ink-muted">
             <span>{stats.admins} admin account(s)</span>
-            <Link href="/users" className="font-semibold text-[#2563EB] hover:underline">
+            <Link href="/users" className="font-semibold text-[#0071e7] hover:underline">
               Manage â†’
             </Link>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-hairline bg-surface p-5 transition-colors hover:border-[#2563EB]/40">
+        <div className="rounded-2xl border border-hairline bg-surface p-5 transition-colors hover:border-[#0071e7]/40">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Live Tools</span>
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
@@ -244,13 +244,13 @@ export function AdminOverviewClient() {
           </div>
           <div className="mt-2 flex items-center justify-between text-xs text-ink-muted">
             <span>{stats.indexableCategories}/{stats.categories} indexable</span>
-            <Link href="/registry" className="font-semibold text-[#2563EB] hover:underline">
+            <Link href="/registry" className="font-semibold text-[#0071e7] hover:underline">
               Registry â†’
             </Link>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-hairline bg-surface p-5 transition-colors hover:border-[#2563EB]/40">
+        <div className="rounded-2xl border border-hairline bg-surface p-5 transition-colors hover:border-[#0071e7]/40">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Tool Executions</span>
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400">
@@ -264,13 +264,13 @@ export function AdminOverviewClient() {
           </div>
           <div className="mt-1 flex items-center justify-between text-xs text-ink-muted">
             <span>{stats.activeSubscriptions} active subscription(s)</span>
-            <Link href="/plans" className="font-semibold text-[#2563EB] hover:underline">
+            <Link href="/plans" className="font-semibold text-[#0071e7] hover:underline">
               Plans â†’
             </Link>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-hairline bg-surface p-5 transition-colors hover:border-[#2563EB]/40">
+        <div className="rounded-2xl border border-hairline bg-surface p-5 transition-colors hover:border-[#0071e7]/40">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Open Tickets</span>
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-400">
@@ -284,7 +284,7 @@ export function AdminOverviewClient() {
           </div>
           <div className="mt-1 flex items-center justify-between text-xs text-ink-muted">
             <span>{stats.openTickets === 0 ? 'Queue clear' : 'Needs response'}</span>
-            <Link href="/support" className="font-semibold text-[#2563EB] hover:underline">
+            <Link href="/support" className="font-semibold text-[#0071e7] hover:underline">
               Queue â†’
             </Link>
           </div>
@@ -297,9 +297,9 @@ export function AdminOverviewClient() {
           <Link
             key={a.href}
             href={a.href}
-            className="group rounded-xl border border-hairline bg-surface px-4 py-3 transition-all hover:-translate-y-0.5 hover:border-[#2563EB]/50 hover:shadow-xs"
+            className="group rounded-xl border border-hairline bg-surface px-4 py-3 transition-all hover:-translate-y-0.5 hover:border-[#0071e7]/50 hover:shadow-xs"
           >
-            <div className="flex items-center justify-between text-sm font-semibold text-ink-primary group-hover:text-[#2563EB]">
+            <div className="flex items-center justify-between text-sm font-semibold text-ink-primary group-hover:text-[#0071e7]">
               <span>{a.label}</span>
               <span aria-hidden="true" className="text-xs opacity-60 group-hover:opacity-100">â†’</span>
             </div>
@@ -317,7 +317,7 @@ export function AdminOverviewClient() {
               <h2 className="font-display text-base font-bold text-ink-primary">Recent Audit Activity</h2>
               <p className="text-xs text-ink-muted">Latest immutable admin &amp; security events</p>
             </div>
-            <Link href="/audit" className="text-xs font-semibold text-[#2563EB] hover:underline">
+            <Link href="/audit" className="text-xs font-semibold text-[#0071e7] hover:underline">
               View all â†’
             </Link>
           </div>
@@ -394,7 +394,7 @@ export function AdminOverviewClient() {
                   {stats.cmsPages} page(s) Â· {stats.activeRedirects} active rule(s)
                 </div>
               </div>
-              <Link href="/cms" className="text-xs font-semibold text-[#2563EB] hover:underline">
+              <Link href="/cms" className="text-xs font-semibold text-[#0071e7] hover:underline">
                 Manage â†’
               </Link>
             </div>
@@ -404,7 +404,7 @@ export function AdminOverviewClient() {
                 <div className="font-medium text-ink-primary">Billing (Paddle MoR)</div>
                 <div className="text-xs text-ink-muted">{stats.activeSubscriptions} active subscription(s)</div>
               </div>
-              <Link href="/plans" className="text-xs font-semibold text-[#2563EB] hover:underline">
+              <Link href="/plans" className="text-xs font-semibold text-[#0071e7] hover:underline">
                 Plans â†’
               </Link>
             </div>

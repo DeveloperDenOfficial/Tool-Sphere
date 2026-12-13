@@ -290,7 +290,7 @@ export function AdminLoginForm() {
                   <button
                     type="button"
                     onClick={() => setUseRecovery((v) => !v)}
-                    className="cursor-pointer text-[11px] font-semibold text-[#2563EB] hover:underline"
+                    className="cursor-pointer text-[11px] font-semibold text-[#0071e7] hover:underline"
                   >
                     {useRecovery ? 'Use 6-digit TOTP' : 'Use recovery code'}
                   </button>

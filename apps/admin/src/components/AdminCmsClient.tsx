@@ -460,7 +460,7 @@ export function AdminCmsClient() {
                 type="button"
                 onClick={() => setPreviewMode(m)}
                 className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold capitalize ${
-                  previewMode === m ? 'bg-[#2563EB] text-white' : 'bg-inset text-ink-muted'
+                  previewMode === m ? 'bg-[#0071e7] text-white' : 'bg-inset text-ink-muted'
                 }`}
               >
                 {m}

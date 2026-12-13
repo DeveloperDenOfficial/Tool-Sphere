@@ -13,14 +13,14 @@ export function Button({
   ...props
 }: ButtonProps) {
   const base =
-    'inline-flex items-center justify-center gap-1.5 rounded-lg font-display font-semibold text-center leading-snug transition-all duration-fast active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal disabled:opacity-50 disabled:pointer-events-none cursor-pointer';
-  const sizes = size === 'sm' ? 'min-h-[36px] px-3.5 py-1.5 text-xs' : 'min-h-[44px] px-5 py-2.5 text-sm';
+    'inline-flex items-center justify-center gap-1.5 rounded-full font-display font-semibold text-center leading-snug transition-all duration-fast active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal disabled:opacity-50 disabled:pointer-events-none cursor-pointer';
+  const sizes = size === 'sm' ? 'min-h-[34px] px-4 py-1.5 text-xs' : 'min-h-[42px] px-6 py-2.5 text-sm';
   const variants =
     variant === 'primary'
-      ? 'bg-signal-btn text-signal-btn-ink border border-signal-btn hover:opacity-90'
+      ? 'bg-signal-btn text-signal-btn-ink border border-signal-btn hover:bg-signal-btn-hover hover:border-signal-btn-hover'
       : variant === 'ghost'
-        ? 'bg-transparent text-ink-muted border border-transparent hover:text-ink-primary'
-        : 'bg-surface text-ink-primary border border-hairline hover:bg-inset';
+        ? 'bg-transparent text-ink-muted border border-transparent hover:bg-inset hover:text-ink-primary'
+        : 'bg-transparent text-signal-text border border-signal hover:bg-signal/10';
 
   return <button type={type} className={`${base} ${sizes} ${variants} ${className}`} {...props} />;
 }

@@ -24,7 +24,7 @@ export function HowItWorksSection({ totalTools, browserCount, categoriesCount }:
       stat: `${totalTools}+ LIVE TOOLS`,
       title: 'Start in one click',
       desc: `Open any of the ${totalTools} tools straight from your browser — on phone, tablet, or laptop.`,
-      gradient: 'from-[#4F46E5] to-[#2563EB]',
+      gradient: 'from-[#4F46E5] to-[#0071e7]',
     },
     {
       num: '2',

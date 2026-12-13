@@ -227,7 +227,7 @@ export function SearchIndex({
           </div>
 
           <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center lg:w-auto lg:flex-1 lg:justify-end">
-            <div className="relative flex w-full items-center rounded-xl border border-hairline bg-surface px-3.5 shadow-xs transition-all focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 sm:flex-1 lg:max-w-md xl:max-w-lg">
+            <div className="relative flex w-full items-center rounded-xl border border-hairline bg-surface px-3.5 shadow-xs transition-all focus-within:border-[#0071e7] focus-within:ring-2 focus-within:ring-[#0071e7]/20 sm:flex-1 lg:max-w-md xl:max-w-lg">
               <svg
                 className="h-4 w-4 shrink-0 text-ink-muted"
                 viewBox="0 0 24 24"
@@ -264,7 +264,7 @@ export function SearchIndex({
                 type="button"
                 onClick={() => openGlobalSearch(query)}
                 title="Open Global Search (Ctrl+K)"
-                className="hidden shrink-0 rounded border border-hairline bg-inset px-2 py-0.5 font-mono text-[10px] text-ink-muted transition hover:border-[#2563EB] hover:text-[#2563EB] sm:inline-block"
+                className="hidden shrink-0 rounded border border-hairline bg-inset px-2 py-0.5 font-mono text-[10px] text-ink-muted transition hover:border-[#0071e7] hover:text-[#0071e7] sm:inline-block"
               >
                 Ctrl+K
               </button>
@@ -272,7 +272,7 @@ export function SearchIndex({
 
             <Link
               href="/tools"
-              className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#1D4ED8] hover:shadow-md"
+              className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-full bg-[#0071e7] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#0062c8] hover:shadow-md"
             >
               <span>Browse all tools</span>
               <span aria-hidden="true">→</span>

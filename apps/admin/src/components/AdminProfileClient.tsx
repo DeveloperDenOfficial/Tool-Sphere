@@ -275,7 +275,7 @@ export function AdminProfileClient() {
                 placeholder="6-digit code"
                 value={totpCode}
                 onChange={(e) => setTotpCode(e.target.value)}
-                className="w-36 rounded-lg border border-hairline bg-inset px-3 py-1.5 font-mono text-sm outline-none focus:border-[#2563EB]"
+                className="w-36 rounded-lg border border-hairline bg-inset px-3 py-1.5 font-mono text-sm outline-none focus:border-[#0071e7]"
               />
               <Button size="sm" variant="primary" type="submit" disabled={busy}>
                 Verify &amp; Activate
@@ -314,7 +314,7 @@ export function AdminProfileClient() {
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
             />
           </div>
           <div>
@@ -328,7 +328,7 @@ export function AdminProfileClient() {
               required
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
             />
           </div>
           <Button size="sm" variant="primary" type="submit" disabled={busy}>

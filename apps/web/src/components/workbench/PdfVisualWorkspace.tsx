@@ -206,8 +206,8 @@ export function PdfPageSelector({
                 mode === 'split' ? 'cursor-pointer' : ''
               } ${
                 mode === 'split' && isSelected
-                  ? 'border-[#2563EB] bg-[#EFF6FF] ring-2 ring-[#2563EB]/25 dark:bg-[#1E3A8A]/30'
-                  : 'border-hairline bg-inset hover:border-[#2563EB]/60'
+                  ? 'border-[#0071e7] bg-[#EFF6FF] ring-2 ring-[#0071e7]/25 dark:bg-[#1E3A8A]/30'
+                  : 'border-hairline bg-inset hover:border-[#0071e7]/60'
               }`}
             >
               <div className="flex h-24 w-full items-center justify-center overflow-hidden rounded bg-white">
@@ -225,7 +225,7 @@ export function PdfPageSelector({
               <div className="flex w-full items-center justify-between px-0.5 font-mono text-[10px] text-ink-muted">
                 <span>p.{pageIdx + 1}</span>
                 {mode === 'split' && isSelected ? (
-                  <span className="font-semibold text-[#2563EB]">✓</span>
+                  <span className="font-semibold text-[#0071e7]">✓</span>
                 ) : null}
                 {mode === 'rotate-reorder' ? (
                   <span className="flex gap-1">

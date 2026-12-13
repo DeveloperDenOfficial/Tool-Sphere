@@ -959,7 +959,7 @@ function StandardToolWorkbench({ tool, maxUploadMb, planTier }: ToolWorkbenchPro
             e.preventDefault();
             handleFilesSelected(Array.from(e.dataTransfer.files ?? []));
           }}
-          className="flex min-h-[300px] flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-control bg-surface p-8 text-center transition-colors hover:border-[#2563EB]"
+          className="flex min-h-[300px] flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-control bg-surface p-8 text-center transition-colors hover:border-[#0071e7]"
         >
           <input
             ref={fileInputRef}
@@ -1040,7 +1040,7 @@ function StandardToolWorkbench({ tool, maxUploadMb, planTier }: ToolWorkbenchPro
                   e.preventDefault();
                   handleFilesSelected(Array.from(e.dataTransfer.files ?? []));
                 }}
-                className="flex flex-1 flex-col justify-between gap-4 rounded-xl border-2 border-dashed border-control bg-inset p-4 transition-colors hover:border-[#2563EB]"
+                className="flex flex-1 flex-col justify-between gap-4 rounded-xl border-2 border-dashed border-control bg-inset p-4 transition-colors hover:border-[#0071e7]"
               >
                 <div className="flex flex-wrap gap-2">
                   {files.map((file, idx) => (
@@ -1416,7 +1416,7 @@ function StandardToolWorkbench({ tool, maxUploadMb, planTier }: ToolWorkbenchPro
                         type="checkbox"
                         checked={passwordSymbols}
                         onChange={(e) => setPasswordSymbols(e.target.checked)}
-                        className="h-4 w-4 accent-[#2563EB]"
+                        className="h-4 w-4 accent-[#0071e7]"
                       />
                       Include symbols (!@#$%)
                     </label>

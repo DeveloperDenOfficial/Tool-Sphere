@@ -99,7 +99,7 @@ export function AdminVariablesClient() {
               required
               value={form.siteName}
               onChange={(e) => set('siteName', e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
             />
           </label>
           <label className="block space-y-1">
@@ -109,7 +109,7 @@ export function AdminVariablesClient() {
               required
               value={form.supportEmail}
               onChange={(e) => set('supportEmail', e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
             />
           </label>
         </div>
@@ -123,7 +123,7 @@ export function AdminVariablesClient() {
               max={200}
               value={form.freeMaxUploadMb}
               onChange={(e) => set('freeMaxUploadMb', Number(e.target.value))}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-sm outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-sm outline-none focus:border-[#0071e7]"
             />
           </label>
           <label className="block space-y-1">
@@ -134,7 +134,7 @@ export function AdminVariablesClient() {
               max={1000}
               value={form.proMaxUploadMb}
               onChange={(e) => set('proMaxUploadMb', Number(e.target.value))}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-sm outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-sm outline-none focus:border-[#0071e7]"
             />
           </label>
           <label className="block space-y-1">
@@ -145,7 +145,7 @@ export function AdminVariablesClient() {
               max={10000}
               value={form.defaultFreeDailyRuns}
               onChange={(e) => set('defaultFreeDailyRuns', Number(e.target.value))}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-sm outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-sm outline-none focus:border-[#0071e7]"
             />
           </label>
         </div>
@@ -162,7 +162,7 @@ export function AdminVariablesClient() {
               value={form.announcementText}
               onChange={(e) => set('announcementText', e.target.value)}
               placeholder="e.g. New AI Background Studio is live!"
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
             />
           </label>
           <label className="block space-y-1">
@@ -172,7 +172,7 @@ export function AdminVariablesClient() {
               maxLength={240}
               value={form.maintenanceMessage}
               onChange={(e) => set('maintenanceMessage', e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
             />
           </label>
         </div>

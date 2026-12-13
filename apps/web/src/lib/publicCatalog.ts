@@ -61,7 +61,7 @@ export const DEFAULT_PUBLIC_BRANDING: PublicBrandingConfig = {
   logoMarkText: 'TS',
   logoUrl: '',
   faviconUrl: '',
-  accentHex: '#2563EB',
+  accentHex: '#0071e7',
   footerNote: 'Private, browser-first tools built for speed and clarity.',
   showPricingLink: true,
   showDashboardLink: true,

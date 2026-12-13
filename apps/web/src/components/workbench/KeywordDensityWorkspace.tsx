@@ -52,7 +52,7 @@ export function KeywordDensityWorkspace() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="Paste your text here..."
-            className="w-full rounded-xl border border-hairline bg-inset p-3 text-sm text-ink-primary outline-none focus:border-[#2563EB]"
+            className="w-full rounded-xl border border-hairline bg-inset p-3 text-sm text-ink-primary outline-none focus:border-[#0071e7]"
           />
         </div>
 
@@ -82,10 +82,10 @@ export function KeywordDensityWorkspace() {
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-surface px-4 py-3 text-xs">
         <span className="font-semibold text-ink-muted">Next step:</span>
-        <Link href="/tools/serp-snippet-preview" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#2563EB]">
+        <Link href="/tools/serp-snippet-preview" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#0071e7]">
           SERP Snippet Preview →
         </Link>
-        <Link href="/tools/meta-tag-generator" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#2563EB]">
+        <Link href="/tools/meta-tag-generator" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#0071e7]">
           Meta Tag Generator →
         </Link>
       </div>

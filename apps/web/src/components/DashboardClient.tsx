@@ -442,7 +442,7 @@ export function DashboardClient() {
                     <div
                       key={m.id}
                       className={`rounded-md border px-2.5 py-1.5 ${
-                        m.senderRole === 'ADMIN' ? 'border-[#2563EB]/30 bg-[#2563EB]/5' : 'border-hairline bg-surface'
+                        m.senderRole === 'ADMIN' ? 'border-[#0071e7]/30 bg-[#0071e7]/5' : 'border-hairline bg-surface'
                       }`}
                     >
                       <span className="font-mono text-[10px] uppercase text-ink-muted">{m.senderRole}: </span>

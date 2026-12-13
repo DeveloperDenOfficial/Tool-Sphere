@@ -59,7 +59,7 @@ const DEFAULT_STATE: SiteBrandingState = {
   defaultThemeMode: 'SYSTEM',
   headerScripts: '',
   footerScripts: '',
-  primaryColorHex: '#2563EB',
+  primaryColorHex: '#0071e7',
   secondaryColorHex: '#4F46E5',
   darkBgColorHex: '#0B0E14',
   darkSurfaceColorHex: '#151A23',

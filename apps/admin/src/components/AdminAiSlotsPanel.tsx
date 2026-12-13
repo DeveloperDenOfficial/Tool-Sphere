@@ -202,7 +202,7 @@ export function AdminAiSlotsPanel() {
           <button
             type="submit"
             disabled={saving}
-            className="rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+            className="rounded-xl bg-[#0071e7] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
           >
             {saving ? 'Savingâ€¦' : 'Save Slot'}
           </button>

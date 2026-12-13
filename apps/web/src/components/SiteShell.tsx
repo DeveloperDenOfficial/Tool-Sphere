@@ -112,10 +112,10 @@ export function SiteShell({
             {runtimeVars.maintenanceMessage || 'Scheduled maintenance is underway.'}
           </div>
         ) : activeAnnouncement ? (
-          <div className="flex items-center justify-center gap-3 border-b border-[#2563EB]/25 bg-[#2563EB]/10 px-4 py-2 text-center text-xs font-medium text-ink-primary">
+          <div className="flex items-center justify-center gap-3 border-b border-[#0071e7]/25 bg-[#0071e7]/10 px-4 py-2 text-center text-xs font-medium text-ink-primary">
             <span>{activeAnnouncement.text}</span>
             {activeAnnouncement.linkUrl ? (
-              <Link href={activeAnnouncement.linkUrl} className="font-semibold text-[#2563EB] underline hover:opacity-80">
+              <Link href={activeAnnouncement.linkUrl} className="font-semibold text-[#0071e7] underline hover:opacity-80">
                 {activeAnnouncement.linkLabel || 'Learn more →'}
               </Link>
             ) : null}
@@ -131,7 +131,7 @@ export function SiteShell({
             ) : null}
           </div>
         ) : runtimeVars?.announcementEnabled && runtimeVars.announcementText ? (
-          <div className="border-b border-[#2563EB]/25 bg-[#2563EB]/10 px-4 py-2 text-center text-xs font-medium text-ink-primary">
+          <div className="border-b border-[#0071e7]/25 bg-[#0071e7]/10 px-4 py-2 text-center text-xs font-medium text-ink-primary">
             {runtimeVars.announcementText}
           </div>
         ) : null}
@@ -148,7 +148,7 @@ export function SiteShell({
                 <span
                   aria-hidden="true"
                   className="grid h-8 w-8 place-items-center rounded-lg font-mono text-xs font-bold text-white"
-                  style={{ backgroundColor: branding.accentHex || '#2563EB' }}
+                  style={{ backgroundColor: branding.accentHex || '#0071e7' }}
                 >
                   {branding.logoMarkText || 'TS'}
                 </span>
@@ -186,7 +186,7 @@ export function SiteShell({
                 type="button"
                 onClick={() => openGlobalSearch()}
                 aria-label="Search tools (Ctrl+K)"
-                className="inline-flex min-h-[36px] items-center gap-2 rounded-xl border border-hairline bg-inset px-2.5 text-xs font-medium text-ink-muted transition hover:border-[#2563EB] hover:text-ink-primary"
+                className="inline-flex min-h-[36px] items-center gap-2 rounded-xl border border-hairline bg-inset px-2.5 text-xs font-medium text-ink-muted transition hover:border-[#0071e7] hover:text-ink-primary"
               >
                 <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <circle cx="11" cy="11" r="8" />
@@ -267,7 +267,7 @@ export function SiteShell({
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
             <span>Home</span>
           </Link>
-          <Link href="/category/pdf-document" className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-muted hover:text-[#2563EB]">
+          <Link href="/category/pdf-document" className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-muted hover:text-[#0071e7]">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
             <span>PDF</span>
           </Link>

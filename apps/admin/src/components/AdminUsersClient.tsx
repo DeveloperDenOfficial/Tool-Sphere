@@ -217,7 +217,7 @@ export function AdminUsersClient() {
               }}
               className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
                 filter === f
-                  ? 'bg-[#2563EB] text-white'
+                  ? 'bg-[#0071e7] text-white'
                   : 'border border-hairline bg-surface text-ink-muted hover:text-ink-primary'
               }`}
             >
@@ -238,7 +238,7 @@ export function AdminUsersClient() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search email or name..."
-            className="w-full max-w-sm rounded-md border border-hairline bg-surface px-3 py-1.5 text-sm outline-none focus:border-[#2563EB]"
+            className="w-full max-w-sm rounded-md border border-hairline bg-surface px-3 py-1.5 text-sm outline-none focus:border-[#0071e7]"
           />
           <Button size="sm" type="submit">
             Search
@@ -361,7 +361,7 @@ export function AdminUsersClient() {
                   type="button"
                   onClick={() => setDossierTab(key)}
                   className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold ${
-                    dossierTab === key ? 'bg-[#2563EB] text-white' : 'bg-inset text-ink-muted hover:text-ink-primary'
+                    dossierTab === key ? 'bg-[#0071e7] text-white' : 'bg-inset text-ink-muted hover:text-ink-primary'
                   }`}
                 >
                   {label}
@@ -397,7 +397,7 @@ export function AdminUsersClient() {
                       value={noteInput}
                       onChange={(e) => setNoteInput(e.target.value)}
                       placeholder="Internal compliance or support note..."
-                      className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-xs outline-none focus:border-[#2563EB]"
+                      className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-xs outline-none focus:border-[#0071e7]"
                     />
                     <Button size="sm" variant="primary" type="submit" disabled={noteBusy}>
                       {noteBusy ? 'Saving...' : 'Save Note'}

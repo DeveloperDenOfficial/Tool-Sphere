@@ -241,7 +241,7 @@ export function AdminSeoClient() {
               maxLength={80}
               value={form.siteTitleDefault}
               onChange={(e) => setForm({ ...form, siteTitleDefault: e.target.value })}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
             />
           </label>
 
@@ -254,7 +254,7 @@ export function AdminSeoClient() {
               maxLength={60}
               value={form.titleTemplate}
               onChange={(e) => setForm({ ...form, titleTemplate: e.target.value })}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-sm outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-sm outline-none focus:border-[#0071e7]"
             />
           </label>
 
@@ -270,7 +270,7 @@ export function AdminSeoClient() {
               maxLength={200}
               value={form.metaDescription}
               onChange={(e) => setForm({ ...form, metaDescription: e.target.value })}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
             />
           </label>
 
@@ -282,7 +282,7 @@ export function AdminSeoClient() {
                 required
                 value={form.canonicalDomain}
                 onChange={(e) => setForm({ ...form, canonicalDomain: e.target.value })}
-                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#2563EB]"
+                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#0071e7]"
               />
             </label>
             <label className="block space-y-1">
@@ -292,7 +292,7 @@ export function AdminSeoClient() {
                 value={form.twitterHandle}
                 onChange={(e) => setForm({ ...form, twitterHandle: e.target.value })}
                 placeholder="@toolsphere"
-                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#2563EB]"
+                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#0071e7]"
               />
             </label>
           </div>
@@ -304,7 +304,7 @@ export function AdminSeoClient() {
               value={form.ogImageUrl}
               onChange={(e) => setForm({ ...form, ogImageUrl: e.target.value })}
               placeholder="https://toolsphere.app/og-cover.png"
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#0071e7]"
             />
           </label>
         </section>
@@ -320,7 +320,7 @@ export function AdminSeoClient() {
               value={form.googleSiteVerification}
               onChange={(e) => setForm({ ...form, googleSiteVerification: e.target.value })}
               placeholder="google-site-verification token"
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#0071e7]"
             />
           </label>
 
@@ -331,7 +331,7 @@ export function AdminSeoClient() {
               value={form.bingSiteVerification}
               onChange={(e) => setForm({ ...form, bingSiteVerification: e.target.value })}
               placeholder="msvalidate.01 token"
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#0071e7]"
             />
           </label>
 
@@ -360,7 +360,7 @@ export function AdminSeoClient() {
               rows={3}
               value={form.robotsExtraDisallow}
               onChange={(e) => setForm({ ...form, robotsExtraDisallow: e.target.value })}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#0071e7]"
             />
           </label>
 

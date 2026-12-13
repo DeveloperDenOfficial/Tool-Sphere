@@ -121,7 +121,7 @@ export function AdminCommandPalette({ open, onClose }: { readonly open: boolean;
                 onMouseEnter={() => setSelectedIndex(idx)}
                 className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm transition-colors ${
                   idx === selectedIndex
-                    ? 'bg-[#2563EB]/12 font-semibold text-[#2563EB] dark:bg-[#3B82F6]/20 dark:text-[#93C5FD]'
+                    ? 'bg-[#0071e7]/12 font-semibold text-[#0071e7] dark:bg-[#3B82F6]/20 dark:text-[#93C5FD]'
                     : 'text-ink-primary hover:bg-inset'
                 }`}
               >

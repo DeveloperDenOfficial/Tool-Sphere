@@ -164,7 +164,7 @@ export function AdminApiKeysClient() {
                       placeholder="Enter new value…"
                       value={drafts[row.key] ?? ''}
                       onChange={(e) => setDrafts((prev) => ({ ...prev, [row.key]: e.target.value }))}
-                      className="w-full rounded-lg border border-hairline bg-inset px-3 py-1.5 font-mono text-xs text-ink-primary outline-none focus:border-[#2563EB] sm:w-64"
+                      className="w-full rounded-lg border border-hairline bg-inset px-3 py-1.5 font-mono text-xs text-ink-primary outline-none focus:border-[#0071e7] sm:w-64"
                     />
                     <Button
                       size="sm"

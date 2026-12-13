@@ -370,7 +370,7 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
         <div className="flex min-h-screen flex-col bg-canvas text-ink-primary">
           <header className="flex h-16 items-center justify-between border-b border-hairline bg-surface px-4 md:px-6">
             <Link href="/" className="flex items-center gap-2.5 font-display text-base font-bold tracking-tight">
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#2563EB] font-mono text-xs font-bold text-white">
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#0071e7] font-mono text-xs font-bold text-white">
                 TS
               </span>
               <span>Tool Sphere · Admin</span>
@@ -391,7 +391,7 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
       <div className="space-y-6">
         <div className={`flex items-center border-b border-hairline py-4 ${isCompact ? 'justify-center px-2' : 'justify-between px-5'}`}>
           <Link href="/" className="flex items-center gap-2.5" title="Tool Sphere Admin">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#2563EB] font-mono text-xs font-bold text-white shadow-xs">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#0071e7] font-mono text-xs font-bold text-white shadow-xs">
               TS
             </span>
             {!isCompact ? (
@@ -438,7 +438,7 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
                       isCompact ? 'justify-center px-2' : 'justify-between px-3'
                     } ${
                       active
-                        ? 'bg-[#2563EB]/10 font-semibold text-[#2563EB] dark:bg-[#3B82F6]/20 dark:text-[#93C5FD]'
+                        ? 'bg-[#0071e7]/10 font-semibold text-[#0071e7] dark:bg-[#3B82F6]/20 dark:text-[#93C5FD]'
                         : 'text-ink-muted hover:bg-inset hover:text-ink-primary'
                     }`}
                   >
@@ -466,7 +466,7 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
         {adminUser ? (
           <div className={`rounded-xl border border-hairline bg-canvas ${isCompact ? 'p-2 text-center' : 'space-y-3 p-3'}`}>
             <Link href="/profile" className={`flex items-center ${isCompact ? 'justify-center' : 'gap-2.5'}`} title="Profile & MFA">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#2563EB] font-mono text-xs font-bold text-white">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#0071e7] font-mono text-xs font-bold text-white">
                 {getInitials(adminUser)}
               </span>
               {!isCompact ? (
@@ -560,7 +560,7 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
               <button
                 type="button"
                 onClick={() => setCmdOpen(true)}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-hairline bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-[#2563EB] hover:text-ink-primary"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-hairline bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-[#0071e7] hover:text-ink-primary"
                 aria-label="Open command palette"
               >
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -617,7 +617,7 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
                 onClick={() => setShortcutsOpen(true)}
                 title="Keyboard shortcuts (?)"
                 aria-label="Keyboard shortcuts"
-                className="hidden h-8 w-8 cursor-pointer place-items-center rounded-lg border border-hairline bg-canvas font-mono text-xs font-bold text-ink-muted transition-colors hover:border-[#2563EB] hover:text-ink-primary md:grid"
+                className="hidden h-8 w-8 cursor-pointer place-items-center rounded-lg border border-hairline bg-canvas font-mono text-xs font-bold text-ink-muted transition-colors hover:border-[#0071e7] hover:text-ink-primary md:grid"
               >
                 ?
               </button>

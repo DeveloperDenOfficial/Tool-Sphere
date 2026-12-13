@@ -191,7 +191,7 @@ export function AdminLanguagesClient() {
         </label>
         <button
           type="submit"
-          className="rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white"
+          className="rounded-xl bg-[#0071e7] px-4 py-2 text-xs font-semibold text-white"
         >
           + Save Pack
         </button>
@@ -208,7 +208,7 @@ export function AdminLanguagesClient() {
                 key={p.id}
                 className={`rounded-xl border p-3 text-xs ${
                   selectedCode === p.code
-                    ? 'border-[#2563EB] bg-inset'
+                    ? 'border-[#0071e7] bg-inset'
                     : 'border-hairline bg-surface'
                 }`}
               >
@@ -285,7 +285,7 @@ export function AdminLanguagesClient() {
             <button
               type="submit"
               disabled={!selectedCode}
-              className="rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40"
+              className="rounded-xl bg-[#0071e7] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40"
             >
               Save Translation
             </button>

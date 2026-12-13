@@ -103,7 +103,7 @@ export function ExtractDeletePdfWorkspace() {
               value={range}
               onChange={(e) => setRange(e.target.value)}
               placeholder="e.g. 1, 3-5, 8"
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#0071e7]"
             />
           </label>
         </div>
@@ -128,13 +128,13 @@ export function ExtractDeletePdfWorkspace() {
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-surface px-4 py-3 text-xs">
         <span className="font-semibold text-ink-muted">Next step:</span>
-        <Link href="/tools/compress-pdf" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#2563EB]">
+        <Link href="/tools/compress-pdf" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#0071e7]">
           Compress PDF →
         </Link>
-        <Link href="/tools/watermark-pdf" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#2563EB]">
+        <Link href="/tools/watermark-pdf" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#0071e7]">
           Add Watermark →
         </Link>
-        <Link href="/tools/add-pdf-page-numbers" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#2563EB]">
+        <Link href="/tools/add-pdf-page-numbers" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#0071e7]">
           Add Page Numbers →
         </Link>
       </div>

@@ -70,7 +70,7 @@ export function SitemapGeneratorWorkspace() {
               rows={9}
               value={urlsText}
               onChange={(e) => setUrlsText(e.target.value)}
-              className="w-full rounded-xl border border-hairline bg-inset p-3 font-mono text-xs text-ink-primary outline-none focus:border-[#2563EB]"
+              className="w-full rounded-xl border border-hairline bg-inset p-3 font-mono text-xs text-ink-primary outline-none focus:border-[#0071e7]"
             />
           </label>
           <div className="grid grid-cols-2 gap-3">
@@ -126,10 +126,10 @@ export function SitemapGeneratorWorkspace() {
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-surface px-4 py-3 text-xs">
         <span className="font-semibold text-ink-muted">Next step:</span>
-        <Link href="/tools/robots-sitemap-validator" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#2563EB]">
+        <Link href="/tools/robots-sitemap-validator" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#0071e7]">
           Validate Sitemap &amp; robots.txt →
         </Link>
-        <Link href="/tools/json-ld-schema-generator" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#2563EB]">
+        <Link href="/tools/json-ld-schema-generator" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#0071e7]">
           JSON-LD Schema Generator →
         </Link>
       </div>
@@ -200,7 +200,7 @@ export function SchemaGeneratorWorkspace() {
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
             />
           </label>
           {type !== 'FAQPage' ? (
@@ -210,7 +210,7 @@ export function SchemaGeneratorWorkspace() {
                 type="url"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#2563EB]"
+                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#0071e7]"
               />
             </label>
           ) : null}
@@ -222,7 +222,7 @@ export function SchemaGeneratorWorkspace() {
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
             />
           </label>
         </div>
@@ -244,10 +244,10 @@ export function SchemaGeneratorWorkspace() {
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-surface px-4 py-3 text-xs">
         <span className="font-semibold text-ink-muted">Next step:</span>
-        <Link href="/tools/meta-tag-generator" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#2563EB]">
+        <Link href="/tools/meta-tag-generator" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#0071e7]">
           Meta Tag Generator →
         </Link>
-        <Link href="/tools/serp-snippet-preview" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#2563EB]">
+        <Link href="/tools/serp-snippet-preview" className="rounded-full border border-hairline bg-inset px-3 py-1 font-semibold hover:border-[#0071e7]">
           SERP Snippet Preview →
         </Link>
       </div>

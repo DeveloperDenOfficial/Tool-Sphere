@@ -93,7 +93,7 @@ export function GlobalSearchModal({ tools }: GlobalSearchModalProps) {
       <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-hairline bg-surface shadow-2xl">
         <div className="flex items-center border-b border-hairline px-4">
           <svg
-            className="h-5 w-5 shrink-0 text-[#2563EB]"
+            className="h-5 w-5 shrink-0 text-[#0071e7]"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -141,7 +141,7 @@ export function GlobalSearchModal({ tools }: GlobalSearchModalProps) {
                   onClick={() => selectTool(tool.slug)}
                   className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
                     isSelected
-                      ? 'bg-[#2563EB]/12 text-[#2563EB] dark:bg-[#2563EB]/25 dark:text-white'
+                      ? 'bg-[#0071e7]/12 text-[#0071e7] dark:bg-[#0071e7]/25 dark:text-white'
                       : 'text-ink-primary hover:bg-inset'
                   }`}
                 >
@@ -169,7 +169,7 @@ export function GlobalSearchModal({ tools }: GlobalSearchModalProps) {
               setOpen(false);
               router.push('/tools');
             }}
-            className="font-semibold text-[#2563EB] hover:underline"
+            className="font-semibold text-[#0071e7] hover:underline"
           >
             Browse all tools →
           </button>

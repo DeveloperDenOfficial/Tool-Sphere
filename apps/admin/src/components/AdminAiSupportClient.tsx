@@ -211,7 +211,7 @@ export function AdminAiSupportClient() {
           <div className="text-xs text-ink-muted">Open Support Tickets</div>
           <div className="mt-1 flex items-center justify-between">
             <span className="font-display text-2xl font-bold">{overview?.openTickets ?? 0}</span>
-            <Link href="/support" className="text-xs font-semibold text-[#2563EB] hover:underline">
+            <Link href="/support" className="text-xs font-semibold text-[#0071e7] hover:underline">
               Open Queue →
             </Link>
           </div>
@@ -236,7 +236,7 @@ export function AdminAiSupportClient() {
               value={grantEmail}
               onChange={(e) => setGrantEmail(e.target.value)}
               placeholder="user@example.com"
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
             />
           </label>
           <label className="block space-y-1">
@@ -248,7 +248,7 @@ export function AdminAiSupportClient() {
               max={10000}
               value={grantAmount}
               onChange={(e) => setGrantAmount(Number(e.target.value))}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-sm outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-sm outline-none focus:border-[#0071e7]"
             />
           </label>
           <label className="block space-y-1">
@@ -259,7 +259,7 @@ export function AdminAiSupportClient() {
               minLength={2}
               value={grantReason}
               onChange={(e) => setGrantReason(e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
             />
           </label>
         </div>

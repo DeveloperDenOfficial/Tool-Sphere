@@ -115,7 +115,7 @@ export function InteractiveRegionSelector({ file, mode, region, onChange }: Inte
             }}
             className={`pointer-events-none absolute border-2 ${
               mode === 'crop'
-                ? 'border-[#2563EB] bg-[#2563EB]/15'
+                ? 'border-[#0071e7] bg-[#0071e7]/15'
                 : 'border-[#E11D48] bg-[#E11D48]/20 backdrop-blur-[2px]'
             }`}
           />
@@ -160,7 +160,7 @@ export function BeforeAfterCompare({ originalFile, processedUrl, summary }: Befo
         <div
           aria-hidden="true"
           style={{ left: `${splitPct}%` }}
-          className="pointer-events-none absolute inset-y-0 w-0.5 bg-[#2563EB] shadow"
+          className="pointer-events-none absolute inset-y-0 w-0.5 bg-[#0071e7] shadow"
         />
       </div>
       <input

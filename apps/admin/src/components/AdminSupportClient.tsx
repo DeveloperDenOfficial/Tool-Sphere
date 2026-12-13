@@ -209,7 +209,7 @@ export function AdminSupportClient() {
                   key={m.id}
                   className={`rounded-xl border p-3 text-xs whitespace-pre-wrap ${
                     m.senderRole === 'ADMIN'
-                      ? 'ml-4 border-[#2563EB]/30 bg-[#2563EB]/5 text-ink-primary'
+                      ? 'ml-4 border-[#0071e7]/30 bg-[#0071e7]/5 text-ink-primary'
                       : 'mr-4 border-hairline bg-inset text-ink-primary'
                   }`}
                 >
@@ -228,7 +228,7 @@ export function AdminSupportClient() {
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
                 placeholder="Write a reply to the user..."
-                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-xs outline-none focus:border-[#2563EB]"
+                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-xs outline-none focus:border-[#0071e7]"
               />
               <Button size="sm" variant="primary" type="submit" disabled={replyBusy}>
                 {replyBusy ? 'Sending...' : 'Send Reply'}

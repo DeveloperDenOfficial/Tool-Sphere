@@ -99,7 +99,7 @@ export function AdminEmailClient() {
       <form onSubmit={save} className="space-y-4 rounded-2xl border border-hairline bg-surface p-6">
         <h2 className="font-display text-base font-bold text-ink-primary">Sender Configuration</h2>
         <p className="text-xs text-ink-muted">
-          API credentials (<code>RESEND_API_KEY</code>) are managed securely in the <Link href="/settings/api-keys" className="text-[#2563EB] hover:underline">API Keys Vault</Link>.
+          API credentials (<code>RESEND_API_KEY</code>) are managed securely in the <Link href="/settings/api-keys" className="text-[#0071e7] hover:underline">API Keys Vault</Link>.
         </p>
         <label className="block space-y-1 text-xs">
           <span className="font-semibold text-ink-muted">Provider</span>

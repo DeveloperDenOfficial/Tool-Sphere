@@ -184,7 +184,7 @@ export function AdminHomepageHeroClient() {
               maxLength={120}
               value={form.headline}
               onChange={(e) => update('headline', e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#0071e7]"
             />
           </label>
 
@@ -195,7 +195,7 @@ export function AdminHomepageHeroClient() {
               maxLength={320}
               value={form.subheading}
               onChange={(e) => update('subheading', e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#0071e7]"
             />
           </label>
 
@@ -205,7 +205,7 @@ export function AdminHomepageHeroClient() {
               <select
                 value={form.layout}
                 onChange={(e) => update('layout', e.target.value as 'centered' | 'left')}
-                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#2563EB]"
+                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#0071e7]"
               >
                 <option value="centered">Deck Centered</option>
                 <option value="left">Compact Left-Aligned</option>
@@ -217,7 +217,7 @@ export function AdminHomepageHeroClient() {
               <select
                 value={form.textAlign}
                 onChange={(e) => update('textAlign', e.target.value as 'center' | 'left')}
-                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#2563EB]"
+                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#0071e7]"
               >
                 <option value="center">Center</option>
                 <option value="left">Left</option>
@@ -261,7 +261,7 @@ export function AdminHomepageHeroClient() {
                 {form.showCategoryCards ? (
                   <div className="grid grid-cols-3 gap-2 pt-2">
                     <div className="h-16 rounded-xl bg-gradient-to-br from-[#DC2626] to-[#EA580C]" />
-                    <div className="h-16 rounded-xl bg-gradient-to-br from-[#0F172A] to-[#1D4ED8]" />
+                    <div className="h-16 rounded-xl bg-gradient-to-br from-[#0F172A] to-[#0062c8]" />
                     <div className="h-16 rounded-xl bg-gradient-to-br from-[#4F46E5] to-[#9333EA]" />
                   </div>
                 ) : null}

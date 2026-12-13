@@ -108,7 +108,7 @@ export function AdminSystemVariablesTable() {
         />
         <button
           type="submit"
-          className="rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white"
+          className="rounded-xl bg-[#0071e7] px-4 py-2 text-xs font-semibold text-white"
         >
           Save Variable
         </button>

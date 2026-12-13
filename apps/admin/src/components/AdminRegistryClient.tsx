@@ -226,7 +226,7 @@ export function AdminRegistryClient() {
                 }}
                 className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
                   statusFilter === st
-                    ? 'bg-[#2563EB] text-white'
+                    ? 'bg-[#0071e7] text-white'
                     : 'border border-hairline bg-surface text-ink-muted hover:text-ink-primary'
                 }`}
               >
@@ -240,7 +240,7 @@ export function AdminRegistryClient() {
                 setCategoryFilter(e.target.value);
               }}
               aria-label="Filter by category"
-              className="rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs outline-none focus:border-[#2563EB]"
+              className="rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs outline-none focus:border-[#0071e7]"
             >
               <option value="">All Categories</option>
               {categories.map((c) => (
@@ -255,7 +255,7 @@ export function AdminRegistryClient() {
                 setSearch(e.target.value);
               }}
               placeholder="Filter tools..."
-              className="rounded-md border border-hairline bg-surface px-3 py-1.5 text-sm outline-none focus:border-[#2563EB]"
+              className="rounded-md border border-hairline bg-surface px-3 py-1.5 text-sm outline-none focus:border-[#0071e7]"
             />
           </div>
         ) : (
@@ -274,7 +274,7 @@ export function AdminRegistryClient() {
             placeholder="slug (e.g. audio-tools)"
             value={newCatSlug}
             onChange={(e) => setNewCatSlug(e.target.value)}
-            className="rounded-md border border-hairline bg-inset px-3 py-1.5 font-mono text-xs outline-none focus:border-[#2563EB]"
+            className="rounded-md border border-hairline bg-inset px-3 py-1.5 font-mono text-xs outline-none focus:border-[#0071e7]"
           />
           <input
             type="text"
@@ -282,7 +282,7 @@ export function AdminRegistryClient() {
             placeholder="Category Name"
             value={newCatName}
             onChange={(e) => setNewCatName(e.target.value)}
-            className="rounded-md border border-hairline bg-inset px-3 py-1.5 text-xs outline-none focus:border-[#2563EB]"
+            className="rounded-md border border-hairline bg-inset px-3 py-1.5 text-xs outline-none focus:border-[#0071e7]"
           />
           <div className="flex gap-2">
             <input
@@ -291,7 +291,7 @@ export function AdminRegistryClient() {
               placeholder="Short description"
               value={newCatDesc}
               onChange={(e) => setNewCatDesc(e.target.value)}
-              className="min-w-0 flex-1 rounded-md border border-hairline bg-inset px-3 py-1.5 text-xs outline-none focus:border-[#2563EB]"
+              className="min-w-0 flex-1 rounded-md border border-hairline bg-inset px-3 py-1.5 text-xs outline-none focus:border-[#0071e7]"
             />
             <Button size="sm" variant="primary" type="submit" disabled={savingEdit}>
               Create
@@ -446,7 +446,7 @@ export function AdminRegistryClient() {
                   required
                   value={editing.name}
                   onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                  className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#2563EB]"
+                  className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
                 />
               </label>
 
@@ -456,7 +456,7 @@ export function AdminRegistryClient() {
                   rows={3}
                   value={editing.shortDescription}
                   onChange={(e) => setEditing({ ...editing, shortDescription: e.target.value })}
-                  className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#2563EB]"
+                  className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
                 />
               </label>
 
@@ -494,7 +494,7 @@ export function AdminRegistryClient() {
                   value={editing.tagsCsv}
                   onChange={(e) => setEditing({ ...editing, tagsCsv: e.target.value })}
                   placeholder="pdf, compress, optimize"
-                  className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#2563EB]"
+                  className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#0071e7]"
                 />
               </label>
 
@@ -505,7 +505,7 @@ export function AdminRegistryClient() {
                   value={editing.synonymsCsv}
                   onChange={(e) => setEditing({ ...editing, synonymsCsv: e.target.value })}
                   placeholder="shrink pdf, reduce size"
-                  className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#2563EB]"
+                  className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#0071e7]"
                 />
               </label>
             </div>

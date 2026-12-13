@@ -431,7 +431,7 @@ export function BgRemoverWorkspace({ file, onResultReady, onError }: BgRemoverWo
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-inset">
             <div
-              className="h-full rounded-full bg-[#2563EB] transition-all duration-200"
+              className="h-full rounded-full bg-[#0071e7] transition-all duration-200"
               style={{ width: `${Math.max(8, progressPct)}%` }}
             />
           </div>
@@ -506,7 +506,7 @@ export function BgRemoverWorkspace({ file, onResultReady, onError }: BgRemoverWo
           {studioMode === 'solid' ? (
             <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
               <span>Background:</span>
-              {['#FFFFFF', '#000000', '#2563EB', '#10B981', '#F8FAFC'].map((swatch) => (
+              {['#FFFFFF', '#000000', '#0071e7', '#10B981', '#F8FAFC'].map((swatch) => (
                 <button
                   key={swatch}
                   type="button"
@@ -514,7 +514,7 @@ export function BgRemoverWorkspace({ file, onResultReady, onError }: BgRemoverWo
                   onClick={() => setBgColor(swatch)}
                   style={{ backgroundColor: swatch }}
                   className={`h-6 w-6 rounded-full border ${
-                    bgColor === swatch ? 'ring-2 ring-[#2563EB] ring-offset-1' : 'border-hairline'
+                    bgColor === swatch ? 'ring-2 ring-[#0071e7] ring-offset-1' : 'border-hairline'
                   }`}
                 />
               ))}

@@ -18,7 +18,7 @@ interface StructuredFormProps {
 
 export function StructuredToolForm({ canonicalId, input, onChange }: StructuredFormProps) {
   const inputCls =
-    'mt-1 w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#2563EB]';
+    'mt-1 w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#0071e7]';
 
   if (canonicalId === 'calc.percentage') {
     const data = parseJsonSafe(input, { mode: 'percent_of' as 'percent_of' | 'percent_change', a: 15, b: 240 });
