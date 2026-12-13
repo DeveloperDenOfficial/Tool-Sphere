@@ -269,20 +269,20 @@ export function AdminCmsClient() {
 
       <section className="space-y-3">
         <h2 className="font-display text-lg font-bold">CMS Pages</h2>
-        <form onSubmit={handleCreatePage} className="grid grid-cols-1 gap-2 rounded-xl border border-hairline bg-surface p-4 sm:grid-cols-3">
+        <form onSubmit={handleCreatePage} className="grid grid-cols-1 gap-2 pearl-card p-4 sm:grid-cols-3">
           <input
             required
             placeholder="slug (e.g. about-us)"
             value={newSlug}
             onChange={(e) => setNewSlug(e.target.value)}
-            className="rounded-md border border-hairline bg-inset px-3 py-1.5 font-mono text-xs"
+            className="glass-inset-panel px-3 py-1.5 font-mono text-xs"
           />
           <input
             required
             placeholder="Page title"
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
-            className="rounded-md border border-hairline bg-inset px-3 py-1.5 text-sm"
+            className="glass-inset-panel px-3 py-1.5 text-sm"
           />
           <Button variant="primary" size="sm" type="submit">
             Create Draft Page
@@ -292,14 +292,14 @@ export function AdminCmsClient() {
             value={newBody}
             onChange={(e) => setNewBody(e.target.value)}
             rows={2}
-            className="rounded-md border border-hairline bg-inset px-3 py-1.5 font-mono text-xs sm:col-span-3"
+            className="glass-inset-panel px-3 py-1.5 font-mono text-xs sm:col-span-3"
           />
         </form>
 
-        <div className="overflow-x-auto rounded-xl border border-hairline bg-surface">
+        <div className="overflow-x-auto pearl-card">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-hairline text-xs uppercase tracking-wide text-ink-muted">
+              <tr className="border-b border-[var(--border)] text-xs uppercase tracking-wide text-[var(--fg-muted)]">
                 <th className="px-4 py-2.5">Slug</th>
                 <th className="px-4 py-2.5">Title</th>
                 <th className="px-4 py-2.5">Status</th>
@@ -308,12 +308,12 @@ export function AdminCmsClient() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={4} className="px-4 py-5 text-center font-mono text-xs text-ink-muted">Loading...</td></tr>
+                <tr><td colSpan={4} className="px-4 py-5 text-center font-mono text-xs text-[var(--fg-muted)]">Loading...</td></tr>
               ) : pages.length === 0 ? (
-                <tr><td colSpan={4} className="px-4 py-5 text-center text-xs text-ink-muted">No CMS pages yet.</td></tr>
+                <tr><td colSpan={4} className="px-4 py-5 text-center text-xs text-[var(--fg-muted)]">No CMS pages yet.</td></tr>
               ) : (
                 pagePager.pageItems.map((p) => (
-                  <tr key={p.id} className="border-b border-hairline last:border-none">
+                  <tr key={p.id} className="border-b border-[var(--border)] last:border-none">
                     <td className="px-4 py-2.5 font-mono text-xs">/{p.slug}</td>
                     <td className="px-4 py-2.5 font-medium">{p.title}</td>
                     <td className="px-4 py-2.5"><Badge tone={p.status === 'PUBLISHED' ? 'teal' : 'neutral'}>{p.status}</Badge></td>
@@ -345,22 +345,22 @@ export function AdminCmsClient() {
 
       <section className="space-y-3">
         <h2 className="font-display text-lg font-bold">301 / 302 URL Redirects</h2>
-        <form onSubmit={handleCreateRedirect} className="grid grid-cols-1 gap-2 rounded-xl border border-hairline bg-surface p-4 sm:grid-cols-4">
+        <form onSubmit={handleCreateRedirect} className="grid grid-cols-1 gap-2 pearl-card p-4 sm:grid-cols-4">
           <input
             required
             placeholder="/old-path"
             value={fromPath}
             onChange={(e) => setFromPath(e.target.value)}
-            className="rounded-md border border-hairline bg-inset px-3 py-1.5 font-mono text-xs"
+            className="glass-inset-panel px-3 py-1.5 font-mono text-xs"
           />
           <input
             required
             placeholder="/new-path"
             value={toPath}
             onChange={(e) => setToPath(e.target.value)}
-            className="rounded-md border border-hairline bg-inset px-3 py-1.5 font-mono text-xs"
+            className="glass-inset-panel px-3 py-1.5 font-mono text-xs"
           />
-          <select value={statusCode} onChange={(e) => setStatusCode(e.target.value as '301' | '302')} className="rounded-md border border-hairline bg-inset px-3 py-1.5 font-mono text-xs">
+          <select value={statusCode} onChange={(e) => setStatusCode(e.target.value as '301' | '302')} className="glass-inset-panel px-3 py-1.5 font-mono text-xs">
             <option value="301">301 Permanent</option>
             <option value="302">302 Temporary</option>
           </select>
@@ -369,10 +369,10 @@ export function AdminCmsClient() {
           </Button>
         </form>
 
-        <div className="overflow-x-auto rounded-xl border border-hairline bg-surface">
+        <div className="overflow-x-auto pearl-card">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-hairline text-xs uppercase tracking-wide text-ink-muted">
+              <tr className="border-b border-[var(--border)] text-xs uppercase tracking-wide text-[var(--fg-muted)]">
                 <th className="px-4 py-2.5">From</th>
                 <th className="px-4 py-2.5">To</th>
                 <th className="px-4 py-2.5">Code</th>
@@ -381,10 +381,10 @@ export function AdminCmsClient() {
             </thead>
             <tbody>
               {redirects.length === 0 ? (
-                <tr><td colSpan={4} className="px-4 py-5 text-center text-xs text-ink-muted">No redirects configured.</td></tr>
+                <tr><td colSpan={4} className="px-4 py-5 text-center text-xs text-[var(--fg-muted)]">No redirects configured.</td></tr>
               ) : (
                 redirectPager.pageItems.map((r) => (
-                  <tr key={r.id} className="border-b border-hairline last:border-none">
+                  <tr key={r.id} className="border-b border-[var(--border)] last:border-none">
                     <td className="px-4 py-2.5 font-mono text-xs">{r.fromPath}</td>
                     <td className="px-4 py-2.5 font-mono text-xs">{r.toPath}</td>
                     <td className="px-4 py-2.5 font-mono text-xs">{r.statusCode}</td>
@@ -414,25 +414,25 @@ export function AdminCmsClient() {
             if (e.target === e.currentTarget && !revBusy) setRevPage(null);
           }}
         >
-          <div className="w-full max-w-lg space-y-3 rounded-2xl border border-hairline bg-surface p-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-hairline pb-3">
+          <div className="w-full max-w-lg space-y-3 pearl-card p-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <div>
                 <h3 className="font-display text-base font-bold">Revision History · /{revPage.slug}</h3>
-                <p className="text-xs text-ink-muted">Restore any previous snapshot of this CMS page.</p>
+                <p className="text-xs text-[var(--fg-muted)]">Restore any previous snapshot of this CMS page.</p>
               </div>
-              <button type="button" onClick={() => setRevPage(null)} className="cursor-pointer text-ink-muted">✕</button>
+              <button type="button" onClick={() => setRevPage(null)} className="cursor-pointer text-[var(--fg-muted)]">✕</button>
             </div>
             {revBusy ? (
-              <p className="py-4 text-center font-mono text-xs text-ink-muted">Loading revisions...</p>
+              <p className="py-4 text-center font-mono text-xs text-[var(--fg-muted)]">Loading revisions...</p>
             ) : revisions.length === 0 ? (
-              <p className="py-4 text-center text-xs text-ink-muted">No previous revisions yet. Edit or publish to create snapshots.</p>
+              <p className="py-4 text-center text-xs text-[var(--fg-muted)]">No previous revisions yet. Edit or publish to create snapshots.</p>
             ) : (
               <div className="max-h-72 space-y-2 overflow-y-auto">
                 {revisions.map((r) => (
-                  <div key={r.id} className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-inset px-3 py-2 text-xs">
+                  <div key={r.id} className="flex items-center justify-between gap-2 glass-inset-panel px-3 py-2 text-xs">
                     <div>
-                      <div className="font-semibold text-ink-primary">{r.title}</div>
-                      <div className="font-mono text-[10px] text-ink-muted">
+                      <div className="font-semibold text-[var(--fg)]">{r.title}</div>
+                      <div className="font-mono text-[10px] text-[var(--fg-muted)]">
                         {r.status} · {new Date(r.createdAt).toLocaleString()}
                       </div>
                     </div>
@@ -447,11 +447,11 @@ export function AdminCmsClient() {
         </div>
       ) : null}
 
-      <div className="rounded-xl border border-hairline bg-surface p-5">
+      <div className="pearl-card p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-lg font-bold">Branding Studio &amp; Responsive Preview</h2>
-            <p className="text-xs text-ink-muted">Manage brand mark, accent color, header navigation links, and footer copy.</p>
+            <p className="text-xs text-[var(--fg-muted)]">Manage brand mark, accent color, header navigation links, and footer copy.</p>
           </div>
           <div className="flex gap-1.5">
             {(['desktop', 'tablet', 'mobile'] as const).map((m) => (
@@ -460,7 +460,7 @@ export function AdminCmsClient() {
                 type="button"
                 onClick={() => setPreviewMode(m)}
                 className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold capitalize ${
-                  previewMode === m ? 'bg-[#0071e7] text-white' : 'bg-inset text-ink-muted'
+                  previewMode === m ? 'bg-[#0071e7] text-white' : 'bg-inset text-[var(--fg-muted)]'
                 }`}
               >
                 {m}
@@ -474,36 +474,36 @@ export function AdminCmsClient() {
             <form onSubmit={handleSaveBranding} className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <label className="block space-y-1">
-                  <span className="font-semibold text-ink-muted">Brand Name</span>
-                  <input type="text" required value={branding.brandName} onChange={(e) => setBranding({ ...branding, brandName: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 text-sm" />
+                  <span className="font-semibold text-[var(--fg-muted)]">Brand Name</span>
+                  <input type="text" required value={branding.brandName} onChange={(e) => setBranding({ ...branding, brandName: e.target.value })} className="w-full glass-inset-panel px-2.5 py-1.5 text-sm" />
                 </label>
                 <label className="block space-y-1">
-                  <span className="font-semibold text-ink-muted">Logo Mark (1-4 chars)</span>
-                  <input type="text" maxLength={4} required value={branding.logoMarkText} onChange={(e) => setBranding({ ...branding, logoMarkText: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 font-mono text-sm" />
+                  <span className="font-semibold text-[var(--fg-muted)]">Logo Mark (1-4 chars)</span>
+                  <input type="text" maxLength={4} required value={branding.logoMarkText} onChange={(e) => setBranding({ ...branding, logoMarkText: e.target.value })} className="w-full glass-inset-panel px-2.5 py-1.5 font-mono text-sm" />
                 </label>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block space-y-1">
-                  <span className="font-semibold text-ink-muted">Tagline</span>
-                  <input type="text" value={branding.tagline} onChange={(e) => setBranding({ ...branding, tagline: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 text-sm" />
+                  <span className="font-semibold text-[var(--fg-muted)]">Tagline</span>
+                  <input type="text" value={branding.tagline} onChange={(e) => setBranding({ ...branding, tagline: e.target.value })} className="w-full glass-inset-panel px-2.5 py-1.5 text-sm" />
                 </label>
                 <label className="block space-y-1">
-                  <span className="font-semibold text-ink-muted">Accent Hex</span>
-                  <input type="text" pattern="^#[0-9a-fA-F]{6}$" required value={branding.accentHex} onChange={(e) => setBranding({ ...branding, accentHex: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 font-mono text-sm" />
+                  <span className="font-semibold text-[var(--fg-muted)]">Accent Hex</span>
+                  <input type="text" pattern="^#[0-9a-fA-F]{6}$" required value={branding.accentHex} onChange={(e) => setBranding({ ...branding, accentHex: e.target.value })} className="w-full glass-inset-panel px-2.5 py-1.5 font-mono text-sm" />
                 </label>
               </div>
               <label className="block space-y-1">
-                <span className="font-semibold text-ink-muted">Footer Note</span>
-                <input type="text" value={branding.footerNote} onChange={(e) => setBranding({ ...branding, footerNote: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 text-sm" />
+                <span className="font-semibold text-[var(--fg-muted)]">Footer Note</span>
+                <input type="text" value={branding.footerNote} onChange={(e) => setBranding({ ...branding, footerNote: e.target.value })} className="w-full glass-inset-panel px-2.5 py-1.5 text-sm" />
               </label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block space-y-1">
-                  <span className="font-semibold text-ink-muted">Logo Image URL (optional)</span>
-                  <input type="url" placeholder="https://..." value={branding.logoUrl} onChange={(e) => setBranding({ ...branding, logoUrl: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 font-mono text-xs" />
+                  <span className="font-semibold text-[var(--fg-muted)]">Logo Image URL (optional)</span>
+                  <input type="url" placeholder="https://..." value={branding.logoUrl} onChange={(e) => setBranding({ ...branding, logoUrl: e.target.value })} className="w-full glass-inset-panel px-2.5 py-1.5 font-mono text-xs" />
                 </label>
                 <label className="block space-y-1">
-                  <span className="font-semibold text-ink-muted">Favicon URL (optional)</span>
-                  <input type="url" placeholder="https://..." value={branding.faviconUrl} onChange={(e) => setBranding({ ...branding, faviconUrl: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 font-mono text-xs" />
+                  <span className="font-semibold text-[var(--fg-muted)]">Favicon URL (optional)</span>
+                  <input type="url" placeholder="https://..." value={branding.faviconUrl} onChange={(e) => setBranding({ ...branding, faviconUrl: e.target.value })} className="w-full glass-inset-panel px-2.5 py-1.5 font-mono text-xs" />
                 </label>
               </div>
               <div className="flex flex-wrap gap-4 pt-1">
@@ -531,14 +531,14 @@ export function AdminCmsClient() {
               </div>
             </form>
 
-            <div className="flex justify-center rounded-xl border border-hairline bg-inset p-4">
+            <div className="flex justify-center glass-inset-panel p-4">
               <div
-                className="overflow-hidden rounded-lg border border-hairline bg-surface shadow-sm transition-all"
+                className="overflow-hidden pearl-card shadow-sm transition-all"
                 style={{
                   width: previewMode === 'mobile' ? '320px' : previewMode === 'tablet' ? '540px' : '100%',
                 }}
               >
-                <div className="flex items-center justify-between border-b border-hairline px-4 py-2.5">
+                <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-2.5">
                   <div className="flex items-center gap-2">
                     <span
                       className="grid h-7 w-7 place-items-center rounded-md font-mono text-[11px] font-bold text-white"
@@ -548,15 +548,15 @@ export function AdminCmsClient() {
                     </span>
                     <span className="font-display text-sm font-bold">{branding.brandName}</span>
                   </div>
-                  <div className="flex items-center gap-3 text-[11px] text-ink-muted">
+                  <div className="flex items-center gap-3 text-[11px] text-[var(--fg-muted)]">
                     <span>Tools</span>
                     {branding.showPricingLink ? <span>Pricing</span> : null}
                     {branding.showDashboardLink ? <span>Dashboard</span> : null}
                   </div>
                 </div>
                 <div className="p-4 text-center">
-                  <div className="text-xs font-semibold text-ink-primary">{branding.tagline}</div>
-                  <div className="mt-2 border-t border-hairline pt-2 text-[11px] text-ink-muted">{branding.footerNote}</div>
+                  <div className="text-xs font-semibold text-[var(--fg)]">{branding.tagline}</div>
+                  <div className="mt-2 border-t border-[var(--border)] pt-2 text-[11px] text-[var(--fg-muted)]">{branding.footerNote}</div>
                 </div>
               </div>
             </div>

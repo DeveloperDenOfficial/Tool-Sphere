@@ -227,7 +227,7 @@ export function AdminRegistryClient() {
                 className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
                   statusFilter === st
                     ? 'bg-[#0071e7] text-white'
-                    : 'border border-hairline bg-surface text-ink-muted hover:text-ink-primary'
+                    : 'pearl-card text-[var(--fg-muted)] hover:text-[var(--fg)]'
                 }`}
               >
                 {st}
@@ -240,7 +240,7 @@ export function AdminRegistryClient() {
                 setCategoryFilter(e.target.value);
               }}
               aria-label="Filter by category"
-              className="rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs outline-none focus:border-[#0071e7]"
+              className="rounded-md pearl-card px-2.5 py-1.5 text-xs outline-none focus:border-[#0071e7]"
             >
               <option value="">All Categories</option>
               {categories.map((c) => (
@@ -255,7 +255,7 @@ export function AdminRegistryClient() {
                 setSearch(e.target.value);
               }}
               placeholder="Filter tools..."
-              className="rounded-md border border-hairline bg-surface px-3 py-1.5 text-sm outline-none focus:border-[#0071e7]"
+              className="rounded-md pearl-card px-3 py-1.5 text-sm outline-none focus:border-[#0071e7]"
             />
           </div>
         ) : (
@@ -266,7 +266,7 @@ export function AdminRegistryClient() {
       </div>
 
       {tab === 'categories' && creatingCat ? (
-        <form onSubmit={handleCreateCategory} className="grid grid-cols-1 gap-3 rounded-xl border border-hairline bg-surface p-4 sm:grid-cols-3">
+        <form onSubmit={handleCreateCategory} className="grid grid-cols-1 gap-3 pearl-card p-4 sm:grid-cols-3">
           <input
             type="text"
             required
@@ -274,7 +274,7 @@ export function AdminRegistryClient() {
             placeholder="slug (e.g. audio-tools)"
             value={newCatSlug}
             onChange={(e) => setNewCatSlug(e.target.value)}
-            className="rounded-md border border-hairline bg-inset px-3 py-1.5 font-mono text-xs outline-none focus:border-[#0071e7]"
+            className="glass-inset-panel px-3 py-1.5 font-mono text-xs outline-none focus:border-[#0071e7]"
           />
           <input
             type="text"
@@ -282,7 +282,7 @@ export function AdminRegistryClient() {
             placeholder="Category Name"
             value={newCatName}
             onChange={(e) => setNewCatName(e.target.value)}
-            className="rounded-md border border-hairline bg-inset px-3 py-1.5 text-xs outline-none focus:border-[#0071e7]"
+            className="glass-inset-panel px-3 py-1.5 text-xs outline-none focus:border-[#0071e7]"
           />
           <div className="flex gap-2">
             <input
@@ -291,7 +291,7 @@ export function AdminRegistryClient() {
               placeholder="Short description"
               value={newCatDesc}
               onChange={(e) => setNewCatDesc(e.target.value)}
-              className="min-w-0 flex-1 rounded-md border border-hairline bg-inset px-3 py-1.5 text-xs outline-none focus:border-[#0071e7]"
+              className="min-w-0 flex-1 glass-inset-panel px-3 py-1.5 text-xs outline-none focus:border-[#0071e7]"
             />
             <Button size="sm" variant="primary" type="submit" disabled={savingEdit}>
               Create
@@ -303,12 +303,12 @@ export function AdminRegistryClient() {
       {error ? <Notice tone="error" title="Error">{error}</Notice> : null}
 
       {loading ? (
-        <div className="h-64 animate-pulse rounded-xl border border-hairline bg-surface" />
+        <div className="h-64 animate-pulse pearl-card" />
       ) : tab === 'tools' ? (
-        <div className="overflow-x-auto rounded-xl border border-hairline bg-surface">
+        <div className="overflow-x-auto pearl-card">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-hairline text-xs uppercase tracking-wide text-ink-muted">
+              <tr className="border-b border-[var(--border)] text-xs uppercase tracking-wide text-[var(--fg-muted)]">
                 <th className="px-4 py-2.5">Tool</th>
                 <th className="px-4 py-2.5">Execution</th>
                 <th className="px-4 py-2.5">Tier</th>
@@ -318,10 +318,10 @@ export function AdminRegistryClient() {
             </thead>
             <tbody>
               {tools.map((tool) => (
-                <tr key={tool.id} className="border-b border-hairline last:border-none hover:bg-inset">
+                <tr key={tool.id} className="border-b border-[var(--border)] last:border-none hover:bg-inset">
                   <td className="px-4 py-2.5">
                     <div className="font-semibold">{tool.name}</div>
-                    <div className="font-mono text-[11px] text-ink-muted">{tool.canonicalId}</div>
+                    <div className="font-mono text-[11px] text-[var(--fg-muted)]">{tool.canonicalId}</div>
                   </td>
                   <td className="px-4 py-2.5">
                     <Badge tone={tool.executionMethod === 'SERVER' ? 'signal' : 'teal'}>{tool.executionMethod}</Badge>
@@ -365,10 +365,10 @@ export function AdminRegistryClient() {
           />
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-hairline bg-surface">
+        <div className="overflow-x-auto pearl-card">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-hairline text-xs uppercase tracking-wide text-ink-muted">
+              <tr className="border-b border-[var(--border)] text-xs uppercase tracking-wide text-[var(--fg-muted)]">
                 <th className="px-4 py-2.5">Category</th>
                 <th className="px-4 py-2.5">Tools</th>
                 <th className="px-4 py-2.5">Min To Index</th>
@@ -377,10 +377,10 @@ export function AdminRegistryClient() {
             </thead>
             <tbody>
               {catPager.pageItems.map((cat) => (
-                <tr key={cat.id} className="border-b border-hairline last:border-none">
+                <tr key={cat.id} className="border-b border-[var(--border)] last:border-none">
                   <td className="px-4 py-2.5">
                     <div className="font-semibold">{cat.name}</div>
-                    <div className="font-mono text-[11px] text-ink-muted">{cat.slug}</div>
+                    <div className="font-mono text-[11px] text-[var(--fg-muted)]">{cat.slug}</div>
                   </td>
                   <td className="px-4 py-2.5 font-mono text-xs">{cat._count.tools}</td>
                   <td className="px-4 py-2.5">
@@ -390,7 +390,7 @@ export function AdminRegistryClient() {
                       max={50}
                       defaultValue={cat.minToolsToShow}
                       onBlur={(e) => void updateCategory(cat.id, { minToolsToShow: Number(e.target.value) })}
-                      className="w-16 rounded border border-hairline bg-inset px-2 py-1 font-mono text-xs"
+                      className="w-16 rounded glass-inset-panel px-2 py-1 font-mono text-xs"
                     />
                   </td>
                   <td className="px-4 py-2.5">
@@ -423,16 +423,16 @@ export function AdminRegistryClient() {
             if (e.target === e.currentTarget && !savingEdit) setEditing(null);
           }}
         >
-          <form onSubmit={saveDrawer} className="flex h-full w-full max-w-md flex-col border-l border-hairline bg-surface p-6 shadow-2xl">
-            <div className="flex items-start justify-between border-b border-hairline pb-4">
+          <form onSubmit={saveDrawer} className="flex h-full w-full max-w-md flex-col border-l border-[var(--border)] bg-surface p-6 shadow-2xl">
+            <div className="flex items-start justify-between border-b border-[var(--border)] pb-4">
               <div>
-                <div className="font-mono text-[11px] text-ink-muted">{editing.canonicalId}</div>
-                <h2 className="mt-1 font-display text-lg font-bold text-ink-primary">Edit Tool</h2>
+                <div className="font-mono text-[11px] text-[var(--fg-muted)]">{editing.canonicalId}</div>
+                <h2 className="mt-1 font-display text-lg font-bold text-[var(--fg)]">Edit Tool</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setEditing(null)}
-                className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-ink-muted hover:bg-inset"
+                className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-[var(--fg-muted)] hover:bg-inset"
               >
                 ✕
               </button>
@@ -440,33 +440,33 @@ export function AdminRegistryClient() {
 
             <div className="flex-1 space-y-4 overflow-y-auto py-5">
               <label className="block space-y-1">
-                <span className="text-xs font-semibold text-ink-muted">Tool Name</span>
+                <span className="text-xs font-semibold text-[var(--fg-muted)]">Tool Name</span>
                 <input
                   type="text"
                   required
                   value={editing.name}
                   onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                  className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
+                  className="w-full glass-inset-panel px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
                 />
               </label>
 
               <label className="block space-y-1">
-                <span className="text-xs font-semibold text-ink-muted">Short Description</span>
+                <span className="text-xs font-semibold text-[var(--fg-muted)]">Short Description</span>
                 <textarea
                   rows={3}
                   value={editing.shortDescription}
                   onChange={(e) => setEditing({ ...editing, shortDescription: e.target.value })}
-                  className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
+                  className="w-full glass-inset-panel px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
                 />
               </label>
 
               <div className="grid grid-cols-2 gap-3">
                 <label className="block space-y-1">
-                  <span className="text-xs font-semibold text-ink-muted">Access Tier</span>
+                  <span className="text-xs font-semibold text-[var(--fg-muted)]">Access Tier</span>
                   <select
                     value={editing.accessTier}
                     onChange={(e) => setEditing({ ...editing, accessTier: e.target.value as 'FREE' | 'PRO' })}
-                    className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm"
+                    className="w-full glass-inset-panel px-3 py-2 text-sm"
                   >
                     <option value="FREE">FREE</option>
                     <option value="PRO">PRO</option>
@@ -474,11 +474,11 @@ export function AdminRegistryClient() {
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-semibold text-ink-muted">Status</span>
+                  <span className="text-xs font-semibold text-[var(--fg-muted)]">Status</span>
                   <select
                     value={editing.status}
                     onChange={(e) => setEditing({ ...editing, status: e.target.value as 'DRAFT' | 'LIVE' | 'DISABLED' })}
-                    className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm"
+                    className="w-full glass-inset-panel px-3 py-2 text-sm"
                   >
                     <option value="LIVE">LIVE</option>
                     <option value="DRAFT">DRAFT</option>
@@ -488,29 +488,29 @@ export function AdminRegistryClient() {
               </div>
 
               <label className="block space-y-1">
-                <span className="text-xs font-semibold text-ink-muted">Search Tags (comma-separated)</span>
+                <span className="text-xs font-semibold text-[var(--fg-muted)]">Search Tags (comma-separated)</span>
                 <input
                   type="text"
                   value={editing.tagsCsv}
                   onChange={(e) => setEditing({ ...editing, tagsCsv: e.target.value })}
                   placeholder="pdf, compress, optimize"
-                  className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#0071e7]"
+                  className="w-full glass-inset-panel px-3 py-2 font-mono text-xs outline-none focus:border-[#0071e7]"
                 />
               </label>
 
               <label className="block space-y-1">
-                <span className="text-xs font-semibold text-ink-muted">Synonyms (comma-separated)</span>
+                <span className="text-xs font-semibold text-[var(--fg-muted)]">Synonyms (comma-separated)</span>
                 <input
                   type="text"
                   value={editing.synonymsCsv}
                   onChange={(e) => setEditing({ ...editing, synonymsCsv: e.target.value })}
                   placeholder="shrink pdf, reduce size"
-                  className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs outline-none focus:border-[#0071e7]"
+                  className="w-full glass-inset-panel px-3 py-2 font-mono text-xs outline-none focus:border-[#0071e7]"
                 />
               </label>
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-hairline pt-4">
+            <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-4">
               <Button size="sm" variant="secondary" type="button" onClick={() => setEditing(null)} disabled={savingEdit}>
                 Cancel
               </Button>
