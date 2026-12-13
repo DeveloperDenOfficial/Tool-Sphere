@@ -4,29 +4,183 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
+/* ==========================================================================
+   TOOL SPHERE ADMIN — GCS SAPPHIRE LIQUID GLASS DESIGN SYSTEM
+   Adapted 1:1 from Global Coin Swap (Basalt / Sapphire Liquid Glass)
+   Primary Brand Accent: #0071e7 (Light) / #4da3ff ink (Dark)
+   ========================================================================== */
+
+:root,
+[data-theme='light'] {
   --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Map GCS Admin module tokens to Tool Sphere design tokens (light + dark aware) */
-  --border: var(--ts-border-hairline);
-  --bg-surface: var(--ts-bg-surface);
-  --bg-subtle: var(--ts-bg-inset);
-  --fg: var(--ts-ink-primary);
-  --fg-muted: var(--ts-ink-muted);
-  --primary: var(--ts-accent-signal);
+  /* Brand & Action Tokens */
+  --ui-primary: #0071e7;
+  --ui-primary-end: #0058b8;
+  --ui-primary-hover: #0062c8;
+  --ui-primary-active: #004ea3;
+  --ui-solid-primary: #0071e7;
+  --ui-solid-primary-hover: #0062c8;
+  --ui-primary-soft: rgba(0, 113, 231, 0.11);
+  --ui-on-primary: #ffffff;
+  --ui-accent: #0891b2;
+  --ui-accent-soft: rgba(8, 145, 178, 0.12);
+
+  /* Status Tokens */
+  --ui-up: #047857;
+  --ui-down: #be123c;
+  --ui-up-soft: rgba(4, 120, 87, 0.11);
+  --ui-down-soft: rgba(190, 18, 60, 0.10);
+  --ui-warning: #b45309;
+  --ui-warning-soft: rgba(180, 83, 9, 0.11);
+  --ui-info: #0369a1;
+  --ui-info-soft: rgba(3, 105, 161, 0.10);
+  --ui-chip-bg: rgba(0, 113, 231, 0.11);
+  --ui-chip-text: #0071e7;
+
+  /* Sapphire-Ice Layered Surfaces (Light) */
+  --bg-canvas: #eef4fc;
+  --bg-mesh:
+    radial-gradient(circle at 18% 14%, rgba(0, 113, 231, 0.12), transparent 46%),
+    radial-gradient(circle at 84% 20%, rgba(6, 182, 212, 0.10), transparent 44%),
+    #eef4fc;
+  --bg-surface: rgba(255, 255, 255, 0.88);
+  --bg-subtle: rgba(235, 242, 252, 0.84);
+  --bg-header: rgba(244, 248, 254, 0.86);
+  --bg-sidebar: rgba(244, 248, 254, 0.88);
+  --bg-hover: rgba(0, 113, 231, 0.08);
+
+  /* Liquid Glass Material */
+  --glass-bg: rgba(255, 255, 255, 0.88);
+  --glass-bg-elevated: rgba(255, 255, 255, 0.97);
+  --glass-inset: rgba(235, 242, 252, 0.84);
+  --glass-border: rgba(0, 113, 231, 0.14);
+  --glass-highlight: rgba(255, 255, 255, 0.82);
+  --glass-blur: 18px;
+
+  /* Borders & Ink */
+  --border-subtle: rgba(15, 23, 42, 0.10);
+  --border-strong: rgba(0, 113, 231, 0.30);
+  --border: var(--border-subtle);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --fg: var(--text-primary);
+  --fg-muted: var(--text-secondary);
+  --primary: var(--ui-primary);
+
+  /* Geometry, Elevation & Focus */
+  --radius-card: 18px;
+  --radius-control: 12px;
+  --radius-badge: 9999px;
+  --focus-ring: 0 0 0 2px #38bdf8;
+  --shadow-card: 0 10px 30px -12px rgba(15, 23, 42, 0.09), inset 0 1px 0 0 var(--glass-highlight);
+  --shadow-card-hover: 0 14px 36px -12px rgba(0, 113, 231, 0.16), inset 0 1px 0 0 var(--glass-highlight);
+  --shadow-header: 0 8px 24px -12px rgba(15, 23, 42, 0.10), inset 0 1px 0 0 var(--glass-highlight);
+
+  color-scheme: light;
+}
+
+html.dark,
+.dark,
+[data-theme='dark'] {
+  --ui-primary: #4da3ff;
+  --ui-primary-end: #0071e7;
+  --ui-primary-hover: #1983f2;
+  --ui-primary-active: #0062c8;
+  --ui-solid-primary: #0071e7;
+  --ui-solid-primary-hover: #1983f2;
+  --ui-primary-soft: rgba(77, 163, 255, 0.16);
+  --ui-on-primary: #ffffff;
+  --ui-accent: #22d3ee;
+  --ui-accent-soft: rgba(34, 211, 238, 0.15);
+
+  --ui-up: #34d399;
+  --ui-down: #fb7185;
+  --ui-up-soft: rgba(52, 211, 153, 0.15);
+  --ui-down-soft: rgba(251, 113, 133, 0.15);
+  --ui-warning: #fbbf24;
+  --ui-warning-soft: rgba(251, 191, 36, 0.15);
+  --ui-info: #38bdf8;
+  --ui-info-soft: rgba(56, 189, 248, 0.15);
+  --ui-chip-bg: rgba(77, 163, 255, 0.16);
+  --ui-chip-text: #93c5fd;
+
+  --bg-canvas: #060b18;
+  --bg-mesh:
+    radial-gradient(circle at 18% 12%, rgba(0, 113, 231, 0.22), transparent 44%),
+    radial-gradient(circle at 82% 20%, rgba(6, 182, 212, 0.14), transparent 42%),
+    #060b18;
+  --bg-surface: rgba(16, 26, 52, 0.72);
+  --bg-subtle: rgba(24, 38, 74, 0.62);
+  --bg-header: rgba(8, 14, 30, 0.80);
+  --bg-sidebar: rgba(8, 14, 30, 0.82);
+  --bg-hover: rgba(77, 163, 255, 0.14);
+
+  --glass-bg: rgba(16, 26, 52, 0.72);
+  --glass-bg-elevated: rgba(15, 24, 48, 0.96);
+  --glass-inset: rgba(24, 38, 74, 0.62);
+  --glass-border: rgba(147, 197, 253, 0.16);
+  --glass-highlight: rgba(255, 255, 255, 0.08);
+
+  --border-subtle: rgba(147, 197, 253, 0.16);
+  --border-strong: rgba(77, 163, 255, 0.36);
+  --border: var(--border-subtle);
+  --text-primary: #f5f8fc;
+  --text-secondary: #a6b5cb;
+  --text-muted: #8b9bb4;
+  --fg: var(--text-primary);
+  --fg-muted: var(--text-secondary);
+  --primary: var(--ui-primary);
+
+  --shadow-card: 0 14px 36px -12px rgba(2, 6, 23, 0.72), inset 0 1px 0 0 var(--glass-highlight);
+  --shadow-card-hover: 0 18px 42px -12px rgba(0, 113, 231, 0.28), inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+  --shadow-header: 0 14px 36px -12px rgba(2, 6, 23, 0.75), inset 0 1px 0 0 var(--glass-highlight);
+
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-theme='system'] {
+    --ui-primary: #4da3ff;
+    --ui-solid-primary: #0071e7;
+    --ui-solid-primary-hover: #1983f2;
+    --bg-canvas: #060b18;
+    --bg-mesh:
+      radial-gradient(circle at 18% 12%, rgba(0, 113, 231, 0.22), transparent 44%),
+      radial-gradient(circle at 82% 20%, rgba(6, 182, 212, 0.14), transparent 42%),
+      #060b18;
+    --bg-surface: rgba(16, 26, 52, 0.72);
+    --bg-subtle: rgba(24, 38, 74, 0.62);
+    --bg-header: rgba(8, 14, 30, 0.80);
+    --bg-sidebar: rgba(8, 14, 30, 0.82);
+    --glass-bg: rgba(16, 26, 52, 0.72);
+    --glass-inset: rgba(24, 38, 74, 0.62);
+    --glass-border: rgba(147, 197, 253, 0.16);
+    --border-subtle: rgba(147, 197, 253, 0.16);
+    --border-strong: rgba(77, 163, 255, 0.36);
+    --text-primary: #f5f8fc;
+    --text-secondary: #a6b5cb;
+    --text-muted: #8b9bb4;
+    color-scheme: dark;
+  }
 }
 
 @layer base {
   html,
   body {
-    background-color: var(--ts-bg-canvas);
-    color: var(--ts-ink-primary);
+    background-color: var(--bg-canvas);
+    background-image: var(--bg-mesh);
+    background-attachment: fixed;
+    color: var(--text-primary);
     font-family: var(--font-sans);
-    font-size: 16px;
+    font-size: 14px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
   }
 
   h1,
@@ -34,5 +188,86 @@
   h3,
   h4 {
     font-family: var(--font-display);
+    letter-spacing: -0.02em;
   }
+}
+
+.ui-num,
+.font-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* GCS Sapphire Liquid Glass Surface Classes */
+.pearl-card,
+.glass-surface {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-card);
+}
+
+.pearl-card-interactive:hover {
+  box-shadow: var(--shadow-card-hover);
+  border-color: var(--border-strong);
+}
+
+.glass-inset-panel {
+  background: var(--glass-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.glass-header {
+  background: var(--bg-header);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  border-bottom: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-header);
+}
+
+.glass-sidebar {
+  background: var(--bg-sidebar);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  border-right: 1px solid var(--glass-border);
+}
+
+.glass-table thead tr {
+  background: var(--glass-inset);
+}
+
+.glass-table tbody tr {
+  transition: background-color 0.14s ease;
+}
+
+.glass-table tbody tr:hover {
+  background: var(--bg-hover);
+}
+
+.btn-sovereign {
+  background: var(--ui-solid-primary);
+  color: var(--ui-on-primary);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px -4px rgba(0, 113, 231, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: background-color 0.15s ease, transform 0.12s ease, box-shadow 0.16s ease, opacity 0.15s ease;
+  cursor: pointer;
+}
+
+.btn-sovereign:hover:not(:disabled) {
+  background: var(--ui-solid-primary-hover);
+  box-shadow: 0 8px 20px -6px rgba(0, 113, 231, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+.btn-sovereign:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-sovereign:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
 }

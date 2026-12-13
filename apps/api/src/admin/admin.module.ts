@@ -11,6 +11,7 @@ import { HomepageHeroService } from './homepage-hero.service.js';
 import { LanguagesAdminController, LanguagesPublicController } from './languages.controller.js';
 import { MonitoringConfigController } from './monitoring-config.controller.js';
 import { SystemSettingsController } from './system-settings.controller.js';
+import { TranslationEngineService } from './translation-engine.service.js';
 import { VaultSettingsController } from './vault-settings.controller.js';
 import { SystemSettingsService } from './system-settings.service.js';
 
@@ -28,7 +29,7 @@ import { SystemSettingsService } from './system-settings.service.js';
     SystemSettingsController,
     VaultSettingsController,
   ],
-  providers: [AdminService, HomepageHeroService, SystemSettingsService],
+  providers: [AdminService, HomepageHeroService, SystemSettingsService, TranslationEngineService],
   exports: [SystemSettingsService],
 })
 export class AdminModule {}
