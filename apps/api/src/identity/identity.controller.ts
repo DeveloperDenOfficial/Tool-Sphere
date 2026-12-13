@@ -92,8 +92,13 @@ export class IdentityController {
       process.env.TURNSTILE_SECRET_KEY?.trim() ??
       null;
     const turnstileConfigured = Boolean(turnstileSecret);
-    const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || null;
+    const turnstileSiteKey =
+      process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ||
+      process.env.TURNSTILE_SITE_KEY?.trim() ||
+      (await this.settings?.getDecryptedSecret('TURNSTILE_SITE_KEY').catch(() => null))?.trim() ||
+      null;
     return {
+      turnstileRequired: turnstileConfigured,
       turnstileEnabled: turnstileConfigured && Boolean(turnstileSiteKey),
       turnstileSiteKey,
       adminMfaBypass: isAdminMfaBypassEnabled(),

@@ -40,6 +40,38 @@ export class AiOrchestratorService {
       .digest('hex');
   }
 
+  private async recordAiEvent(entry: {
+    slotNumber?: number;
+    provider?: string;
+    modelName: string;
+    status: 'SUCCESS' | 'FAILED';
+    latencyMs: number;
+    error?: string | null;
+  }): Promise<void> {
+    if (!this.prisma?.aiSupportEventLog) return;
+    try {
+      const inferredProvider =
+        entry.provider ??
+        (entry.modelName.toLowerCase().includes('gpt')
+          ? 'OPENAI'
+          : entry.modelName.toLowerCase().includes('claude')
+            ? 'ANTHROPIC'
+            : 'GEMINI');
+      await this.prisma.aiSupportEventLog.create({
+        data: {
+          slotNumber: entry.slotNumber ?? 1,
+          provider: inferredProvider.slice(0, 48),
+          modelName: entry.modelName.slice(0, 120),
+          status: entry.status,
+          latencyMs: Math.max(0, Math.round(entry.latencyMs)),
+          error: entry.error ? entry.error.slice(0, 1000) : null,
+        },
+      });
+    } catch {
+      // Best-effort telemetry; never break AI execution
+    }
+  }
+
   async runAiTool(params: {
     readonly toolSlug: string;
     readonly prompt: string;
@@ -143,6 +175,8 @@ export class AiOrchestratorService {
       }
     }
 
+    const startedAt = Date.now();
+    const requestedModel = gov?.published.defaultModel ?? 'gemini-default';
     try {
       const parts = [
         gov?.published.systemPreamble ?? '',
@@ -175,8 +209,20 @@ export class AiOrchestratorService {
         );
       }
 
+      await this.recordAiEvent({
+        modelName: res.model,
+        status: 'SUCCESS',
+        latencyMs: Date.now() - startedAt,
+      });
+
       return result;
     } catch (err) {
+      await this.recordAiEvent({
+        modelName: requestedModel,
+        status: 'FAILED',
+        latencyMs: Date.now() - startedAt,
+        error: err instanceof Error ? err.message : 'execution_failed',
+      });
       if (shouldMeter && params.workspaceId) {
         await this.ledger
           .releaseCredits(params.workspaceId, spec.creditCost, releaseKey, spec.slug, {

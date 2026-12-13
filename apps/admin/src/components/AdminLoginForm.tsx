@@ -32,8 +32,11 @@ export function AdminLoginForm() {
   const [useRecovery, setUseRecovery] = useState(false);
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
   const [adminMfaBypass, setAdminMfaBypass] = useState(false);
-  const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null);
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(
+    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || null,
+  );
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileMisconfigured, setTurnstileMisconfigured] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(true);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -56,12 +59,23 @@ export function AdminLoginForm() {
       if (configRes?.ok) {
         const cfg = (await configRes.json()) as {
           adminMfaBypass?: boolean;
+          turnstileRequired?: boolean;
           turnstileEnabled?: boolean;
           turnstileSiteKey?: string | null;
         };
         setAdminMfaBypass(Boolean(cfg.adminMfaBypass));
-        if (cfg.turnstileEnabled && cfg.turnstileSiteKey) {
-          setTurnstileSiteKey(cfg.turnstileSiteKey);
+        const resolvedSiteKey =
+          cfg.turnstileSiteKey?.trim() ||
+          process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ||
+          null;
+        if (cfg.turnstileRequired && resolvedSiteKey) {
+          setTurnstileSiteKey(resolvedSiteKey);
+          setTurnstileMisconfigured(false);
+        } else if (cfg.turnstileRequired && !resolvedSiteKey) {
+          setTurnstileSiteKey(null);
+          setTurnstileMisconfigured(true);
+        } else {
+          setTurnstileMisconfigured(false);
         }
       }
     } catch (err) {
@@ -314,6 +328,12 @@ export function AdminLoginForm() {
 
             {turnstileSiteKey ? (
               <TurnstileWidget siteKey={turnstileSiteKey} onToken={setTurnstileToken} />
+            ) : turnstileMisconfigured ? (
+              <Notice tone="error" title="Bot verification misconfigured">
+                TURNSTILE_SECRET_KEY is active on the API, but no site key is configured. Set{' '}
+                <code className="font-mono">TURNSTILE_SITE_KEY</code> (or{' '}
+                <code className="font-mono">NEXT_PUBLIC_TURNSTILE_SITE_KEY</code>) on the API/Admin service to display the challenge widget.
+              </Notice>
             ) : null}
 
             <Button variant="primary" type="submit" disabled={loading} className="w-full">
