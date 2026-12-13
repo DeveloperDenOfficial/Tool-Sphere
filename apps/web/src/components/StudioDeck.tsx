@@ -4,6 +4,7 @@ import type { CategorySeed } from '@toolsphere/tools';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_HOMEPAGE_HERO, type HomepageHeroConfig } from '@/lib/homepageHero';
 import { StudioLiveSvg } from './LiveToolSvg';
+import { useI18n } from './SiteShell';
 
 interface StudioPalette {
   readonly color: string;
@@ -180,9 +181,13 @@ export function StudioDeck({
     }, 80);
   }, [activeIndex]);
 
+  const { locale, t } = useI18n();
+
   if (count === 0 || !heroConfig.visible) return null;
 
   const activeCategory = deckItems[activeIndex] ?? deckItems[0]!;
+  const displayHeadline = locale === 'en' ? heroConfig.headline : t('hero.headline', heroConfig.headline);
+  const displaySubheading = locale === 'en' ? heroConfig.subheading : t('hero.subheading', heroConfig.subheading);
   const activePalette = getPalette(activeCategory.slug, activeIndex);
   const alignLeft = heroConfig.textAlign === 'left' || heroConfig.layout === 'left';
   const spreadPx = viewportWidth < 900 ? 108 : viewportWidth < 1024 ? 152 : 204;
@@ -234,10 +239,10 @@ export function StudioDeck({
 
       <div className={`relative ${alignLeft ? 'mx-auto max-w-5xl text-left' : 'mx-auto max-w-2xl text-center'} space-y-2.5`}>
         <h1 className="font-display text-3xl font-extrabold leading-[1.06] tracking-tight text-ink-primary sm:text-4xl lg:text-[44px]">
-          {heroConfig.headline}
+          {displayHeadline}
         </h1>
         <p className={`${alignLeft ? 'max-w-2xl' : 'mx-auto max-w-xl'} text-xs leading-relaxed text-ink-muted sm:text-sm`}>
-          {heroConfig.subheading}
+          {displaySubheading}
         </p>
       </div>
 

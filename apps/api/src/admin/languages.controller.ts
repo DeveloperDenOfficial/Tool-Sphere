@@ -482,6 +482,41 @@ export class LanguagesAdminController {
 export class LanguagesPublicController {
   constructor(private readonly prisma: PrismaService) {}
 
+  @Get('active')
+  async listActiveLanguages() {
+    const packs = await this.prisma.languagePack.findMany({
+      where: { isEnabled: true },
+      orderBy: [{ isDefault: 'desc' }, { code: 'asc' }],
+      select: { code: true, name: true, nativeName: true, direction: true, isDefault: true },
+    });
+    if (packs.length === 0) {
+      return {
+        defaultLocale: 'en',
+        languages: STARTER_LANGUAGE_CODES.map((code) => {
+          const meta = findWorldLanguage(code);
+          return {
+            code,
+            name: meta?.name ?? code.toUpperCase(),
+            nativeName: meta?.nativeName ?? code.toUpperCase(),
+            direction: meta?.dir ?? 'ltr',
+            isDefault: code === 'en',
+          };
+        }),
+      };
+    }
+    const defaultPack = packs.find((p) => p.isDefault) ?? packs[0];
+    return {
+      defaultLocale: defaultPack?.code ?? 'en',
+      languages: packs.map((p) => ({
+        code: p.code,
+        name: p.name,
+        nativeName: p.nativeName,
+        direction: p.direction,
+        isDefault: p.isDefault,
+      })),
+    };
+  }
+
   @Post('demand')
   async recordVisitorDemand(@Body() body: unknown) {
     const parsed = z.object({ code: z.string().trim().min(2).max(16) }).safeParse(body);

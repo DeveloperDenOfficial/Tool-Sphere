@@ -22,12 +22,19 @@ export class ToolRegistryController {
   @Get('runtime')
   async runtime() {
     const now = new Date();
-    const [variables, seo, legacyBranding, siteBranding, languages, announcements, redirects] = await Promise.all([
+    const [variables, seo, legacyBranding, siteBranding, legacyLanguages, activePacks, announcements, redirects] = await Promise.all([
       this.settings.getVariables(),
       this.settings.getSeoConfig(),
       this.settings.getBrandingConfig(),
       this.prisma.cmsSiteBranding?.findUnique?.({ where: { id: 1 } }).catch(() => null) ?? Promise.resolve(null),
       this.settings.getLanguagesConfig(),
+      this.prisma.languagePack
+        ?.findMany?.({
+          where: { isEnabled: true },
+          orderBy: [{ isDefault: 'desc' }, { code: 'asc' }],
+          select: { code: true, name: true, nativeName: true, direction: true, isDefault: true },
+        })
+        .catch(() => []) ?? Promise.resolve([]),
       this.prisma.announcement.findMany({
         where: {
           isActive: true,
@@ -50,6 +57,16 @@ export class ToolRegistryController {
         select: { fromPath: true, toPath: true, statusCode: true },
       }),
     ]);
+
+    const languages =
+      Array.isArray(activePacks) && activePacks.length > 0
+        ? {
+            defaultLocale: (activePacks.find((p) => p.isDefault) ?? activePacks[0])!.code,
+            enabledLocales: activePacks.map((p) => p.code),
+            allowUserSwitch: legacyLanguages.allowUserSwitch,
+            packs: activePacks,
+          }
+        : legacyLanguages;
 
     const sections =
       siteBranding?.homepageSectionsJson && typeof siteBranding.homepageSectionsJson === 'object'

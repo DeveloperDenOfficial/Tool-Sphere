@@ -15,6 +15,23 @@ import {
 import { openGlobalSearch } from '@/lib/toolSearch';
 import { CookieConsent } from './CookieConsent';
 import { GlobalSearchModal } from './GlobalSearchModal';
+import { LanguageSwitcher, resolveOptionMeta, type ActiveLanguageOption } from './LanguageSwitcher';
+
+export interface I18nContextValue {
+  readonly locale: string;
+  readonly t: (key: string, fallback: string) => string;
+  readonly setLocale: (code: string) => void;
+}
+
+const I18nContext = React.createContext<I18nContextValue>({
+  locale: 'en',
+  t: (_key, fallback) => fallback,
+  setLocale: () => undefined,
+});
+
+export function useI18n(): I18nContextValue {
+  return React.useContext(I18nContext);
+}
 
 function ThemeToggle() {
   const { mode, setMode } = useTheme();
@@ -58,6 +75,71 @@ export function SiteShell({
   const [dismissedIds, setDismissedIds] = React.useState<string[]>([]);
   const [isSignedIn, setIsSignedIn] = React.useState<boolean | null>(null);
   const [locale, setLocale] = React.useState<string>(languages.defaultLocale || 'en');
+  const [dict, setDict] = React.useState<Record<string, string>>({});
+  const t = React.useCallback((key: string, fallback: string) => dict[key] || fallback, [dict]);
+
+  const langOptions = React.useMemo<ActiveLanguageOption[]>(() => {
+    if (Array.isArray(languages.packs) && languages.packs.length > 0) {
+      return languages.packs.map((p) => ({
+        code: p.code.toLowerCase(),
+        name: p.name,
+        nativeName: p.nativeName,
+        direction: p.direction === 'rtl' ? 'rtl' : 'ltr',
+      }));
+    }
+    return languages.enabledLocales.map((c) => resolveOptionMeta(c));
+  }, [languages.enabledLocales, languages.packs]);
+
+  const applyLocaleDictionary = React.useCallback(
+    (code: string) => {
+      const normalized = code.toLowerCase();
+      setLocale(normalized);
+      document.documentElement.lang = normalized;
+      const opt = langOptions.find((o) => o.code === normalized);
+      document.documentElement.dir = opt?.direction === 'rtl' ? 'rtl' : 'ltr';
+      try {
+        const cached = window.localStorage.getItem(`ts_i18n_${normalized}`);
+        if (cached) {
+          const parsed = JSON.parse(cached) as Record<string, string>;
+          if (parsed && typeof parsed === 'object') setDict(parsed);
+        }
+      } catch {
+        // ignore invalid cache
+      }
+      const apiBase =
+        process.env.NEXT_PUBLIC_API_URL ??
+        (window.location.hostname !== 'localhost' ? '/api/v1' : 'http://localhost:4000/api/v1');
+      void fetch(`${apiBase}/i18n/${encodeURIComponent(normalized)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data: { direction?: string; messages?: Record<string, string> } | null) => {
+          if (!data?.messages) return;
+          setDict(data.messages);
+          if (data.direction === 'rtl' || data.direction === 'ltr') {
+            document.documentElement.dir = data.direction;
+          }
+          try {
+            window.localStorage.setItem(`ts_i18n_${normalized}`, JSON.stringify(data.messages));
+          } catch {
+            // ignore quota errors
+          }
+        })
+        .catch(() => undefined);
+    },
+    [langOptions],
+  );
+
+  const handleSelectLocale = React.useCallback(
+    (next: string) => {
+      try {
+        window.localStorage.setItem('ts-locale', next);
+      } catch {
+        // Ignore
+      }
+      applyLocaleDictionary(next);
+    },
+    [applyLocaleDictionary],
+  );
+
   const activeAnnouncement = announcements.find((a) => {
     if (dismissedIds.includes(a.id)) return false;
     if (a.targetAudience === 'SIGNED_IN' && isSignedIn !== true) return false;
@@ -68,14 +150,35 @@ export function SiteShell({
   React.useEffect(() => {
     try {
       setIsSignedIn(document.cookie.includes('ts_wb_hint='));
-      const saved = window.localStorage.getItem('ts-locale');
-      if (saved && languages.enabledLocales.includes(saved)) {
-        setLocale(saved);
-        document.documentElement.lang = saved;
+      const enabledSet = new Set(langOptions.map((o) => o.code));
+      const saved = window.localStorage.getItem('ts-locale')?.toLowerCase();
+
+      let chosen = '';
+      if (saved && enabledSet.has(saved)) {
+        chosen = saved;
       } else {
-        setLocale(languages.defaultLocale || 'en');
-        document.documentElement.lang = languages.defaultLocale || 'en';
+        // Auto-detect browser default language against enabled packs
+        const browserPrefs =
+          Array.isArray(navigator.languages) && navigator.languages.length > 0
+            ? navigator.languages
+            : [navigator.language || ''];
+        for (const rawPref of browserPrefs) {
+          const pref = (rawPref || '').toLowerCase();
+          const base = pref.split('-')[0] ?? '';
+          if (pref && enabledSet.has(pref)) {
+            chosen = pref;
+            break;
+          }
+          if (base && enabledSet.has(base)) {
+            chosen = base;
+            break;
+          }
+        }
       }
+      if (!chosen) {
+        chosen = (languages.defaultLocale || 'en').toLowerCase();
+      }
+      applyLocaleDictionary(chosen);
 
       // Report unsupported browser locale once per session for Admin demand list
       const navLang = (navigator.language || '').toLowerCase().split('-')[0] ?? '';
@@ -83,7 +186,7 @@ export function SiteShell({
         navLang &&
         navLang.length === 2 &&
         navLang !== 'en' &&
-        !languages.enabledLocales.includes(navLang) &&
+        !enabledSet.has(navLang) &&
         !window.sessionStorage.getItem('ts_locale_demand_sent')
       ) {
         window.sessionStorage.setItem('ts_locale_demand_sent', '1');
@@ -124,11 +227,17 @@ export function SiteShell({
     };
     window.addEventListener('error', onWinError);
     return () => window.removeEventListener('error', onWinError);
-  }, [languages.defaultLocale, languages.enabledLocales]);
+  }, [applyLocaleDictionary, langOptions, languages.defaultLocale]);
+
+  const i18nValue = React.useMemo<I18nContextValue>(
+    () => ({ locale, t, setLocale: handleSelectLocale }),
+    [locale, t, handleSelectLocale],
+  );
 
   return (
-    <ThemeProvider>
-      <div className="min-h-screen bg-canvas text-ink-primary">
+    <I18nContext.Provider value={i18nValue}>
+      <ThemeProvider>
+        <div className="min-h-screen bg-canvas text-ink-primary">
         {runtimeVars?.maintenanceMode ? (
           <div className="border-b border-amber-500/30 bg-amber-500/15 px-4 py-2 text-center text-xs font-medium text-amber-900 dark:text-amber-200">
             {runtimeVars.maintenanceMessage || 'Scheduled maintenance is underway.'}
@@ -204,25 +313,25 @@ export function SiteShell({
 
             <nav className="hidden items-center gap-5 text-sm font-medium text-ink-muted lg:flex">
               <Link href="/tools" className="whitespace-nowrap transition-colors hover:text-ink-primary">
-                All Tools
+                {t('nav.allTools', 'All Tools')}
               </Link>
               <Link href="/category/pdf-document" className="whitespace-nowrap transition-colors hover:text-ink-primary">
-                PDF
+                {t('nav.pdf', 'PDF')}
               </Link>
               <Link href="/category/image-photography" className="whitespace-nowrap transition-colors hover:text-ink-primary">
-                Image
+                {t('nav.image', 'Image')}
               </Link>
               <Link href="/category/ai-ml-automation" className="whitespace-nowrap transition-colors hover:text-ink-primary">
-                AI Write
+                {t('nav.aiWrite', 'AI Write')}
               </Link>
               {branding.showPricingLink && (runtimeVars?.enablePricingPage ?? true) ? (
                 <Link href="/pricing" className="whitespace-nowrap transition-colors hover:text-ink-primary">
-                  Pricing
+                  {t('nav.pricing', 'Pricing')}
                 </Link>
               ) : null}
               {branding.showDashboardLink ? (
                 <Link href="/dashboard" className="whitespace-nowrap transition-colors hover:text-ink-primary">
-                  Workspace
+                  {t('nav.workspace', 'Workspace')}
                 </Link>
               ) : null}
             </nav>
@@ -238,7 +347,7 @@ export function SiteShell({
                   <circle cx="11" cy="11" r="8" />
                   <path d="m21 21-4.3-4.3" />
                 </svg>
-                <span className="hidden sm:inline">Search</span>
+                <span className="hidden sm:inline">{t('nav.search', 'Search')}</span>
                 <kbd className="hidden whitespace-nowrap rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px] xl:inline-block">
                   Ctrl K
                 </kbd>
@@ -246,30 +355,16 @@ export function SiteShell({
               <div className="hidden sm:block">
                 <ThemeToggle />
               </div>
-              {languages.allowUserSwitch && languages.enabledLocales.length > 1 ? (
-                <select
-                  aria-label="Select language"
-                  value={locale}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setLocale(next);
-                    document.documentElement.lang = next;
-                    try {
-                      window.localStorage.setItem('ts-locale', next);
-                    } catch {
-                      // Ignore
-                    }
-                  }}
-                  className="hidden h-8 shrink-0 rounded-full border border-hairline bg-inset px-2.5 font-mono text-[11px] uppercase text-ink-primary sm:block"
-                >
-                  {languages.enabledLocales.map((code) => (
-                    <option key={code} value={code}>{code}</option>
-                  ))}
-                </select>
+              {languages.allowUserSwitch && langOptions.length > 0 ? (
+                <LanguageSwitcher
+                  locale={locale}
+                  options={langOptions}
+                  onSelect={handleSelectLocale}
+                />
               ) : null}
               <Link href="/auth" className="hidden shrink-0 whitespace-nowrap sm:inline-flex">
                 <Button variant="primary" size="sm" className="whitespace-nowrap">
-                  Sign In
+                  {t('nav.signIn', 'Sign In')}
                 </Button>
               </Link>
             </div>
@@ -281,25 +376,25 @@ export function SiteShell({
             className="no-scrollbar flex items-center gap-4 overflow-x-auto border-t border-hairline/70 px-4 py-2 text-xs font-medium text-ink-muted lg:hidden"
           >
             <Link href="/tools" className="shrink-0 whitespace-nowrap hover:text-ink-primary">
-              All Tools
+              {t('nav.allTools', 'All Tools')}
             </Link>
             <Link href="/category/pdf-document" className="shrink-0 whitespace-nowrap hover:text-ink-primary">
-              PDF
+              {t('nav.pdf', 'PDF')}
             </Link>
             <Link href="/category/image-photography" className="shrink-0 whitespace-nowrap hover:text-ink-primary">
-              Image
+              {t('nav.image', 'Image')}
             </Link>
             <Link href="/category/ai-ml-automation" className="shrink-0 whitespace-nowrap hover:text-ink-primary">
-              AI Write
+              {t('nav.aiWrite', 'AI Write')}
             </Link>
             {branding.showPricingLink && (runtimeVars?.enablePricingPage ?? true) ? (
               <Link href="/pricing" className="shrink-0 whitespace-nowrap hover:text-ink-primary">
-                Pricing
+                {t('nav.pricing', 'Pricing')}
               </Link>
             ) : null}
             {branding.showDashboardLink ? (
               <Link href="/dashboard" className="shrink-0 whitespace-nowrap hover:text-ink-primary">
-                Workspace
+                {t('nav.workspace', 'Workspace')}
               </Link>
             ) : null}
           </nav>
@@ -313,17 +408,17 @@ export function SiteShell({
             <div className="flex flex-wrap gap-5">
               {branding.showPricingLink && (runtimeVars?.enablePricingPage ?? true) ? (
                 <Link href="/pricing" className="hover:text-ink-primary">
-                  Pricing
+                  {t('nav.pricing', 'Pricing')}
                 </Link>
               ) : null}
               <Link href="/legal/terms" className="hover:text-ink-primary">
-                Terms
+                {t('footer.terms', 'Terms of Service')}
               </Link>
               <Link href="/legal/privacy" className="hover:text-ink-primary">
-                Privacy
+                {t('footer.privacy', 'Privacy Policy')}
               </Link>
               <Link href="/legal/cookies" className="hover:text-ink-primary">
-                Cookies
+                {t('footer.cookies', 'Cookie Policy')}
               </Link>
               <Link href="/legal/acceptable-use" className="hover:text-ink-primary">
                 Acceptable Use
@@ -362,5 +457,6 @@ export function SiteShell({
         <GlobalSearchModal tools={tools} />
       </div>
     </ThemeProvider>
+    </I18nContext.Provider>
   );
 }

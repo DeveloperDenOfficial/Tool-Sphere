@@ -81,10 +81,19 @@ export interface PublicAnnouncement {
   readonly isDismissible: boolean;
 }
 
+export interface PublicLanguagePackMeta {
+  readonly code: string;
+  readonly name: string;
+  readonly nativeName: string;
+  readonly direction: 'ltr' | 'rtl';
+  readonly isDefault?: boolean;
+}
+
 export interface PublicLanguagesConfig {
   readonly defaultLocale: string;
   readonly enabledLocales: readonly string[];
   readonly allowUserSwitch: boolean;
+  readonly packs?: readonly PublicLanguagePackMeta[];
 }
 
 export const DEFAULT_PUBLIC_LANGUAGES: PublicLanguagesConfig = {

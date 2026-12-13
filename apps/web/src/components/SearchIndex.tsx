@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_HOMEPAGE_HERO, type HomepageHeroConfig } from '@/lib/homepageHero';
 import { filterTools, openGlobalSearch } from '@/lib/toolSearch';
 import { HowItWorksSection } from './HowItWorksSection';
+import { useI18n } from './SiteShell';
 import { StudioDeck } from './StudioDeck';
 import { ToolCard } from './ToolCard';
 
@@ -38,6 +39,7 @@ export function SearchIndex({
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [recentSlugs, setRecentSlugs] = useState<string[]>([]);
+  const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
   const directoryRef = useRef<HTMLElement>(null);
 
@@ -217,12 +219,12 @@ export function SearchIndex({
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 shrink-0">
             <h2 className="font-display text-2xl font-extrabold tracking-tight text-ink-primary sm:text-3xl">
-              {query.trim() ? `Search Results (${filteredTools.length})` : 'Everyday Essentials'}
+              {query.trim() ? `Search Results (${filteredTools.length})` : t('home.essentials.title', 'Everyday Essentials')}
             </h2>
             <p className="mt-0.5 text-xs text-ink-muted sm:text-sm">
               {query.trim()
                 ? `Showing matching tools for "${query.trim()}".`
-                : 'Fast, private utilities—ready in one click.'}
+                : t('home.essentials.subtitle', 'Fast, private utilities—ready in one click.')}
             </p>
           </div>
 
@@ -244,7 +246,7 @@ export function SearchIndex({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search any tool (pdf, remove bg, json, qr)..."
+                placeholder={t('hero.searchPlaceholder', 'Search any tool (pdf, remove bg, json, qr)...')}
                 aria-label="Search tools"
                 className="min-h-[46px] w-full bg-transparent px-3 text-sm text-ink-primary placeholder:text-ink-muted focus:outline-none"
               />
@@ -274,7 +276,7 @@ export function SearchIndex({
               href="/tools"
               className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-full bg-[#0071e7] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#0062c8] hover:shadow-md"
             >
-              <span>Browse all tools</span>
+              <span>{t('hero.browseAll', 'Browse all tools')}</span>
               <span aria-hidden="true">→</span>
             </Link>
           </div>
