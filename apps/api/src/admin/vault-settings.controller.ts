@@ -12,7 +12,12 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import { AuditService } from '../audit/audit.service.js';
-import { AdminAuthGuard, type AuthenticatedRequest } from '../identity/auth.guard.js';
+import {
+  AdminAuthGuard,
+  type AuthenticatedRequest,
+  RequirePermissions,
+  RequireRoles,
+} from '../identity/auth.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const UpsertSystemVariableSchema = z.object({
@@ -32,6 +37,7 @@ export class VaultSettingsController {
   ) {}
 
   @Get('system-variables')
+  @RequirePermissions('view')
   async listVariables(@Query('category') category?: string) {
     const items = await this.prisma.systemVariable.findMany({
       ...(category?.trim() ? { where: { category: category.trim() } } : {}),
@@ -41,6 +47,8 @@ export class VaultSettingsController {
   }
 
   @Put('system-variables/:key')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
   async upsertVariable(
     @Param('key') rawKey: string,
     @Body() body: unknown,
@@ -107,6 +115,8 @@ export class VaultSettingsController {
   }
 
   @Delete('system-variables/:key')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
   async deleteVariable(@Param('key') rawKey: string, @Req() req: AuthenticatedRequest) {
     const key = rawKey.trim().toUpperCase();
     const existing = await this.prisma.systemVariable.findUnique({ where: { key } });
@@ -123,6 +133,7 @@ export class VaultSettingsController {
   }
 
   @Get('email/delivery-logs')
+  @RequirePermissions('view')
   async listEmailDeliveryLogs(@Query('limit') limitRaw?: string) {
     const limit = Math.min(Math.max(1, Number(limitRaw) || 50), 100);
     const logs = await this.prisma.emailDeliveryLog.findMany({

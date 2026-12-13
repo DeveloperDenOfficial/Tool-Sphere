@@ -10,7 +10,12 @@ import {
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { AuditService } from '../audit/audit.service.js';
-import { AdminAuthGuard, type AuthenticatedRequest } from '../identity/auth.guard.js';
+import {
+  AdminAuthGuard,
+  type AuthenticatedRequest,
+  RequirePermissions,
+  RequireRoles,
+} from '../identity/auth.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const DEFAULT_CATEGORIES: Record<string, boolean> = {
@@ -42,6 +47,7 @@ export class MonitoringConfigController {
   ) {}
 
   @Get('health')
+  @RequirePermissions('view')
   async getSystemHealth() {
     const dbStart = Date.now();
     let dbStatus: 'UP' | 'DOWN' = 'UP';
@@ -93,6 +99,7 @@ export class MonitoringConfigController {
   }
 
   @Get('alert-config')
+  @RequirePermissions('view')
   async getAlertConfig() {
     const existing = await this.prisma.monitoringAlertConfig.findUnique({ where: { id: 1 } });
     if (existing) return existing;
@@ -105,6 +112,8 @@ export class MonitoringConfigController {
   }
 
   @Put('alert-config')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
   async updateAlertConfig(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
     const parsed = AlertConfigSchema.safeParse(body);
     if (!parsed.success) {

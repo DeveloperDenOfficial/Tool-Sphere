@@ -11,7 +11,12 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import { AuditService } from '../audit/audit.service.js';
-import { AdminAuthGuard, type AuthenticatedRequest } from '../identity/auth.guard.js';
+import {
+  AdminAuthGuard,
+  type AuthenticatedRequest,
+  RequirePermissions,
+  RequireRoles,
+} from '../identity/auth.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const UpsertSlotSchema = z.object({
@@ -34,6 +39,7 @@ export class AiGovernanceController {
   ) {}
 
   @Get('ai-config')
+  @RequirePermissions('view')
   async getOverview() {
     const [slots, events, approvedKnowledge, draftKnowledge] = await Promise.all([
       this.prisma.aiSupportSlotConfig.findMany({ orderBy: [{ priority: 'asc' }, { slotNumber: 'asc' }] }),
@@ -50,6 +56,8 @@ export class AiGovernanceController {
   }
 
   @Put('ai-config/:slotNumber')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
   async upsertSlot(
     @Param('slotNumber') rawSlot: string,
     @Body() body: unknown,
@@ -93,6 +101,7 @@ export class AiGovernanceController {
   }
 
   @Get('ai-events')
+  @RequirePermissions('view')
   async listEvents(@Query('limit') limitRaw?: string) {
     const limit = Math.min(Math.max(1, Number(limitRaw) || 50), 100);
     const events = await this.prisma.aiSupportEventLog.findMany({

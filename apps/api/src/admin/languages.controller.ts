@@ -13,7 +13,12 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import { AuditService } from '../audit/audit.service.js';
-import { AdminAuthGuard, type AuthenticatedRequest } from '../identity/auth.guard.js';
+import {
+  AdminAuthGuard,
+  type AuthenticatedRequest,
+  RequirePermissions,
+  RequireRoles,
+} from '../identity/auth.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const UpsertLanguagePackSchema = z.object({
@@ -48,6 +53,7 @@ export class LanguagesAdminController {
   ) {}
 
   @Get()
+  @RequirePermissions('view')
   async listPacks() {
     const packs = await this.prisma.languagePack.findMany({
       orderBy: [{ isDefault: 'desc' }, { code: 'asc' }],
@@ -69,6 +75,8 @@ export class LanguagesAdminController {
   }
 
   @Put(':code')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
+  @RequirePermissions('configure')
   async upsertPack(
     @Param('code') rawCode: string,
     @Body() body: unknown,
@@ -103,6 +111,8 @@ export class LanguagesAdminController {
   }
 
   @Patch(':code/toggle')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
+  @RequirePermissions('configure')
   async togglePack(
     @Param('code') rawCode: string,
     @Body() body: unknown,
@@ -128,6 +138,8 @@ export class LanguagesAdminController {
   }
 
   @Delete(':code')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('delete')
   async deletePack(@Param('code') rawCode: string, @Req() req: AuthenticatedRequest) {
     const code = normalizeCode(rawCode);
     const existing = await this.prisma.languagePack.findUnique({ where: { code } });
@@ -147,6 +159,7 @@ export class LanguagesAdminController {
   }
 
   @Get(':code/entries')
+  @RequirePermissions('view')
   async listEntries(@Param('code') rawCode: string) {
     const code = normalizeCode(rawCode);
     const pack = await this.prisma.languagePack.findUnique({ where: { code } });
@@ -159,6 +172,8 @@ export class LanguagesAdminController {
   }
 
   @Put(':code/entries')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
+  @RequirePermissions('edit')
   async upsertEntry(
     @Param('code') rawCode: string,
     @Body() body: unknown,
