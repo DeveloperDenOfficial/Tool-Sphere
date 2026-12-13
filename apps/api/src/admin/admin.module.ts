@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { IdentityModule } from '../identity/identity.module.js';
 import { AdminController } from './admin.controller.js';
 import { AdminService } from './admin.service.js';
+import { AiGovernanceController } from './ai-governance.controller.js';
 import {
   AdminHomepageHeroController,
   PublicHomepageHeroController,
@@ -18,6 +19,7 @@ import { SystemSettingsService } from './system-settings.service.js';
   imports: [IdentityModule],
   controllers: [
     AdminController,
+    AiGovernanceController,
     AdminHomepageHeroController,
     PublicHomepageHeroController,
     LanguagesAdminController,

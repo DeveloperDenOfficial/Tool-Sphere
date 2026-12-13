@@ -906,6 +906,37 @@ model TranslationEntry {
   @@map("translation_entries")
 }
 
+model AiSupportSlotConfig {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slotNumber      Int      @unique @map("slot_number")
+  provider        String   @default("GEMINI") @db.VarChar(48)
+  modelName       String   @map("model_name") @db.VarChar(120)
+  enabled         Boolean  @default(true)
+  priority        Int      @default(1)
+  maxTokens       Int      @default(2048) @map("max_tokens")
+  temperature     Float    @default(0.4)
+  timeoutMs       Int      @default(15000) @map("timeout_ms")
+  fallbackOnError Boolean  @default(true) @map("fallback_on_error")
+  updatedByAdmin  String?  @map("updated_by_admin") @db.Uuid
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("ai_support_slot_configs")
+}
+
+model AiSupportEventLog {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slotNumber Int      @map("slot_number")
+  provider   String   @db.VarChar(48)
+  modelName  String   @map("model_name") @db.VarChar(120)
+  status     String   @db.VarChar(24)
+  latencyMs  Int?     @map("latency_ms")
+  error      String?  @db.Text
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([createdAt(sort: Desc)])
+  @@map("ai_support_event_logs")
+}
+
 model AiKnowledgeItem {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   toolSlug   String?  @map("tool_slug")
