@@ -380,8 +380,8 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
   if (isLoginRoute) {
     return (
       <ThemeProvider>
-        <div className="flex min-h-screen flex-col bg-canvas text-ink-primary">
-          <header className="flex h-16 items-center justify-between border-b border-hairline bg-surface px-4 md:px-6">
+        <div className="flex min-h-screen flex-col text-[var(--text-primary)]">
+          <header className="glass-header flex h-16 items-center justify-between px-4 md:px-6">
             <Link href="/" className="flex items-center gap-2.5 font-display text-base font-bold tracking-tight">
               <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#0071e7] font-mono text-xs font-bold text-white">
                 TS
@@ -515,9 +515,9 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
 
   return (
     <ThemeProvider>
-      <div className="flex min-h-screen bg-canvas text-ink-primary">
+      <div className="flex min-h-screen text-[var(--text-primary)]">
         <aside
-          className={`sticky top-0 hidden h-screen shrink-0 border-r border-hairline bg-surface transition-[width] duration-200 lg:block ${
+          className={`glass-sidebar sticky top-0 hidden h-screen shrink-0 transition-[width] duration-200 lg:block ${
             collapsed ? 'w-[74px]' : 'w-64'
           }`}
         >
@@ -527,14 +527,14 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
         {drawerOpen ? (
           <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Admin menu">
             <div className="fixed inset-0 bg-black/50 backdrop-blur-xs" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
-            <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r border-hairline bg-surface shadow-2xl">
+            <aside className="glass-sidebar relative z-10 h-full w-72 max-w-[85vw] shadow-2xl">
               {renderSidebar(false)}
             </aside>
           </div>
         ) : null}
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-hairline bg-surface/90 px-4 backdrop-blur-md md:px-6">
+          <header className="glass-header sticky top-0 z-30 flex h-16 items-center justify-between gap-4 px-4 md:px-6">
             <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"

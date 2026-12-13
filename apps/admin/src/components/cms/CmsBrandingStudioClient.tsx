@@ -586,6 +586,112 @@ export function CmsBrandingStudioClient() {
             />
             Enable maintenance mode banner across storefront
           </label>
+
+          {/* Authentication Pages Visual Panel (GCS Parity) */}
+          <div className="glass-inset-panel space-y-4 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold text-[var(--fg)]">
+                  Authentication Pages Visual Panel (Login &amp; Registration)
+                </div>
+                <p className="text-[11px] text-[var(--fg-muted)]">
+                  Manage the visual showcase shown alongside Login and Sign Up forms.
+                </p>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--fg)]">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.homepageSectionsJson.authVisualEnabled ?? true)}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      homepageSectionsJson: {
+                        ...form.homepageSectionsJson,
+                        authVisualEnabled: e.target.checked,
+                      },
+                    })
+                  }
+                />
+                Show Visual Panel
+              </label>
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {(
+                [
+                  ['authLoginVisualUrl', 'Login Page Visual URL'],
+                  ['authRegisterVisualUrl', 'Registration Page Visual URL'],
+                ] as const
+              ).map(([field, label]) => {
+                const url = String(form.homepageSectionsJson[field] ?? '');
+                return (
+                  <div key={field} className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-3">
+                    <span className="block text-[11px] font-semibold text-[var(--fg-muted)]">{label}</span>
+                    {url ? (
+                      <img
+                        src={url}
+                        alt={label}
+                        className="h-28 w-full rounded-lg border border-[var(--border)] object-contain"
+                      />
+                    ) : (
+                      <div className="grid h-28 place-items-center rounded-lg border border-dashed border-[var(--border)] text-[11px] text-[var(--fg-muted)]">
+                        No visual configured
+                      </div>
+                    )}
+                    <input
+                      value={url}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          homepageSectionsJson: {
+                            ...form.homepageSectionsJson,
+                            [field]: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="https://.../auth-visual.png"
+                      className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <label className="space-y-1 text-xs">
+                <span className="font-semibold text-[var(--fg-muted)]">Visual Panel Headline</span>
+                <input
+                  value={String(form.homepageSectionsJson.authVisualHeadline ?? '')}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      homepageSectionsJson: {
+                        ...form.homepageSectionsJson,
+                        authVisualHeadline: e.target.value,
+                      },
+                    })
+                  }
+                  placeholder="Fast, private tools right in your browser"
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--fg)]"
+                />
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="font-semibold text-[var(--fg-muted)]">Visual Panel Subtitle</span>
+                <input
+                  value={String(form.homepageSectionsJson.authVisualSubtext ?? '')}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      homepageSectionsJson: {
+                        ...form.homepageSectionsJson,
+                        authVisualSubtext: e.target.value,
+                      },
+                    })
+                  }
+                  placeholder="No unnecessary uploads. Your files stay yours."
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--fg)]"
+                />
+              </label>
+            </div>
+          </div>
         </section>
       )}
 

@@ -177,6 +177,40 @@ export class AiOrchestratorService {
 
     const startedAt = Date.now();
     const requestedModel = gov?.published.defaultModel ?? 'gemini-default';
+    let slots: Array<{
+      slotNumber: number;
+      provider: string;
+      modelName: string;
+      fallbackOnError: boolean;
+    }> = [];
+    if (this.prisma?.aiSupportSlotConfig) {
+      try {
+        const dbSlots = await this.prisma.aiSupportSlotConfig.findMany({
+          where: { enabled: true },
+          orderBy: [{ priority: 'asc' }, { slotNumber: 'asc' }],
+          select: {
+            slotNumber: true,
+            provider: true,
+            modelName: true,
+            fallbackOnError: true,
+          },
+        });
+        slots = dbSlots;
+      } catch {
+        slots = [];
+      }
+    }
+    if (slots.length === 0) {
+      slots = [
+        {
+          slotNumber: 1,
+          provider: 'GEMINI',
+          modelName: requestedModel,
+          fallbackOnError: false,
+        },
+      ];
+    }
+
     try {
       const parts = [
         gov?.published.systemPreamble ?? '',
@@ -184,16 +218,56 @@ export class AiOrchestratorService {
         spec.systemInstruction,
       ].filter((s) => s.trim().length > 0);
       const instruction = parts.join('\n\n');
-      const res = await this.aiProvider.generateStructuredJson({
-        systemInstruction: instruction,
-        prompt: params.prompt,
-        ...(gov?.published.defaultModel ? { model: gov.published.defaultModel } : {}),
-      });
+
+      let res: { model: string; jsonText: string; totalTokens: number } | undefined;
+      let usedSlot = slots[0]!;
+      let lastErr: unknown;
+
+      for (const slot of slots) {
+        const slotStartedAt = Date.now();
+        try {
+          res = await this.aiProvider.generateStructuredJson({
+            systemInstruction: instruction,
+            prompt: params.prompt,
+            ...(slot.modelName && slot.modelName !== 'gemini-default'
+              ? { model: slot.modelName }
+              : gov?.published.defaultModel
+                ? { model: gov.published.defaultModel }
+                : {}),
+          });
+          usedSlot = slot;
+          await this.recordAiEvent({
+            slotNumber: slot.slotNumber,
+            provider: slot.provider,
+            modelName: res.model,
+            status: 'SUCCESS',
+            latencyMs: Date.now() - slotStartedAt,
+          });
+          break;
+        } catch (slotErr) {
+          lastErr = slotErr;
+          await this.recordAiEvent({
+            slotNumber: slot.slotNumber,
+            provider: slot.provider,
+            modelName: slot.modelName || requestedModel,
+            status: 'FAILED',
+            latencyMs: Date.now() - slotStartedAt,
+            error: slotErr instanceof Error ? slotErr.message : 'execution_failed',
+          });
+          if (!slot.fallbackOnError) {
+            throw slotErr;
+          }
+        }
+      }
+
+      if (!res) {
+        throw lastErr ?? new Error('All configured AI slots failed.');
+      }
 
       const parsedOutput: unknown = JSON.parse(res.jsonText);
       const result: AiRunResult = {
         toolSlug: spec.slug,
-        model: res.model,
+        model: res.model || usedSlot.modelName,
         output: parsedOutput,
         creditCost: spec.creditCost,
         totalTokens: res.totalTokens,
@@ -209,20 +283,8 @@ export class AiOrchestratorService {
         );
       }
 
-      await this.recordAiEvent({
-        modelName: res.model,
-        status: 'SUCCESS',
-        latencyMs: Date.now() - startedAt,
-      });
-
       return result;
     } catch (err) {
-      await this.recordAiEvent({
-        modelName: requestedModel,
-        status: 'FAILED',
-        latencyMs: Date.now() - startedAt,
-        error: err instanceof Error ? err.message : 'execution_failed',
-      });
       if (shouldMeter && params.workspaceId) {
         await this.ledger
           .releaseCredits(params.workspaceId, spec.creditCost, releaseKey, spec.slug, {
@@ -231,6 +293,7 @@ export class AiOrchestratorService {
           } as Prisma.InputJsonValue)
           .catch(() => undefined);
       }
+      void startedAt;
       throw err;
     }
   }
