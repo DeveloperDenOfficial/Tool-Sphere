@@ -26,13 +26,24 @@ interface TicketRow {
 export function AdminSupportClient() {
   const [tickets, setTickets] = useState<TicketRow[]>([]);
   const [filter, setFilter] = useState('ALL');
+  const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<TicketRow | null>(null);
   const [replyText, setReplyText] = useState('');
   const [replyBusy, setReplyBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [unauth, setUnauth] = useState(false);
-  const pagination = usePagination(tickets, ADMIN_MAX_PAGE_SIZE);
+
+  const filteredTickets = tickets.filter((t) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      t.subject.toLowerCase().includes(q) ||
+      t.email.toLowerCase().includes(q) ||
+      t.message.toLowerCase().includes(q)
+    );
+  });
+  const pagination = usePagination(filteredTickets, ADMIN_MAX_PAGE_SIZE);
 
   const load = useCallback(async (status: string) => {
     setLoading(true);
@@ -100,66 +111,131 @@ export function AdminSupportClient() {
 
   if (unauth) {
     return (
-      <Notice tone="info" title="Sign in required" action={<Link href="/login"><Button size="sm" variant="primary">Sign In</Button></Link>}>
+      <Notice
+        tone="info"
+        title="Sign in required"
+        action={
+          <Link href="/login">
+            <Button size="sm" variant="primary">Sign In</Button>
+          </Link>
+        }
+      >
         Sign in with an admin account to manage support tickets.
       </Notice>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        {['ALL', 'OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].map((st) => (
-          <Button key={st} size="sm" variant={filter === st ? 'primary' : 'secondary'} onClick={() => setFilter(st)}>
-            {st}
-          </Button>
-        ))}
+    <div className="space-y-5">
+      <div className="pearl-card p-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span className="px-2.5 py-0.5 rounded-full bg-[#0071e7]/12 text-[#0071e7] text-[10px] font-bold uppercase tracking-wider">
+            Customer Support Desk
+          </span>
+          <h1 className="text-xl font-semibold text-[var(--fg)] tracking-tight mt-1">
+            Support Ticket Inbox
+          </h1>
+          <p className="text-xs text-[var(--fg-muted)] mt-0.5">
+            Triage, search, reply in threaded conversations, and resolve customer inquiries.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void load(filter)}
+          className="rounded-full glass-inset-panel px-4 py-1.5 text-xs font-semibold text-[var(--fg)] cursor-pointer"
+        >
+          ↻ Refresh Queue
+        </button>
       </div>
+
+      <div className="pearl-card p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-1.5">
+          {['ALL', 'OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setFilter(st)}
+              className={`rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer transition-colors ${
+                filter === st
+                  ? 'bg-[#0071e7] text-white'
+                  : 'glass-inset-panel text-[var(--fg-muted)] hover:text-[var(--fg)]'
+              }`}
+            >
+              {st}
+            </button>
+          ))}
+        </div>
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search subject, email, message..."
+          className="h-8 w-60 rounded-full glass-inset-panel px-3 text-xs text-[var(--fg)] outline-none focus:ring-2 focus:ring-[#0071e7]/40"
+        />
+      </div>
+
       {error ? <Notice tone="error" title="Error">{error}</Notice> : null}
-      <div className="overflow-x-auto rounded-xl border border-hairline bg-surface">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead>
-            <tr className="border-b border-hairline text-xs uppercase tracking-wide text-ink-muted">
-              <th className="px-4 py-2.5">Ticket</th>
-              <th className="px-4 py-2.5">User Email</th>
-              <th className="px-4 py-2.5">Status</th>
-              <th className="px-4 py-2.5">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan={4} className="px-4 py-6 text-center font-mono text-xs text-ink-muted">Loading tickets...</td></tr>
-            ) : tickets.length === 0 ? (
-              <tr><td colSpan={4} className="px-4 py-6 text-center text-xs text-ink-muted">No support tickets found.</td></tr>
-            ) : (
-              pagination.pageItems.map((t) => (
-                <tr key={t.id} className="border-b border-hairline last:border-none hover:bg-inset">
-                  <td className="px-4 py-3">
-                    <div className="font-semibold">{t.subject}</div>
-                    <div className="line-clamp-1 text-xs text-ink-muted">{t.message}</div>
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs">{t.email}</td>
-                  <td className="px-4 py-3"><Badge tone={t.status === 'OPEN' ? 'signal' : 'teal'}>{t.status}</Badge></td>
-                  <td className="flex flex-wrap items-center gap-2 px-4 py-3">
-                    <Button size="sm" variant="secondary" onClick={() => void openTicketThread(t)}>
-                      Thread
-                    </Button>
-                    <select
-                      value={t.status}
-                      onChange={(e) => void updateStatus(t.id, e.target.value as TicketRow['status'])}
-                      className="rounded border border-hairline bg-inset px-2 py-1 font-mono text-xs"
-                    >
-                      <option value="OPEN">OPEN</option>
-                      <option value="IN_PROGRESS">IN_PROGRESS</option>
-                      <option value="RESOLVED">RESOLVED</option>
-                      <option value="CLOSED">CLOSED</option>
-                    </select>
+
+      <div className="pearl-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="glass-table w-full border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-[var(--border)] text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                <th className="px-4 py-3">Ticket</th>
+                <th className="px-4 py-3">User Email</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border)]">
+              {loading ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center font-mono text-[var(--fg-muted)]">
+                    Loading tickets...
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : filteredTickets.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center text-[var(--fg-muted)]">
+                    No support tickets found.
+                  </td>
+                </tr>
+              ) : (
+                pagination.pageItems.map((t) => (
+                  <tr key={t.id} className="hover:bg-[#0071e7]/5 transition-colors">
+                    <td className="px-4 py-3">
+                      <div className="font-semibold text-[var(--fg)]">{t.subject}</div>
+                      <div className="line-clamp-1 text-[11px] text-[var(--fg-muted)]">{t.message}</div>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[11px] text-[var(--fg-muted)]">{t.email}</td>
+                    <td className="px-4 py-3">
+                      <Badge tone={t.status === 'OPEN' ? 'signal' : 'teal'}>{t.status}</Badge>
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => void openTicketThread(t)}
+                        className="rounded-full bg-[#0071e7] px-3 py-1 text-[11px] font-semibold text-white hover:opacity-90 cursor-pointer"
+                      >
+                        Open Thread
+                      </button>
+                      <select
+                        value={t.status}
+                        onChange={(e) => void updateStatus(t.id, e.target.value as TicketRow['status'])}
+                        className="rounded-lg glass-inset-panel px-2 py-1 font-mono text-[11px] text-[var(--fg)]"
+                      >
+                        <option value="OPEN">OPEN</option>
+                        <option value="IN_PROGRESS">IN_PROGRESS</option>
+                        <option value="RESOLVED">RESOLVED</option>
+                        <option value="CLOSED">CLOSED</option>
+                      </select>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
         <PaginationBar
           page={pagination.page}
           pageSize={pagination.pageSize}
@@ -175,17 +251,17 @@ export function AdminSupportClient() {
           role="dialog"
           aria-modal="true"
           aria-label="Ticket details"
-          className="fixed inset-0 z-[110] flex justify-end bg-black/50 backdrop-blur-xs"
+          className="fixed inset-0 z-[110] flex justify-end bg-slate-950/60 backdrop-blur-sm"
           onClick={(e) => {
             if (e.target === e.currentTarget) setSelected(null);
           }}
         >
-          <div className="flex h-full w-full max-w-lg flex-col border-l border-hairline bg-surface p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-hairline pb-4">
+          <div className="flex h-full w-full max-w-lg flex-col pearl-card rounded-none rounded-l-2xl p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-4">
               <div>
                 <Badge tone={selected.status === 'OPEN' ? 'signal' : 'teal'}>{selected.status}</Badge>
-                <h2 className="mt-2 font-display text-lg font-bold text-ink-primary">{selected.subject}</h2>
-                <div className="mt-1 font-mono text-xs text-ink-muted">
+                <h2 className="mt-2 text-lg font-bold text-[var(--fg)]">{selected.subject}</h2>
+                <div className="mt-1 font-mono text-[11px] text-[var(--fg-muted)]">
                   {selected.email} · {new Date(selected.createdAt).toLocaleString()}
                 </div>
               </div>
@@ -193,27 +269,29 @@ export function AdminSupportClient() {
                 type="button"
                 aria-label="Close drawer"
                 onClick={() => setSelected(null)}
-                className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-ink-muted hover:bg-inset"
+                className="grid h-8 w-8 cursor-pointer place-items-center rounded-full glass-inset-panel text-[var(--fg-muted)] hover:text-[var(--fg)]"
               >
                 ✕
               </button>
             </div>
 
-            <div className="flex-1 space-y-3 overflow-y-auto py-4 text-sm">
-              <div className="rounded-xl border border-hairline bg-inset p-3 whitespace-pre-wrap text-ink-primary">
-                <div className="mb-1 font-mono text-[10px] uppercase text-ink-muted">Initial Message · {selected.email}</div>
+            <div className="flex-1 space-y-3 overflow-y-auto py-4 text-xs">
+              <div className="glass-inset-panel p-3.5 whitespace-pre-wrap text-[var(--fg)]">
+                <div className="mb-1 font-mono text-[10px] uppercase text-[var(--fg-muted)]">
+                  Initial Message · {selected.email}
+                </div>
                 {selected.message}
               </div>
               {(selected.messages ?? []).map((m) => (
                 <div
                   key={m.id}
-                  className={`rounded-xl border p-3 text-xs whitespace-pre-wrap ${
+                  className={`rounded-xl p-3.5 text-xs whitespace-pre-wrap ${
                     m.senderRole === 'ADMIN'
-                      ? 'ml-4 border-[#0071e7]/30 bg-[#0071e7]/5 text-ink-primary'
-                      : 'mr-4 border-hairline bg-inset text-ink-primary'
+                      ? 'ml-4 border border-[#0071e7]/30 bg-[#0071e7]/10 text-[var(--fg)]'
+                      : 'mr-4 glass-inset-panel text-[var(--fg)]'
                   }`}
                 >
-                  <div className="mb-1 font-mono text-[10px] uppercase text-ink-muted">
+                  <div className="mb-1 font-mono text-[10px] uppercase text-[var(--fg-muted)]">
                     {m.senderRole} · {new Date(m.createdAt).toLocaleString()}
                   </div>
                   {m.body}
@@ -221,32 +299,40 @@ export function AdminSupportClient() {
               ))}
             </div>
 
-            <form onSubmit={sendReply} className="space-y-2 border-t border-hairline pt-3">
+            <form onSubmit={(e) => void sendReply(e)} className="space-y-2 border-t border-[var(--border)] pt-3">
               <textarea
-                rows={2}
+                rows={3}
                 required
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
                 placeholder="Write a reply to the user..."
-                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-xs outline-none focus:border-[#0071e7]"
+                className="w-full rounded-lg glass-inset-panel px-3 py-2 text-xs text-[var(--fg)] outline-none focus:ring-2 focus:ring-[#0071e7]/40"
               />
-              <Button size="sm" variant="primary" type="submit" disabled={replyBusy}>
+              <button
+                type="submit"
+                disabled={replyBusy}
+                className="btn-sovereign px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+              >
                 {replyBusy ? 'Sending...' : 'Send Reply'}
-              </Button>
+              </button>
             </form>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
-              <span className="text-xs font-semibold text-ink-muted">Update Status:</span>
-              <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4 mt-3">
+              <span className="text-[11px] font-semibold text-[var(--fg-muted)]">Status:</span>
+              <div className="flex flex-wrap gap-1.5">
                 {(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'] as const).map((st) => (
-                  <Button
+                  <button
                     key={st}
-                    size="sm"
-                    variant={selected.status === st ? 'primary' : 'secondary'}
+                    type="button"
                     onClick={() => void updateStatus(selected.id, st)}
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer ${
+                      selected.status === st
+                        ? 'bg-[#0071e7] text-white'
+                        : 'glass-inset-panel text-[var(--fg-muted)] hover:text-[var(--fg)]'
+                    }`}
                   >
                     {st}
-                  </Button>
+                  </button>
                 ))}
               </div>
             </div>

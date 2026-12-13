@@ -3,12 +3,7 @@
 import { ADMIN_MAX_PAGE_SIZE, Badge, Button, Notice, PaginationBar } from '@toolsphere/ui';
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
-
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ??
-  (typeof window !== 'undefined' && window.location.hostname !== 'localhost'
-    ? '/api/v1'
-    : 'http://localhost:4000/api/v1');
+import { adminFetch } from '@/lib/adminApi';
 
 interface AuditLogRow {
   readonly id: string;
@@ -65,21 +60,18 @@ export function AdminAuditClient() {
         pageSize: String(ADMIN_MAX_PAGE_SIZE),
         ...(filter.trim() ? { action: filter.trim() } : {}),
       });
-      const res = await fetch(`${API_URL}/audit/logs?${qs.toString()}`, { credentials: 'include' });
-      if (res.status === 401 || res.status === 403) {
-        setUnauth(true);
-        setLogs([]);
-        setTotalCount(0);
-        return;
-      }
-      if (!res.ok) {
-        throw new Error(`Failed to load audit logs (${res.status})`);
-      }
-      const data = (await res.json()) as { logs?: AuditLogRow[]; total?: number };
+      const data = await adminFetch<{ logs?: AuditLogRow[]; total?: number }>(`/audit/logs?${qs.toString()}`);
       setLogs(data.logs ?? []);
       setTotalCount(data.total ?? (data.logs?.length ?? 0));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to reach API.');
+      const status = (err as { status?: number }).status;
+      if (status === 401 || status === 403) {
+        setUnauth(true);
+        setLogs([]);
+        setTotalCount(0);
+      } else {
+        setError(err instanceof Error ? err.message : 'Unable to reach API.');
+      }
     } finally {
       setLoading(false);
     }
@@ -95,8 +87,8 @@ export function AdminAuditClient() {
         tone="info"
         title="Sign in required"
         action={
-          <Link href="/login" className="text-xs font-semibold text-signal-text hover:underline">
-            Go to Admin Login →
+          <Link href="/login">
+            <Button size="sm" variant="primary">Go to Admin Login →</Button>
           </Link>
         }
       >
@@ -106,76 +98,103 @@ export function AdminAuditClient() {
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <input
-          type="search"
-          value={actionFilter}
-          onChange={(e) => {
-            setPage(1);
-            setActionFilter(e.target.value);
-          }}
-          placeholder="Filter by action (e.g. admin.login, tool.updated)..."
-          className="w-full max-w-xs rounded-md border border-hairline bg-inset px-3 py-1.5 text-sm text-ink-primary outline-none focus:border-signal"
-        />
-        <div className="flex gap-2">
-          <Button size="sm" onClick={exportCsv} disabled={logs.length === 0}>
-            Export CSV
-          </Button>
-          <Button size="sm" onClick={() => void loadLogs(page, actionFilter)} disabled={loading}>
-            {loading ? 'Refreshing...' : 'Refresh Logs'}
-          </Button>
+    <div className="space-y-5">
+      <div className="pearl-card p-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span className="px-2.5 py-0.5 rounded-full bg-[#0071e7]/12 text-[#0071e7] text-[10px] font-bold uppercase tracking-wider">
+            Security &amp; Compliance
+          </span>
+          <h1 className="text-xl font-semibold text-[var(--fg)] tracking-tight mt-1">
+            Immutable Audit Logs
+          </h1>
+          <p className="text-xs text-[var(--fg-muted)] mt-0.5">
+            Inspect every administrative action, configuration change, and security event.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <input
+            type="search"
+            value={actionFilter}
+            onChange={(e) => {
+              setPage(1);
+              setActionFilter(e.target.value);
+            }}
+            placeholder="Filter action (e.g. admin.login)..."
+            className="h-9 w-60 rounded-full glass-inset-panel px-3.5 text-xs text-[var(--fg)] outline-none focus:ring-2 focus:ring-[#0071e7]/40"
+          />
+          <button
+            type="button"
+            onClick={exportCsv}
+            disabled={logs.length === 0}
+            className="rounded-full glass-inset-panel px-4 py-1.5 text-xs font-semibold text-[var(--fg)] disabled:opacity-40 cursor-pointer"
+          >
+            ↓ Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => void loadLogs(page, actionFilter)}
+            disabled={loading}
+            className="btn-sovereign px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+          >
+            {loading ? 'Refreshing...' : '↻ Refresh'}
+          </button>
         </div>
       </div>
 
       {error ? <Notice tone="error" title="Error">{error}</Notice> : null}
 
-      <div className="overflow-x-auto rounded-md border border-hairline bg-surface">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead>
-            <tr className="border-b border-hairline text-xs uppercase tracking-wide text-ink-muted">
-              <th className="px-4 py-2.5">Timestamp</th>
-              <th className="px-4 py-2.5">Action</th>
-              <th className="px-4 py-2.5">Entity</th>
-              <th className="px-4 py-2.5">IP</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={4} className="px-4 py-6 text-center font-mono text-xs text-ink-muted">
-                  Loading audit logs...
-                </td>
+      <div className="pearl-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="glass-table w-full border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-[var(--border)] text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                <th className="px-4 py-3">Timestamp</th>
+                <th className="px-4 py-3">Action</th>
+                <th className="px-4 py-3">Entity</th>
+                <th className="px-4 py-3">IP Address</th>
               </tr>
-            ) : logs.length === 0 ? (
-              <tr>
-                <td colSpan={4} className="px-4 py-6 text-center text-xs text-ink-muted">
-                  No audit events recorded yet.
-                </td>
-              </tr>
-            ) : (
-              logs.map((row) => (
-                <tr
-                  key={row.id}
-                  onClick={() => setSelectedLog(row)}
-                  className="cursor-pointer border-b border-hairline transition-colors last:border-none hover:bg-inset"
-                >
-                  <td className="px-4 py-2.5 font-mono text-xs text-ink-muted">
-                    {new Date(row.createdAt).toLocaleString()}
+            </thead>
+            <tbody className="divide-y divide-[var(--border)]">
+              {loading ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center font-mono text-[var(--fg-muted)]">
+                    Loading audit logs...
                   </td>
-                  <td className="px-4 py-2.5">
-                    <Badge tone={row.action.includes('failed') ? 'signal' : 'teal'}>{row.action}</Badge>
-                  </td>
-                  <td className="px-4 py-2.5 font-mono text-xs">
-                    {row.entityType}
-                    {row.entityId ? `:${row.entityId.slice(0, 8)}` : ''}
-                  </td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-ink-muted">{row.ipAddress ?? '—'}</td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : logs.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center text-[var(--fg-muted)]">
+                    No audit events recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                logs.map((row) => (
+                  <tr
+                    key={row.id}
+                    onClick={() => setSelectedLog(row)}
+                    className="cursor-pointer transition-colors hover:bg-[#0071e7]/5"
+                  >
+                    <td className="px-4 py-3 font-mono text-[11px] text-[var(--fg-muted)] whitespace-nowrap">
+                      {new Date(row.createdAt).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge tone={row.action.includes('failed') || row.action.includes('reset') ? 'signal' : 'teal'}>
+                        {row.action}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[11px] text-[var(--fg)]">
+                      {row.entityType}
+                      {row.entityId ? `:${row.entityId.slice(0, 8)}` : ''}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[11px] text-[var(--fg-muted)]">
+                      {row.ipAddress ?? '—'}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
         <PaginationBar
           page={page}
           pageSize={ADMIN_MAX_PAGE_SIZE}
@@ -193,20 +212,20 @@ export function AdminAuditClient() {
           onClick={(e) => {
             if (e.target === e.currentTarget) setSelectedLog(null);
           }}
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-xl rounded-2xl border border-hairline bg-surface p-5 shadow-xl space-y-4">
+          <div className="w-full max-w-xl pearl-card p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-ink-primary">Audit Event Inspector</h2>
+              <h2 className="text-sm font-bold text-[var(--fg)]">Audit Event Inspector</h2>
               <button
                 type="button"
                 onClick={() => setSelectedLog(null)}
-                className="rounded-lg border border-hairline bg-inset px-2.5 py-1 text-xs font-semibold text-ink-primary"
+                className="rounded-full glass-inset-panel px-3 py-1 text-xs font-semibold text-[var(--fg)] cursor-pointer"
               >
                 Close
               </button>
             </div>
-            <pre className="max-h-96 overflow-auto rounded-xl border border-hairline bg-inset p-3.5 font-mono text-[11px] text-ink-primary">
+            <pre className="max-h-96 overflow-auto rounded-xl glass-inset-panel p-4 font-mono text-[11px] text-[var(--fg)]">
               {JSON.stringify(selectedLog, null, 2)}
             </pre>
           </div>
