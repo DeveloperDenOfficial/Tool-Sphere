@@ -76,6 +76,28 @@ export function SiteShell({
         setLocale(languages.defaultLocale || 'en');
         document.documentElement.lang = languages.defaultLocale || 'en';
       }
+
+      // Report unsupported browser locale once per session for Admin demand list
+      const navLang = (navigator.language || '').toLowerCase().split('-')[0] ?? '';
+      if (
+        navLang &&
+        navLang.length === 2 &&
+        navLang !== 'en' &&
+        !languages.enabledLocales.includes(navLang) &&
+        !window.sessionStorage.getItem('ts_locale_demand_sent')
+      ) {
+        window.sessionStorage.setItem('ts_locale_demand_sent', '1');
+        const apiUrl =
+          process.env.NEXT_PUBLIC_API_URL ??
+          (window.location.hostname !== 'localhost'
+            ? '/api/v1'
+            : 'http://localhost:4000/api/v1');
+        void fetch(`${apiUrl}/i18n/demand`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: navLang }),
+        }).catch(() => undefined);
+      }
     } catch {
       // Ignore storage errors
     }

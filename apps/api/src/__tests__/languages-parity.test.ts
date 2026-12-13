@@ -122,4 +122,36 @@ describe('Languages & Translations GCS 1:1 parity', () => {
     expect(res.messages['nav.allTools']).toBe(STARTER_PACKS.es!['nav.allTools']);
     expect(res.messages['tool.related']).toBe(MASTER_EN_TEMPLATE['tool.related']);
   });
+
+  it('persists and retrieves unsupported visitor locale demand in SystemVariable', async () => {
+    let stored: string | null = null;
+    const prisma = {
+      languagePack: { findUnique: vi.fn().mockResolvedValue(null) },
+      systemVariable: {
+        findUnique: vi.fn().mockImplementation(async () => (stored ? { value: stored } : null)),
+        upsert: vi.fn().mockImplementation(async ({ create, update }: { create: { value: string }; update: { value: string } }) => {
+          stored = stored ? update.value : create.value;
+          return { value: stored };
+        }),
+        update: vi.fn().mockImplementation(async ({ data }: { data: { value: string } }) => {
+          stored = data.value;
+          return { value: stored };
+        }),
+      },
+    };
+    const pub = new LanguagesPublicController(prisma as never);
+    const admin = new LanguagesAdminController(prisma as never, { record: vi.fn() } as never, {} as never);
+
+    expect(await pub.recordVisitorDemand({ code: 'en' })).toEqual({ recorded: false });
+    expect(await pub.recordVisitorDemand({ code: 'fr' })).toEqual({ recorded: true, code: 'fr' });
+    expect(await pub.recordVisitorDemand({ code: 'fr' })).toEqual({ recorded: true, code: 'fr' });
+    const list = await admin.getDemand();
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]?.code).toBe('fr');
+    expect(list.items[0]?.count).toBe(2);
+
+    await admin.dismissDemand('fr');
+    const after = await admin.getDemand();
+    expect(after.items).toHaveLength(0);
+  });
 });

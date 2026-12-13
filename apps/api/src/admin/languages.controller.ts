@@ -215,8 +215,50 @@ export class LanguagesAdminController {
 
   @Get('demand')
   @RequirePermissions('view')
-  getDemand() {
-    return { items: [] as Array<{ code: string; count: number; lastSeenAt: string | null }> };
+  async getDemand() {
+    const row = await this.prisma.systemVariable.findUnique({
+      where: { key: 'I18N_VISITOR_DEMAND' },
+    });
+    if (!row?.value) return { items: [] };
+    try {
+      const parsed = JSON.parse(row.value) as Array<{
+        code: string;
+        count: number;
+        lastSeenAt: string | null;
+      }>;
+      const items = Array.isArray(parsed)
+        ? [...parsed].sort((a, b) => b.count - a.count)
+        : [];
+      return { items };
+    } catch {
+      return { items: [] };
+    }
+  }
+
+  @Delete('demand/:code')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
+  @RequirePermissions('configure')
+  async dismissDemand(@Param('code') rawCode: string) {
+    const code = normalizeCode(rawCode);
+    const row = await this.prisma.systemVariable.findUnique({
+      where: { key: 'I18N_VISITOR_DEMAND' },
+    });
+    if (!row?.value) return { dismissed: true };
+    try {
+      const parsed = JSON.parse(row.value) as Array<{
+        code: string;
+        count: number;
+        lastSeenAt: string | null;
+      }>;
+      const next = (Array.isArray(parsed) ? parsed : []).filter((i) => i.code !== code);
+      await this.prisma.systemVariable.update({
+        where: { key: 'I18N_VISITOR_DEMAND' },
+        data: { value: JSON.stringify(next) },
+      });
+    } catch {
+      // ignore malformed stored JSON
+    }
+    return { dismissed: true };
   }
 
   @Post('sync-jobs')
@@ -439,6 +481,62 @@ export class LanguagesAdminController {
 @Controller('i18n')
 export class LanguagesPublicController {
   constructor(private readonly prisma: PrismaService) {}
+
+  @Post('demand')
+  async recordVisitorDemand(@Body() body: unknown) {
+    const parsed = z.object({ code: z.string().trim().min(2).max(16) }).safeParse(body);
+    if (!parsed.success) return { recorded: false };
+    let code: string;
+    try {
+      code = normalizeCode(parsed.data.code);
+    } catch {
+      return { recorded: false };
+    }
+    if (code === 'en') return { recorded: false };
+
+    const existingPack = await this.prisma.languagePack.findUnique({ where: { code } });
+    if (existingPack?.isEnabled) return { recorded: false };
+
+    const row = await this.prisma.systemVariable.findUnique({
+      where: { key: 'I18N_VISITOR_DEMAND' },
+    });
+    let list: Array<{ code: string; count: number; lastSeenAt: string }> = [];
+    if (row?.value) {
+      try {
+        const raw = JSON.parse(row.value) as unknown;
+        if (Array.isArray(raw)) {
+          list = raw as Array<{ code: string; count: number; lastSeenAt: string }>;
+        }
+      } catch {
+        list = [];
+      }
+    }
+
+    const now = new Date().toISOString();
+    const hit = list.find((i) => i.code === code);
+    if (hit) {
+      hit.count = (hit.count || 0) + 1;
+      hit.lastSeenAt = now;
+    } else {
+      list.push({ code, count: 1, lastSeenAt: now });
+    }
+    list.sort((a, b) => b.count - a.count);
+    const capped = list.slice(0, 50);
+
+    await this.prisma.systemVariable.upsert({
+      where: { key: 'I18N_VISITOR_DEMAND' },
+      create: {
+        key: 'I18N_VISITOR_DEMAND',
+        value: JSON.stringify(capped),
+        valueType: 'JSON',
+        category: 'I18N',
+        description: 'Unsupported visitor browser locale demand counters',
+        isPublic: false,
+      },
+      update: { value: JSON.stringify(capped) },
+    });
+    return { recorded: true, code };
+  }
 
   @Get(':code')
   async getPublicDictionary(@Param('code') rawCode: string) {

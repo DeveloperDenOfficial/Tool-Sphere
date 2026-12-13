@@ -355,7 +355,11 @@ export function CmsBrandingStudioClient() {
                     <img
                       src={form.logoLightUrl}
                       alt="Light logo preview"
-                      className="h-8 max-w-[160px] object-contain"
+                      style={{
+                        height: `${Number(form.homepageSectionsJson.headerLogoHeightPx ?? 34)}px`,
+                        maxWidth: `${Number(form.homepageSectionsJson.logoMaxWidthPx ?? 200)}px`,
+                      }}
+                      className="object-contain"
                     />
                   ) : (
                     <span
@@ -365,7 +369,9 @@ export function CmsBrandingStudioClient() {
                       {form.siteName.slice(0, 2).toUpperCase()}
                     </span>
                   )}
-                  <span className="text-sm font-bold">{form.siteName}</span>
+                  {!(form.logoLightUrl && Boolean(form.homepageSectionsJson.hideBrandTextWhenLogoActive)) ? (
+                    <span className="text-sm font-bold">{form.siteName}</span>
+                  ) : null}
                 </div>
                 <span
                   className="rounded-full px-3 py-1 text-[11px] font-semibold text-white"
@@ -388,7 +394,11 @@ export function CmsBrandingStudioClient() {
                     <img
                       src={form.logoDarkUrl || form.logoLightUrl}
                       alt="Dark logo preview"
-                      className="h-8 max-w-[160px] object-contain"
+                      style={{
+                        height: `${Number(form.homepageSectionsJson.headerLogoHeightPx ?? 34)}px`,
+                        maxWidth: `${Number(form.homepageSectionsJson.logoMaxWidthPx ?? 200)}px`,
+                      }}
+                      className="object-contain"
                     />
                   ) : (
                     <span
@@ -398,7 +408,9 @@ export function CmsBrandingStudioClient() {
                       {form.siteName.slice(0, 2).toUpperCase()}
                     </span>
                   )}
-                  <span className="text-sm font-bold">{form.siteName}</span>
+                  {!((form.logoDarkUrl || form.logoLightUrl) && Boolean(form.homepageSectionsJson.hideBrandTextWhenLogoActive)) ? (
+                    <span className="text-sm font-bold">{form.siteName}</span>
+                  ) : null}
                 </div>
                 <span
                   className="rounded-full px-3 py-1 text-[11px] font-semibold text-white"
@@ -407,6 +419,134 @@ export function CmsBrandingStudioClient() {
                   Sign in
                 </span>
               </div>
+            </div>
+          </div>
+
+          {/* Logo Sizing Controls (GCS Parity) */}
+          <div className="glass-inset-panel space-y-3 p-4">
+            <div className="text-xs font-bold text-[var(--fg)]">Logo Sizing &amp; Header Display</div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label className="space-y-1 text-xs">
+                <span className="font-semibold text-[var(--fg-muted)]">Header Logo Height (px)</span>
+                <input
+                  type="number"
+                  min={20}
+                  max={72}
+                  value={Number(form.homepageSectionsJson.headerLogoHeightPx ?? 34)}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      homepageSectionsJson: {
+                        ...form.homepageSectionsJson,
+                        headerLogoHeightPx: Number(e.target.value),
+                      },
+                    })
+                  }
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-xs text-[var(--fg)]"
+                />
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="font-semibold text-[var(--fg-muted)]">Footer Logo Height (px)</span>
+                <input
+                  type="number"
+                  min={20}
+                  max={72}
+                  value={Number(form.homepageSectionsJson.footerLogoHeightPx ?? 32)}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      homepageSectionsJson: {
+                        ...form.homepageSectionsJson,
+                        footerLogoHeightPx: Number(e.target.value),
+                      },
+                    })
+                  }
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-xs text-[var(--fg)]"
+                />
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="font-semibold text-[var(--fg-muted)]">Logo Max Width (px)</span>
+                <input
+                  type="number"
+                  min={80}
+                  max={360}
+                  value={Number(form.homepageSectionsJson.logoMaxWidthPx ?? 200)}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      homepageSectionsJson: {
+                        ...form.homepageSectionsJson,
+                        logoMaxWidthPx: Number(e.target.value),
+                      },
+                    })
+                  }
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-xs text-[var(--fg)]"
+                />
+              </label>
+            </div>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--fg)]">
+              <input
+                type="checkbox"
+                checked={Boolean(form.homepageSectionsJson.hideBrandTextWhenLogoActive ?? false)}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    homepageSectionsJson: {
+                      ...form.homepageSectionsJson,
+                      hideBrandTextWhenLogoActive: e.target.checked,
+                    },
+                  })
+                }
+              />
+              Hide brand text wordmark when logo image is active
+            </label>
+          </div>
+
+          {/* PWA App Icons Trio (GCS Parity) */}
+          <div className="glass-inset-panel space-y-3 p-4">
+            <div className="text-xs font-bold text-[var(--fg)]">PWA &amp; Touch App Icons</div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              {(
+                [
+                  ['pwaIcon512Url', '512×512 PNG (Splash / Store)'],
+                  ['pwaIcon192Url', '192×192 PNG (Android / Chrome)'],
+                  ['pwaIcon180Url', '180×180 PNG (iOS Home Screen)'],
+                ] as const
+              ).map(([field, label]) => {
+                const url = String(form.homepageSectionsJson[field] ?? '');
+                return (
+                  <div key={field} className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-3">
+                    <div className="flex items-center gap-2.5">
+                      {url ? (
+                        <img
+                          src={url}
+                          alt={label}
+                          className="h-10 w-10 rounded-lg border border-[var(--border)] object-contain"
+                        />
+                      ) : (
+                        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-dashed border-[var(--border)] text-[10px] font-mono text-[var(--fg-muted)]">
+                          PNG
+                        </div>
+                      )}
+                      <span className="text-[11px] font-semibold text-[var(--fg)]">{label}</span>
+                    </div>
+                    <input
+                      value={url}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          homepageSectionsJson: {
+                            ...form.homepageSectionsJson,
+                            [field]: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="https://.../icon.png"
+                      className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
+                    />
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -745,6 +885,103 @@ export function CmsBrandingStudioClient() {
               </div>
             </div>
           ) : null}
+
+          {/* Maintenance ETA & Post-Maintenance Release Popup (GCS Parity) */}
+          <div className="glass-inset-panel space-y-3 p-4">
+            <div className="text-xs font-bold text-[var(--fg)]">
+              Maintenance Schedule &amp; Post-Maintenance Release Popup
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <label className="space-y-1 text-xs">
+                <span className="font-semibold text-[var(--fg-muted)]">Estimated Duration (ETA)</span>
+                <select
+                  value={String(form.homepageSectionsJson.maintenanceEtaPreset ?? '30 minutes')}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      homepageSectionsJson: {
+                        ...form.homepageSectionsJson,
+                        maintenanceEtaPreset: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--fg)]"
+                >
+                  <option value="15 minutes">15 minutes</option>
+                  <option value="30 minutes">30 minutes</option>
+                  <option value="1 hour">1 hour</option>
+                  <option value="2 hours">2 hours</option>
+                  <option value="TBD">TBD</option>
+                </select>
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="font-semibold text-[var(--fg-muted)]">Release ID (for popup)</span>
+                <input
+                  value={String(form.homepageSectionsJson.postMaintenanceReleaseId ?? '')}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      homepageSectionsJson: {
+                        ...form.homepageSectionsJson,
+                        postMaintenanceReleaseId: e.target.value,
+                      },
+                    })
+                  }
+                  placeholder="e.g. v2.4"
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-xs text-[var(--fg)]"
+                />
+              </label>
+            </div>
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-[var(--fg-muted)]">Maintenance Message</span>
+              <textarea
+                rows={2}
+                value={String(form.homepageSectionsJson.maintenanceMessage ?? '')}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    homepageSectionsJson: {
+                      ...form.homepageSectionsJson,
+                      maintenanceMessage: e.target.value,
+                    },
+                  })
+                }
+                placeholder="Scheduled maintenance in progress. We will be back shortly."
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--fg)]"
+              />
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--fg)]">
+              <input
+                type="checkbox"
+                checked={Boolean(form.homepageSectionsJson.postMaintenancePopupEnabled ?? false)}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    homepageSectionsJson: {
+                      ...form.homepageSectionsJson,
+                      postMaintenancePopupEnabled: e.target.checked,
+                    },
+                  })
+                }
+              />
+              Show &ldquo;What&rsquo;s New&rdquo; popup once after maintenance completes
+            </label>
+            <textarea
+              rows={2}
+              value={String(form.homepageSectionsJson.postMaintenanceUpgradedText ?? '')}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  homepageSectionsJson: {
+                    ...form.homepageSectionsJson,
+                    postMaintenanceUpgradedText: e.target.value,
+                  },
+                })
+              }
+              placeholder="Summary of improvements (Title | Description per line)"
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--fg)]"
+            />
+          </div>
         </section>
       )}
 
