@@ -50,6 +50,7 @@ export class TranslationEngineService {
   private readonly logger = new Logger(TranslationEngineService.name);
   private readonly jobs = new Map<string, TranslationSyncJob>();
   private edgeAuthCache: { token: string; expiresAt: number } | null = null;
+  private lastEdgeDiagnostic = '';
 
   constructor(
     private readonly prisma: PrismaService,
@@ -237,12 +238,19 @@ export class TranslationEngineService {
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0',
         },
       });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        this.lastEdgeDiagnostic = `Auth HTTP ${res.status}`;
+        return null;
+      }
       const token = (await res.text()).trim();
-      if (!token) return null;
+      if (!token) {
+        this.lastEdgeDiagnostic = 'Auth returned empty token';
+        return null;
+      }
       this.edgeAuthCache = { token, expiresAt: Date.now() + 6 * 60 * 1000 };
       return token;
-    } catch {
+    } catch (e) {
+      this.lastEdgeDiagnostic = `Auth error: ${e instanceof Error ? e.message : 'timeout'}`;
       return null;
     }
   }
@@ -273,11 +281,18 @@ export class TranslationEngineService {
         this.edgeAuthCache = null;
         return this.translateBatchViaEdgePublic(texts, targetLang, true);
       }
-      if (!res.ok) return null;
+      if (!res.ok) {
+        this.lastEdgeDiagnostic = `Translate HTTP ${res.status}`;
+        return null;
+      }
       const data = (await res.json()) as Array<{ translations?: Array<{ text?: string }> }>;
-      if (!Array.isArray(data) || data.length !== texts.length) return null;
+      if (!Array.isArray(data) || data.length !== texts.length) {
+        this.lastEdgeDiagnostic = 'Translate invalid response';
+        return null;
+      }
       return data.map((row) => String(row?.translations?.[0]?.text ?? '').trim());
-    } catch {
+    } catch (e) {
+      this.lastEdgeDiagnostic = `Translate error: ${e instanceof Error ? e.message : 'timeout'}`;
       return null;
     }
   }
@@ -319,8 +334,32 @@ export class TranslationEngineService {
     return joined;
   }
 
+  private async translateViaLingva(text: string, targetLang: string): Promise<string> {
+    const langCode = targetLang.toLowerCase().split('-')[0] ?? targetLang;
+    const mirrors = [
+      'https://lingva.ml',
+      'https://lingva.thedaviddelta.com',
+      'https://translate.plausibility.cloud',
+    ];
+    for (const mirror of mirrors) {
+      try {
+        const url = `${mirror}/api/v1/en/${encodeURIComponent(langCode)}/${encodeURIComponent(text.slice(0, 600))}`;
+        const res = await fetch(url, { signal: AbortSignal.timeout(4500) });
+        if (!res.ok) continue;
+        const data = (await res.json()) as { translation?: string };
+        const tr = String(data?.translation ?? '').trim();
+        if (tr) return tr;
+      } catch {
+        // try next mirror
+      }
+    }
+    throw new Error('Lingva mirrors unavailable');
+  }
+
   private async translateViaMyMemory(text: string, targetLang: string): Promise<string> {
-    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=en|${encodeURIComponent(targetLang)}`;
+    const langCode = targetLang.toLowerCase() === 'zh' ? 'zh-CN' : targetLang;
+    const contactEmail = (process.env.SUPPORT_CONTACT_EMAIL || 'translations@toolsphere.app').trim();
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 480))}&langpair=en|${encodeURIComponent(langCode)}&de=${encodeURIComponent(contactEmail)}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`MyMemory HTTP ${res.status}`);
     const data = (await res.json()) as { responseData?: { translatedText?: string } };
@@ -413,7 +452,7 @@ export class TranslationEngineService {
         try {
           const edgeRes = await this.translateBatchViaEdgePublic([masked], targetLang);
           if (edgeRes?.[0]) return edgeRes[0];
-          errs.push('Edge returned empty');
+          errs.push(`Edge: ${this.lastEdgeDiagnostic || 'empty'}`);
         } catch (e) {
           errs.push(`Edge: ${e instanceof Error ? e.message : 'failed'}`);
         }
@@ -429,7 +468,13 @@ export class TranslationEngineService {
         } catch (e) {
           errs.push(e instanceof Error ? e.message : 'GTX failed');
         }
-        // 4. MyMemory (last resort)
+        // 4. Lingva public mirrors (exact GCS fallback)
+        try {
+          return await this.translateViaLingva(masked, targetLang);
+        } catch (e) {
+          errs.push(e instanceof Error ? e.message : 'Lingva failed');
+        }
+        // 5. MyMemory with &de= contact email (10x higher quota)
         try {
           return await this.translateViaMyMemory(masked, targetLang);
         } catch (e) {
