@@ -57,6 +57,18 @@ const AddUserNoteSchema = z.object({
   note: z.string().trim().min(2).max(2000),
 });
 
+const UpdateUserProfileSchema = z.object({
+  displayName: z.string().trim().min(1).max(120).optional(),
+  email: z.string().trim().email().max(180).optional(),
+  emailVerified: z.boolean().optional(),
+  accountMode: z.enum(['PERSONAL', 'BUSINESS']).optional(),
+});
+
+const AdjustUserCreditsSchema = z.object({
+  deltaCredits: z.number().int().refine((v) => v !== 0, 'Must be non-zero').refine((v) => Math.abs(v) <= 1_000_000, 'Max ±1,000,000 per adjustment'),
+  reason: z.string().trim().min(3).max(500),
+});
+
 const AssignRoleSchema = z.object({
   roleCode: z.string().trim().min(1).nullable(),
 });
@@ -246,6 +258,7 @@ export class AdminController {
   async listUsers(
     @Query('q') q?: string,
     @Query('filter') filter?: string,
+    @Query('registeredWithin') registeredWithin?: string,
     @Query('page') pageRaw?: string,
     @Query('pageSize') pageSizeRaw?: string,
   ) {
@@ -254,6 +267,7 @@ export class AdminController {
     return this.admin.listUsers({
       ...(q ? { q } : {}),
       ...(filter ? { filter } : {}),
+      ...(registeredWithin ? { registeredWithin } : {}),
       ...(page && Number.isFinite(page) ? { page } : {}),
       ...(pageSize && Number.isFinite(pageSize) ? { pageSize } : {}),
     });
@@ -263,6 +277,45 @@ export class AdminController {
   @RequirePermissions('view')
   getUserDossier(@Param('id') id: string) {
     return this.admin.getUserDossier(id);
+  }
+
+  @Patch('users/:id')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('edit')
+  updateUserProfile(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const parsed = UpdateUserProfileSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.updateUserProfile(id, parsed.data, req.principal!.userId, req.ip);
+  }
+
+  @Post('users/:id/reset-2fa')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN')
+  @RequirePermissions('configure')
+  resetUserTwoFactor(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.admin.resetUserTwoFactor(id, req.principal!.userId, req.ip);
+  }
+
+  @Post('users/:id/credits/adjust')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'BILLING_MANAGER')
+  @RequirePermissions('edit')
+  adjustUserCredits(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const parsed = AdjustUserCreditsSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.admin.adjustUserCredits(
+      id,
+      parsed.data.deltaCredits,
+      parsed.data.reason,
+      req.principal!.userId,
+      req.ip,
+    );
   }
 
   @Post('users/:id/notes')

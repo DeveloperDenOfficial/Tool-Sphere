@@ -271,15 +271,26 @@ export class AdminService {
   async listUsers(params?: {
     q?: string;
     filter?: string;
+    registeredWithin?: string;
     page?: number;
     pageSize?: number;
   }) {
     const q = params?.q?.trim();
     const filter = params?.filter;
+    const now = Date.now();
+    const windowMsMap: Record<string, number> = {
+      '1h': 60 * 60 * 1000,
+      '24h': 24 * 60 * 60 * 1000,
+      '48h': 48 * 60 * 60 * 1000,
+      '7d': 7 * 24 * 60 * 60 * 1000,
+      '30d': 30 * 24 * 60 * 60 * 1000,
+    };
+    const rwMs = params?.registeredWithin ? windowMsMap[params.registeredWithin] : undefined;
     const where: Prisma.UserWhereInput = {
       ...(filter === 'ACTIVE' ? { isActive: true } : {}),
       ...(filter === 'SUSPENDED' ? { isActive: false } : {}),
       ...(filter === 'ADMINS' ? { adminUser: { isNot: null } } : {}),
+      ...(rwMs ? { createdAt: { gte: new Date(now - rwMs) } } : {}),
       ...(q
         ? {
             OR: [
@@ -290,9 +301,18 @@ export class AdminService {
         : {}),
     };
     const page = params?.page ? Math.max(1, params.page) : 1;
-    const pageSize = params?.pageSize ? Math.min(Math.max(1, params.pageSize), 100) : 10;
+    const pageSize = params?.pageSize ? Math.min(Math.max(1, params.pageSize), 100) : 25;
 
-    const [users, total] = await Promise.all([
+    const [
+      users,
+      total,
+      last1h,
+      last24h,
+      last48h,
+      last7d,
+      last30d,
+      totalAll,
+    ] = await Promise.all([
       this.prisma.user.findMany({
         where,
         orderBy: { createdAt: 'desc' },
@@ -306,6 +326,7 @@ export class AdminService {
           isActive: true,
           accountMode: true,
           createdAt: true,
+          totpCredential: { select: { verified: true } },
           adminUser: {
             select: {
               id: true,
@@ -316,9 +337,21 @@ export class AdminService {
         },
       }),
       this.prisma.user.count({ where }),
+      this.prisma.user.count({ where: { createdAt: { gte: new Date(now - windowMsMap['1h']!) } } }),
+      this.prisma.user.count({ where: { createdAt: { gte: new Date(now - windowMsMap['24h']!) } } }),
+      this.prisma.user.count({ where: { createdAt: { gte: new Date(now - windowMsMap['48h']!) } } }),
+      this.prisma.user.count({ where: { createdAt: { gte: new Date(now - windowMsMap['7d']!) } } }),
+      this.prisma.user.count({ where: { createdAt: { gte: new Date(now - windowMsMap['30d']!) } } }),
+      this.prisma.user.count(),
     ]);
 
-    return { users, total, page, pageSize };
+    return {
+      users,
+      total,
+      page,
+      pageSize,
+      registrationStats: { last1h, last24h, last48h, last7d, last30d, totalAll },
+    };
   }
 
   async getUserDossier(userId: string) {
@@ -332,6 +365,7 @@ export class AdminService {
         isActive: true,
         accountMode: true,
         createdAt: true,
+        totpCredential: { select: { verified: true, createdAt: true } },
         adminUser: {
           select: {
             id: true,
@@ -341,6 +375,7 @@ export class AdminService {
         ownedWorkspaces: {
           select: { id: true, name: true, type: true, createdAt: true },
         },
+        _count: { select: { recoveryCodes: true, passkeys: true, oauthAccounts: true } },
       },
     });
     if (!user) {
@@ -466,6 +501,150 @@ export class AdminService {
       ipAddress: ipAddress ?? null,
     });
     return { revokedCount: res.count };
+  }
+
+  async updateUserProfile(
+    targetUserId: string,
+    data: {
+      displayName?: string | undefined;
+      email?: string | undefined;
+      emailVerified?: boolean | undefined;
+      accountMode?: 'PERSONAL' | 'BUSINESS' | undefined;
+    },
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    const existing = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true, email: true, displayName: true, emailVerified: true, accountMode: true },
+    });
+    if (!existing) throw new NotFoundException('User not found.');
+
+    const patch: Prisma.UserUpdateInput = {};
+    if (data.displayName !== undefined) patch.displayName = data.displayName.trim();
+    if (data.email !== undefined) {
+      const normalized = data.email.trim().toLowerCase();
+      if (normalized !== existing.email) {
+        const collision = await this.prisma.user.findUnique({ where: { email: normalized }, select: { id: true } });
+        if (collision) throw new BadRequestException('Email is already registered to another user.');
+        patch.email = normalized;
+      }
+    }
+    if (data.emailVerified !== undefined) patch.emailVerified = data.emailVerified;
+    if (data.accountMode !== undefined) patch.accountMode = data.accountMode;
+
+    const updated = await this.prisma.user.update({
+      where: { id: targetUserId },
+      data: patch,
+      select: { id: true, email: true, displayName: true, emailVerified: true, accountMode: true, isActive: true },
+    });
+
+    await this.audit.record({
+      actorId,
+      action: 'admin.user_profile_updated',
+      entityType: 'user',
+      entityId: targetUserId,
+      metadata: { ...data } as Prisma.InputJsonValue,
+      ipAddress: ipAddress ?? null,
+    });
+    return updated;
+  }
+
+  async resetUserTwoFactor(targetUserId: string, actorId: string, ipAddress?: string) {
+    const existing = await this.prisma.user.findUnique({ where: { id: targetUserId }, select: { id: true } });
+    if (!existing) throw new NotFoundException('User not found.');
+
+    const [totpDel, recoveryDel] = await this.prisma.$transaction([
+      this.prisma.totpCredential.deleteMany({ where: { userId: targetUserId } }),
+      this.prisma.recoveryCode.deleteMany({ where: { userId: targetUserId } }),
+    ]);
+
+    await this.audit.record({
+      actorId,
+      action: 'admin.user_2fa_reset',
+      entityType: 'user',
+      entityId: targetUserId,
+      metadata: { totpRemoved: totpDel.count, recoveryCodesRemoved: recoveryDel.count } as Prisma.InputJsonValue,
+      ipAddress: ipAddress ?? null,
+    });
+    return { totpRemoved: totpDel.count, recoveryCodesRemoved: recoveryDel.count };
+  }
+
+  async adjustUserCredits(
+    targetUserId: string,
+    deltaCredits: number,
+    reason: string,
+    actorId: string,
+    ipAddress?: string,
+  ) {
+    if (!Number.isInteger(deltaCredits) || deltaCredits === 0) {
+      throw new BadRequestException('Credit adjustment must be a non-zero integer.');
+    }
+    const trimmedReason = reason.trim();
+    if (!trimmedReason) {
+      throw new BadRequestException('A reason is required for credit adjustments.');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      include: { ownedWorkspaces: { orderBy: { createdAt: 'asc' }, take: 1 } },
+    });
+    if (!user) throw new NotFoundException('User not found.');
+    const primaryWorkspace = user.ownedWorkspaces[0];
+    if (!primaryWorkspace) {
+      throw new BadRequestException('User has no owned workspace to hold credits.');
+    }
+
+    const idempotencyKey = `admin_adj_${targetUserId}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const account = await tx.creditAccount.upsert({
+        where: { workspaceId: primaryWorkspace.id },
+        update: {},
+        create: { workspaceId: primaryWorkspace.id, availableBalance: 0, reservedBalance: 0 },
+      });
+
+      const nextBalance = account.availableBalance + deltaCredits;
+      if (nextBalance < 0) {
+        throw new BadRequestException(
+          `Adjustment would result in a negative balance (${account.availableBalance} + ${deltaCredits} = ${nextBalance}).`,
+        );
+      }
+
+      const updatedAccount = await tx.creditAccount.update({
+        where: { id: account.id },
+        data: { availableBalance: nextBalance },
+      });
+
+      const entry = await tx.creditLedgerEntry.create({
+        data: {
+          creditAccountId: account.id,
+          entryType: 'ADJUSTMENT',
+          amount: deltaCredits,
+          idempotencyKey,
+          referenceId: `admin:${actorId}`,
+          metadataJson: { reason: trimmedReason, actorId } as Prisma.InputJsonValue,
+        },
+      });
+
+      return { availableBalance: updatedAccount.availableBalance, entryId: entry.id };
+    });
+
+    await this.audit.record({
+      actorId,
+      action: 'admin.user_credits_adjusted',
+      entityType: 'user',
+      entityId: targetUserId,
+      metadata: {
+        workspaceId: primaryWorkspace.id,
+        deltaCredits,
+        reason: trimmedReason,
+        newBalance: result.availableBalance,
+        entryId: result.entryId,
+      } as Prisma.InputJsonValue,
+      ipAddress: ipAddress ?? null,
+    });
+    return result;
   }
 
   async updateUserStatus(
