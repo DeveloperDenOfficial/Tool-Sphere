@@ -62,6 +62,15 @@ export function AdminProfileClient() {
       .finally(() => setLoading(false));
   }, []);
 
+  async function copyText(text: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      pushAdminToast('success', `${label} copied.`);
+    } catch {
+      pushAdminToast('error', 'Clipboard unavailable.');
+    }
+  }
+
   async function startEnroll() {
     setBusy(true);
     try {
@@ -147,229 +156,305 @@ export function AdminProfileClient() {
   }
 
   if (loading) {
-    return <div className="h-40 animate-pulse rounded-2xl border border-hairline bg-surface" />;
+    return <div className="h-48 animate-pulse pearl-card" />;
   }
 
   if (!user) {
     return (
-      <Notice tone="info" title="Sign in required" action={<Link href="/login"><Button size="sm" variant="primary">Sign In</Button></Link>}>
+      <Notice
+        tone="info"
+        title="Sign in required"
+        action={
+          <Link href="/login">
+            <Button size="sm" variant="primary">Sign In</Button>
+          </Link>
+        }
+      >
         Sign in to manage your admin profile and TOTP MFA settings.
       </Notice>
     );
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      <section className="space-y-4 rounded-2xl border border-hairline bg-surface p-6">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-base font-bold text-ink-primary">Administrator Session</h2>
-          <div className="flex items-center gap-1.5">
-            {user.roleCode ? <Badge tone="neutral">{user.roleCode}</Badge> : null}
-            <Badge tone={user.mfaVerified ? 'teal' : 'signal'}>
-              {user.mfaVerified ? 'MFA Active' : 'MFA Pending'}
-            </Badge>
-          </div>
-        </div>
-        <div className="space-y-2 text-sm">
-          <div>
-            <span className="text-xs text-ink-muted">Display Name</span>
-            <div className="font-semibold text-ink-primary">{user.displayName || 'Administrator'}</div>
-          </div>
-          <div>
-            <span className="text-xs text-ink-muted">Email</span>
-            <div className="font-mono text-xs text-ink-primary">{user.email}</div>
-          </div>
-          <div>
-            <span className="text-xs text-ink-muted">User ID</span>
-            <div className="font-mono text-xs text-ink-muted">{user.userId}</div>
-          </div>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setBusy(true);
-              try {
-                const updated = await adminFetch<{ displayName: string }>('/auth/admin/profile', {
-                  method: 'POST',
-                  body: JSON.stringify({ displayName: displayNameDraft.trim() }),
-                });
-                setUser((prev) => (prev ? { ...prev, displayName: updated.displayName } : prev));
-                pushAdminToast('success', 'Admin display name updated.');
-              } catch (err) {
-                pushAdminToast('error', err instanceof Error ? err.message : 'Failed to update profile.');
-              } finally {
-                setBusy(false);
-              }
-            }}
-            className="flex flex-wrap gap-2 pt-2"
-          >
-            <input
-              type="text"
-              required
-              minLength={2}
-              value={displayNameDraft}
-              onChange={(e) => setDisplayNameDraft(e.target.value)}
-              className="min-w-[160px] flex-1 rounded-lg border border-hairline bg-inset px-3 py-1.5 text-xs"
-            />
-            <Button size="sm" variant="secondary" type="submit" disabled={busy}>Save Name</Button>
-          </form>
-          {policy ? (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-inset p-3 text-xs">
-              <div>
-                <div className="font-semibold text-ink-primary">2FA Policy</div>
-                <div className="text-ink-muted">Enforced for all admins · Max session {policy.maxSessionHours}h</div>
-              </div>
-              <Badge tone={policy.enforceForAllAdmins ? 'teal' : 'signal'}>
-                {policy.enforceForAllAdmins ? 'ENFORCED' : 'OPTIONAL'}
+    <div className="space-y-5">
+      <div className="pearl-card p-5">
+        <span className="px-2.5 py-0.5 rounded-full bg-[#0071e7]/12 text-[#0071e7] text-[10px] font-bold uppercase tracking-wider">
+          Security &amp; Account
+        </span>
+        <h1 className="text-xl font-semibold text-[var(--fg)] tracking-tight mt-1">
+          Admin Profile, TOTP 2FA &amp; Sessions
+        </h1>
+        <p className="text-xs text-[var(--fg-muted)] mt-0.5">
+          Manage your identity, AES-256-GCM encrypted TOTP authenticator, recovery codes, password, and active sessions.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <section className="space-y-4 pearl-card p-6">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-[var(--fg)]">Administrator Session</h2>
+            <div className="flex items-center gap-1.5">
+              {user.roleCode ? <Badge tone="neutral">{user.roleCode}</Badge> : null}
+              <Badge tone={user.mfaVerified ? 'teal' : 'signal'}>
+                {user.mfaVerified ? 'MFA Active' : 'MFA Pending'}
               </Badge>
             </div>
-          ) : null}
-        </div>
-      </section>
-
-      <section className="space-y-4 rounded-2xl border border-hairline bg-surface p-6">
-        <h2 className="font-display text-base font-bold text-ink-primary">Two-Factor Auth (TOTP MFA)</h2>
-        <p className="text-xs leading-relaxed text-ink-muted">
-          Secrets are encrypted at rest using AES-256-GCM. Save single-use recovery codes offline.
-        </p>
-
-        {!enrollData ? (
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="primary" onClick={() => void startEnroll()} disabled={busy}>
-              {busy ? 'Generating...' : 'Enroll / Rotate TOTP Secret'}
-            </Button>
-            {user.mfaVerified ? (
-              <Button size="sm" onClick={() => void handleRegenerateCodes()} disabled={busy}>
-                Regenerate Recovery Codes
-              </Button>
-            ) : null}
           </div>
-        ) : (
-          <div className="space-y-4">
-            {enrollData.secret ? (
-              <div className="rounded-xl border border-hairline bg-inset p-3">
-                <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Setup Secret</div>
-                <code className="mt-1 block break-all font-mono text-xs font-bold text-ink-primary">
-                  {enrollData.secret}
-                </code>
-              </div>
-            ) : null}
-
-            {enrollData.recoveryCodes && enrollData.recoveryCodes.length > 0 ? (
-              <div className="rounded-xl border border-hairline bg-inset p-3">
-                <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-                  Single-Use Recovery Codes
-                </div>
-                <div className="grid grid-cols-2 gap-1.5 font-mono text-xs text-ink-primary">
-                  {enrollData.recoveryCodes.map((c) => (
-                    <span key={c} className="rounded bg-surface px-2 py-1 text-center">{c}</span>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-
-            <form onSubmit={verifyEnroll} className="flex flex-wrap gap-2">
+          <div className="space-y-2.5 text-xs">
+            <div>
+              <span className="text-[var(--fg-muted)]">Display Name</span>
+              <div className="font-semibold text-sm text-[var(--fg)]">{user.displayName || 'Administrator'}</div>
+            </div>
+            <div>
+              <span className="text-[var(--fg-muted)]">Email</span>
+              <div className="font-mono text-[var(--fg)]">{user.email}</div>
+            </div>
+            <div>
+              <span className="text-[var(--fg-muted)]">User ID</span>
+              <div className="font-mono text-[var(--fg-muted)]">{user.userId}</div>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setBusy(true);
+                try {
+                  const updated = await adminFetch<{ displayName: string }>('/auth/admin/profile', {
+                    method: 'POST',
+                    body: JSON.stringify({ displayName: displayNameDraft.trim() }),
+                  });
+                  setUser((prev) => (prev ? { ...prev, displayName: updated.displayName } : prev));
+                  pushAdminToast('success', 'Admin display name updated.');
+                } catch (err) {
+                  pushAdminToast('error', err instanceof Error ? err.message : 'Failed to update profile.');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              className="flex flex-wrap gap-2 pt-2"
+            >
               <input
                 type="text"
-                inputMode="numeric"
                 required
-                placeholder="6-digit code"
-                value={totpCode}
-                onChange={(e) => setTotpCode(e.target.value)}
-                className="w-36 rounded-lg border border-hairline bg-inset px-3 py-1.5 font-mono text-sm outline-none focus:border-[#0071e7]"
+                minLength={2}
+                value={displayNameDraft}
+                onChange={(e) => setDisplayNameDraft(e.target.value)}
+                className="min-w-[160px] flex-1 rounded-lg glass-inset-panel px-3 py-1.5 text-xs text-[var(--fg)]"
               />
-              <Button size="sm" variant="primary" type="submit" disabled={busy}>
-                Verify &amp; Activate
-              </Button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="rounded-full bg-[#0071e7]/12 px-4 py-1.5 text-xs font-semibold text-[#0071e7] hover:bg-[#0071e7]/20 cursor-pointer disabled:opacity-50"
+              >
+                Save Name
+              </button>
             </form>
-          </div>
-        )}
-
-        {regenCodes && regenCodes.length > 0 ? (
-          <div className="rounded-xl border border-hairline bg-inset p-3">
-            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-              New Single-Use Recovery Codes
-            </div>
-            <div className="grid grid-cols-2 gap-1.5 font-mono text-xs text-ink-primary">
-              {regenCodes.map((c) => (
-                <span key={c} className="rounded bg-surface px-2 py-1 text-center">{c}</span>
-              ))}
-            </div>
-          </div>
-        ) : null}
-      </section>
-
-      <section className="space-y-4 rounded-2xl border border-hairline bg-surface p-6">
-        <h2 className="font-display text-base font-bold text-ink-primary">Change Password</h2>
-        <p className="text-xs leading-relaxed text-ink-muted">
-          Minimum 12 characters. Updating your password automatically revokes all other active admin sessions.
-        </p>
-        <form onSubmit={handleChangePassword} className="space-y-3">
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="cur-pass">
-              Current Password
-            </label>
-            <input
-              id="cur-pass"
-              type="password"
-              required
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-ink-muted" htmlFor="new-pass">
-              New Password
-            </label>
-            <input
-              id="new-pass"
-              type="password"
-              minLength={12}
-              required
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm outline-none focus:border-[#0071e7]"
-            />
-          </div>
-          <Button size="sm" variant="primary" type="submit" disabled={busy}>
-            {busy ? 'Updating...' : 'Update Password'}
-          </Button>
-        </form>
-      </section>
-
-      <section className="space-y-4 rounded-2xl border border-hairline bg-surface p-6">
-        <h2 className="font-display text-base font-bold text-ink-primary">Active Admin Sessions</h2>
-        {sessions.length === 0 ? (
-          <p className="text-xs text-ink-muted">No active sessions returned.</p>
-        ) : (
-          <div className="space-y-2">
-            {sessions.map((s) => {
-              const isCurrent = s.id === currentSessionId;
-              return (
-                <div
-                  key={s.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-inset px-3 py-2 text-xs"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 font-mono text-ink-primary">
-                      <span>{s.ipAddress ?? 'Unknown IP'}</span>
-                      {isCurrent ? <Badge tone="teal">Current</Badge> : null}
-                    </div>
-                    <div className="truncate text-[11px] text-ink-muted">
-                      {s.userAgent ?? 'Unknown user agent'} · Expires {new Date(s.expiresAt).toLocaleDateString()}
-                    </div>
+            {policy ? (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 glass-inset-panel p-3 text-xs">
+                <div>
+                  <div className="font-semibold text-[var(--fg)]">2FA Policy</div>
+                  <div className="text-[var(--fg-muted)]">
+                    Enforced for all admins · Max session {policy.maxSessionHours}h
                   </div>
-                  {!isCurrent ? (
-                    <Button size="sm" onClick={() => void handleRevokeSession(s.id)} disabled={busy}>
-                      Revoke
-                    </Button>
-                  ) : null}
                 </div>
-              );
-            })}
+                <Badge tone={policy.enforceForAllAdmins ? 'teal' : 'signal'}>
+                  {policy.enforceForAllAdmins ? 'ENFORCED' : 'OPTIONAL'}
+                </Badge>
+              </div>
+            ) : null}
           </div>
-        )}
-      </section>
+        </section>
+
+        <section className="space-y-4 pearl-card p-6">
+          <h2 className="text-sm font-bold text-[var(--fg)]">Two-Factor Auth (TOTP MFA)</h2>
+          <p className="text-xs leading-relaxed text-[var(--fg-muted)]">
+            Secrets are encrypted at rest using AES-256-GCM. Save single-use recovery codes offline.
+          </p>
+
+          {!enrollData ? (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void startEnroll()}
+                disabled={busy}
+                className="btn-sovereign px-4 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+              >
+                {busy ? 'Generating...' : 'Enroll / Rotate TOTP Secret'}
+              </button>
+              {user.mfaVerified ? (
+                <button
+                  type="button"
+                  onClick={() => void handleRegenerateCodes()}
+                  disabled={busy}
+                  className="rounded-full glass-inset-panel px-4 py-1.5 text-xs font-semibold text-[var(--fg)] cursor-pointer disabled:opacity-50"
+                >
+                  Regenerate Recovery Codes
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {enrollData.secret ? (
+                <div className="glass-inset-panel p-3 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--fg-muted)]">
+                      Setup Secret
+                    </div>
+                    <code className="mt-1 block break-all font-mono text-xs font-bold text-[var(--fg)]">
+                      {enrollData.secret}
+                    </code>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void copyText(enrollData.secret!, 'TOTP Secret')}
+                    className="rounded-full bg-[#0071e7]/12 px-3 py-1 text-[11px] font-semibold text-[#0071e7] shrink-0 cursor-pointer"
+                  >
+                    Copy
+                  </button>
+                </div>
+              ) : null}
+
+              {enrollData.recoveryCodes && enrollData.recoveryCodes.length > 0 ? (
+                <div className="glass-inset-panel p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--fg-muted)]">
+                      Single-Use Recovery Codes
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void copyText(enrollData.recoveryCodes!.join('\n'), 'Recovery codes')}
+                      className="text-[11px] font-semibold text-[#0071e7] cursor-pointer"
+                    >
+                      Copy all
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 font-mono text-xs text-[var(--fg)]">
+                    {enrollData.recoveryCodes.map((c) => (
+                      <span key={c} className="rounded bg-[var(--bg-surface)] px-2 py-1 text-center">{c}</span>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              <form onSubmit={(e) => void verifyEnroll(e)} className="flex flex-wrap gap-2">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  placeholder="6-digit code"
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value)}
+                  className="w-36 rounded-lg glass-inset-panel px-3 py-1.5 font-mono text-sm text-[var(--fg)] outline-none focus:ring-2 focus:ring-[#0071e7]/40"
+                />
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="btn-sovereign px-4 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                >
+                  Verify &amp; Activate
+                </button>
+              </form>
+            </div>
+          )}
+
+          {regenCodes && regenCodes.length > 0 ? (
+            <div className="glass-inset-panel p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--fg-muted)]">
+                  New Single-Use Recovery Codes
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void copyText(regenCodes.join('\n'), 'Recovery codes')}
+                  className="text-[11px] font-semibold text-[#0071e7] cursor-pointer"
+                >
+                  Copy all
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 font-mono text-xs text-[var(--fg)]">
+                {regenCodes.map((c) => (
+                  <span key={c} className="rounded bg-[var(--bg-surface)] px-2 py-1 text-center">{c}</span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </section>
+
+        <section className="space-y-4 pearl-card p-6">
+          <h2 className="text-sm font-bold text-[var(--fg)]">Change Password</h2>
+          <p className="text-xs leading-relaxed text-[var(--fg-muted)]">
+            Minimum 12 characters. Updating your password automatically revokes all other active admin sessions.
+          </p>
+          <form onSubmit={(e) => void handleChangePassword(e)} className="space-y-3">
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-[var(--fg-muted)]">Current Password</span>
+              <input
+                type="password"
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className="w-full rounded-lg glass-inset-panel px-3 py-2 text-xs text-[var(--fg)] outline-none focus:ring-2 focus:ring-[#0071e7]/40"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-[var(--fg-muted)]">New Password</span>
+              <input
+                type="password"
+                minLength={12}
+                required
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full rounded-lg glass-inset-panel px-3 py-2 text-xs text-[var(--fg)] outline-none focus:ring-2 focus:ring-[#0071e7]/40"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={busy}
+              className="btn-sovereign px-4 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+            >
+              {busy ? 'Updating...' : 'Update Password'}
+            </button>
+          </form>
+        </section>
+
+        <section className="space-y-4 pearl-card p-6">
+          <h2 className="text-sm font-bold text-[var(--fg)]">Active Admin Sessions ({sessions.length})</h2>
+          {sessions.length === 0 ? (
+            <p className="text-xs text-[var(--fg-muted)]">No active sessions returned.</p>
+          ) : (
+            <div className="space-y-2">
+              {sessions.map((s) => {
+                const isCurrent = s.id === currentSessionId;
+                return (
+                  <div
+                    key={s.id}
+                    className="flex items-center justify-between gap-3 glass-inset-panel px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 font-mono text-[var(--fg)]">
+                        <span>{s.ipAddress ?? 'Unknown IP'}</span>
+                        {isCurrent ? <Badge tone="teal">Current</Badge> : null}
+                      </div>
+                      <div className="truncate text-[11px] text-[var(--fg-muted)]">
+                        {s.userAgent ?? 'Unknown user agent'} · Expires {new Date(s.expiresAt).toLocaleDateString()}
+                      </div>
+                    </div>
+                    {!isCurrent ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleRevokeSession(s.id)}
+                        disabled={busy}
+                        className="rounded-full bg-rose-500/12 px-3 py-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400 cursor-pointer disabled:opacity-50"
+                      >
+                        Revoke
+                      </button>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
