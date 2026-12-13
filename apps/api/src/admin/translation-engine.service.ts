@@ -49,6 +49,7 @@ const DEFAULT_PROVIDERS_CONFIG: TranslationProvidersConfig = {
 export class TranslationEngineService {
   private readonly logger = new Logger(TranslationEngineService.name);
   private readonly jobs = new Map<string, TranslationSyncJob>();
+  private readonly liveCache = new Map<string, Record<string, string>>();
   private edgeAuthCache: { token: string; expiresAt: number } | null = null;
   private lastEdgeDiagnostic = '';
 
@@ -540,6 +541,131 @@ export class TranslationEngineService {
       }
     }
     throw lastErr instanceof Error ? lastErr : new Error('All translation providers failed.');
+  }
+
+  private async loadLiveCache(lang: string): Promise<Record<string, string>> {
+    const code = lang.toLowerCase();
+    const mem = this.liveCache.get(code);
+    if (mem) return mem;
+    const key = `I18N_LIVE_CACHE_${code.toUpperCase().replace(/[^A-Z0-9_]/g, '_')}`;
+    const row = await this.prisma.systemVariable.findUnique({ where: { key } }).catch(() => null);
+    let parsed: Record<string, string> = {};
+    if (row?.value) {
+      try {
+        const raw = JSON.parse(row.value) as unknown;
+        if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+          parsed = raw as Record<string, string>;
+        }
+      } catch {
+        parsed = {};
+      }
+    }
+    this.liveCache.set(code, parsed);
+    return parsed;
+  }
+
+  private async saveLiveCache(lang: string, cache: Record<string, string>): Promise<void> {
+    const code = lang.toLowerCase();
+    const entries = Object.entries(cache);
+    const bounded = entries.length > 1500 ? Object.fromEntries(entries.slice(-1500)) : cache;
+    this.liveCache.set(code, bounded);
+    const key = `I18N_LIVE_CACHE_${code.toUpperCase().replace(/[^A-Z0-9_]/g, '_')}`;
+    await this.prisma.systemVariable
+      .upsert({
+        where: { key },
+        create: {
+          key,
+          value: JSON.stringify(bounded),
+          valueType: 'JSON',
+          category: 'I18N',
+          description: `Cached live auto-translations for ${code}`,
+          isPublic: false,
+        },
+        update: { value: JSON.stringify(bounded) },
+      })
+      .catch(() => undefined);
+  }
+
+  async translateLiveTexts(
+    lang: string,
+    rawTexts: readonly string[],
+  ): Promise<{ lang: string; translations: Record<string, string> }> {
+    const code = lang.trim().toLowerCase();
+    if (!code || code === 'en') {
+      return { lang: code || 'en', translations: {} };
+    }
+    const unique = Array.from(
+      new Set(
+        rawTexts
+          .map((t) => (typeof t === 'string' ? t.trim() : ''))
+          .filter((t) => t.length >= 2 && t.length <= 2500),
+      ),
+    ).slice(0, 80);
+    if (unique.length === 0) return { lang: code, translations: {} };
+
+    const cache = await this.loadLiveCache(code);
+    const translations: Record<string, string> = {};
+    const missing: string[] = [];
+
+    for (const txt of unique) {
+      if (cache[txt]) {
+        translations[txt] = cache[txt]!;
+      } else {
+        missing.push(txt);
+      }
+    }
+
+    if (missing.length > 0) {
+      const cfg = await this.getProvidersConfig();
+      let dirty = false;
+      const remaining: string[] = [];
+
+      // Try Edge native batch first (single fast request for up to 80 items)
+      if (cfg.freeAutoFlowEnabled) {
+        for (let offset = 0; offset < missing.length; offset += 25) {
+          const chunk = missing.slice(offset, offset + 25);
+          const maskedChunk = chunk.map((t) => this.maskProtectedTokens(t));
+          const batchOut = await this.translateBatchViaEdgePublic(
+            maskedChunk.map((m) => m.masked),
+            code,
+          );
+          for (let i = 0; i < chunk.length; i++) {
+            const orig = chunk[i]!;
+            const raw = batchOut?.[i];
+            if (raw && raw.trim()) {
+              const out = this.unmaskProtectedTokens(raw.trim(), maskedChunk[i]!.tokens);
+              cache[orig] = out;
+              translations[orig] = out;
+              dirty = true;
+            } else {
+              remaining.push(orig);
+            }
+          }
+        }
+      } else {
+        remaining.push(...missing);
+      }
+
+      // Single-item cascade for any untranslated items
+      for (const orig of remaining) {
+        try {
+          const { translated } = await this.translateSingle(orig, code, 'auto_chain');
+          if (translated && translated.trim()) {
+            cache[orig] = translated.trim();
+            translations[orig] = translated.trim();
+            dirty = true;
+          }
+        } catch {
+          // leave untranslated rather than crashing the batch
+        }
+      }
+
+      if (dirty) {
+        await this.saveLiveCache(code, cache);
+      }
+    }
+
+    return { lang: code, translations };
   }
 
   async testProvider(provider: TranslationProviderId | 'auto_chain') {

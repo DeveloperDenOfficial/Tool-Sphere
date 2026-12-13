@@ -480,7 +480,25 @@ export class LanguagesAdminController {
 
 @Controller('i18n')
 export class LanguagesPublicController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly engine: TranslationEngineService,
+  ) {}
+
+  @Post('auto-translate')
+  async autoTranslateBatch(@Body() body: unknown) {
+    const parsed = z
+      .object({
+        lang: z.string().trim().min(2).max(16),
+        texts: z.array(z.string().max(2500)).max(80),
+      })
+      .safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException('Invalid auto-translate payload (lang, texts<=80).');
+    }
+    const code = normalizeCode(parsed.data.lang);
+    return this.engine.translateLiveTexts(code, parsed.data.texts);
+  }
 
   @Get('active')
   async listActiveLanguages() {

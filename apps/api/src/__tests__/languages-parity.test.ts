@@ -115,7 +115,7 @@ describe('Languages & Translations GCS 1:1 parity', () => {
         }),
       },
     };
-    const pub = new LanguagesPublicController(prisma as never);
+    const pub = new LanguagesPublicController(prisma as never, {} as never);
     const res = await pub.getPublicDictionary('es');
     expect(res.code).toBe('es');
     expect(res.messages['hero.headline']).toBe('Titular Personalizado');
@@ -139,7 +139,7 @@ describe('Languages & Translations GCS 1:1 parity', () => {
         }),
       },
     };
-    const pub = new LanguagesPublicController(prisma as never);
+    const pub = new LanguagesPublicController(prisma as never, {} as never);
     const admin = new LanguagesAdminController(prisma as never, { record: vi.fn() } as never, {} as never);
 
     expect(await pub.recordVisitorDemand({ code: 'en' })).toEqual({ recorded: false });

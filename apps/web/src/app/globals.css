@@ -30,6 +30,23 @@ html.dark .ts-logo-dark,
   }
 }
 
+/* Script-safe line-height overrides so Indic, Arabic, and Thai ascenders/descenders never clip */
+html[lang='hi'],
+html[lang='bn'],
+html[lang='mr'],
+html[lang='ta'],
+html[lang='te'],
+html[lang='gu'],
+html[lang='pa'],
+html[lang='kn'],
+html[lang='ml'],
+html[lang='ar'],
+html[lang='ur'],
+html[lang='fa'],
+html[lang='th'] {
+  line-height: 1.55;
+}
+
 :root {
   --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;

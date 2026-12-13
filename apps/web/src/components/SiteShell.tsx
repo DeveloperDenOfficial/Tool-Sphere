@@ -16,6 +16,7 @@ import { openGlobalSearch } from '@/lib/toolSearch';
 import { CookieConsent } from './CookieConsent';
 import { GlobalSearchModal } from './GlobalSearchModal';
 import { LanguageSwitcher, resolveOptionMeta, type ActiveLanguageOption } from './LanguageSwitcher';
+import { LiveDomTranslator } from './LiveDomTranslator';
 
 export interface I18nContextValue {
   readonly locale: string;
@@ -455,6 +456,7 @@ export function SiteShell({
 
         <CookieConsent />
         <GlobalSearchModal tools={tools} />
+        <LiveDomTranslator locale={locale} />
       </div>
     </ThemeProvider>
     </I18nContext.Provider>
