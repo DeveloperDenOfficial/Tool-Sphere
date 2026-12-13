@@ -73,7 +73,7 @@ export function AdminEmailClient() {
         { method: 'POST', body: JSON.stringify({ toEmail: testTo.trim() }) },
       );
       if (res.ok) {
-        pushAdminToast('success', `Test email sent (id: ${res.messageId ?? 'ok'}). Check Delivery Logs in Monitoring.`);
+        pushAdminToast('success', `Test email sent (id: ${res.messageId ?? 'ok'}). Check Delivery Logs below.`);
       } else {
         pushAdminToast('error', res.error ?? 'Test email failed.');
       }
@@ -86,58 +86,117 @@ export function AdminEmailClient() {
 
   if (unauth) {
     return (
-      <Notice tone="info" title="Sign in required" action={<Link href="/login"><Button size="sm" variant="primary">Sign In</Button></Link>}>
+      <Notice
+        tone="info"
+        title="Sign in required"
+        action={
+          <Link href="/login">
+            <Button size="sm" variant="primary">Sign In</Button>
+          </Link>
+        }
+      >
         Sign in with a Super Admin or Platform Admin account to manage email delivery settings.
       </Notice>
     );
   }
 
-  if (loading) return <div className="h-56 animate-pulse rounded-2xl border border-hairline bg-surface" />;
+  if (loading) return <div className="h-56 animate-pulse pearl-card" />;
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      <form onSubmit={save} className="space-y-4 rounded-2xl border border-hairline bg-surface p-6">
-        <h2 className="font-display text-base font-bold text-ink-primary">Sender Configuration</h2>
-        <p className="text-xs text-ink-muted">
-          API credentials (<code>RESEND_API_KEY</code>) are managed securely in the <Link href="/settings/api-keys" className="text-[#0071e7] hover:underline">API Keys Vault</Link>.
+    <div className="space-y-5">
+      <div className="pearl-card p-5">
+        <span className="px-2.5 py-0.5 rounded-full bg-[#0071e7]/12 text-[#0071e7] text-[10px] font-bold uppercase tracking-wider">
+          Email &amp; Transactional Delivery
+        </span>
+        <h1 className="text-xl font-semibold text-[var(--fg)] tracking-tight mt-1">
+          Email Transport &amp; Test Delivery
+        </h1>
+        <p className="text-xs text-[var(--fg-muted)] mt-0.5">
+          Configure Resend or SMTP sender identity. API secrets and SMTP passwords are stored encrypted in the{' '}
+          <Link href="/settings/api-keys" className="font-semibold text-[#0071e7] hover:underline">
+            API Keys Vault
+          </Link>
+          .
         </p>
-        <label className="block space-y-1 text-xs">
-          <span className="font-semibold text-ink-muted">Provider</span>
-          <select value={cfg.provider} onChange={(e) => setCfg({ ...cfg, provider: e.target.value as 'resend' | 'smtp' })} className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm">
-            <option value="resend">Resend (HTTPS API)</option>
-            <option value="smtp">SMTP</option>
-          </select>
-        </label>
-        <label className="block space-y-1 text-xs">
-          <span className="font-semibold text-ink-muted">From Name</span>
-          <input type="text" required value={cfg.fromName} onChange={(e) => setCfg({ ...cfg, fromName: e.target.value })} className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm" />
-        </label>
-        <label className="block space-y-1 text-xs">
-          <span className="font-semibold text-ink-muted">From Email</span>
-          <input type="email" required value={cfg.fromEmail} onChange={(e) => setCfg({ ...cfg, fromEmail: e.target.value })} className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs" />
-        </label>
-        <label className="block space-y-1 text-xs">
-          <span className="font-semibold text-ink-muted">Reply-To (optional)</span>
-          <input type="email" value={cfg.replyTo ?? ''} onChange={(e) => setCfg({ ...cfg, replyTo: e.target.value })} className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs" />
-        </label>
-        <Button size="sm" variant="primary" type="submit" disabled={saving}>
-          {saving ? 'Saving...' : 'Save Sender Config'}
-        </Button>
-      </form>
+      </div>
 
-      <form onSubmit={sendTest} className="space-y-4 rounded-2xl border border-hairline bg-surface p-6">
-        <h2 className="font-display text-base font-bold text-ink-primary">Send Test Email</h2>
-        <p className="text-xs text-ink-muted">
-          Sends a real test message using the configured Vault/environment API key and records the result in Delivery Logs.
-        </p>
-        <label className="block space-y-1 text-xs">
-          <span className="font-semibold text-ink-muted">Recipient Email</span>
-          <input type="email" required value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="you@example.com" className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-xs" />
-        </label>
-        <Button size="sm" variant="secondary" type="submit" disabled={testing}>
-          {testing ? 'Sending...' : 'Send Test Email'}
-        </Button>
-      </form>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <form onSubmit={(e) => void save(e)} className="space-y-4 pearl-card p-6">
+          <h2 className="text-sm font-bold text-[var(--fg)]">Sender Configuration</h2>
+          <label className="block space-y-1 text-xs">
+            <span className="font-semibold text-[var(--fg-muted)]">Provider</span>
+            <select
+              value={cfg.provider}
+              onChange={(e) => setCfg({ ...cfg, provider: e.target.value as 'resend' | 'smtp' })}
+              className="w-full rounded-lg glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
+            >
+              <option value="resend">Resend (HTTPS API)</option>
+              <option value="smtp">SMTP</option>
+            </select>
+          </label>
+          <label className="block space-y-1 text-xs">
+            <span className="font-semibold text-[var(--fg-muted)]">From Name</span>
+            <input
+              type="text"
+              required
+              value={cfg.fromName}
+              onChange={(e) => setCfg({ ...cfg, fromName: e.target.value })}
+              className="w-full rounded-lg glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
+            />
+          </label>
+          <label className="block space-y-1 text-xs">
+            <span className="font-semibold text-[var(--fg-muted)]">From Email</span>
+            <input
+              type="email"
+              required
+              value={cfg.fromEmail}
+              onChange={(e) => setCfg({ ...cfg, fromEmail: e.target.value })}
+              className="w-full rounded-lg glass-inset-panel px-3 py-2 font-mono text-xs text-[var(--fg)]"
+            />
+          </label>
+          <label className="block space-y-1 text-xs">
+            <span className="font-semibold text-[var(--fg-muted)]">Reply-To (optional)</span>
+            <input
+              type="email"
+              value={cfg.replyTo ?? ''}
+              onChange={(e) => setCfg({ ...cfg, replyTo: e.target.value })}
+              className="w-full rounded-lg glass-inset-panel px-3 py-2 font-mono text-xs text-[var(--fg)]"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={saving}
+            className="btn-sovereign px-5 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+          >
+            {saving ? 'Saving...' : 'Save Sender Config'}
+          </button>
+        </form>
+
+        <form onSubmit={(e) => void sendTest(e)} className="space-y-4 pearl-card p-6">
+          <h2 className="text-sm font-bold text-[var(--fg)]">Send Test Email</h2>
+          <p className="text-xs text-[var(--fg-muted)] leading-relaxed">
+            Sends a live test message using the configured Vault/environment credentials and logs the delivery outcome below.
+          </p>
+          <label className="block space-y-1 text-xs">
+            <span className="font-semibold text-[var(--fg-muted)]">Recipient Email</span>
+            <input
+              type="email"
+              required
+              value={testTo}
+              onChange={(e) => setTestTo(e.target.value)}
+              placeholder="you@example.com"
+              className="w-full rounded-lg glass-inset-panel px-3 py-2 font-mono text-xs text-[var(--fg)]"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={testing}
+            className="rounded-full bg-[#0071e7]/12 px-5 py-2 text-xs font-semibold text-[#0071e7] hover:bg-[#0071e7]/20 cursor-pointer disabled:opacity-50"
+          >
+            {testing ? 'Sending...' : 'Send Test Email'}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
