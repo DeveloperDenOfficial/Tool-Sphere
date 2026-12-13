@@ -40,11 +40,104 @@ interface TelegramStatus {
   connected: boolean;
 }
 
+type StorageTarget =
+  | 'S3_R2'
+  | 'AWS_S3'
+  | 'CLOUDINARY'
+  | 'GCS'
+  | 'BACKBLAZE_B2'
+  | 'DIGITALOCEAN_SPACES'
+  | 'AZURE_BLOB'
+  | 'UPLOADTHING'
+  | 'VPS_LOCAL'
+  | 'DB_INLINE';
+
 interface StoragePolicyData {
-  target: 'DB_INLINE' | 'S3_R2' | 'VPS_LOCAL';
+  target: StorageTarget;
+  endpoint?: string;
+  bucket?: string;
+  region?: string;
+  folder?: string;
+  publicBaseUrl?: string;
   vpsLocalPath: string;
   retentionHours: number;
 }
+
+const STORAGE_PROVIDER_META: Record<
+  StorageTarget,
+  { label: string; hint: string; vaultKeys: readonly string[]; usesBucket: boolean; usesEndpoint: boolean }
+> = {
+  S3_R2: {
+    label: 'Cloudflare R2 (Recommended — Zero Egress)',
+    hint: 'S3-compatible object storage from Cloudflare.',
+    vaultKeys: ['R2_ENDPOINT', 'R2_BUCKET', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'],
+    usesBucket: true,
+    usesEndpoint: true,
+  },
+  CLOUDINARY: {
+    label: 'Cloudinary (cloudinary.com)',
+    hint: 'CDN media & PDF/image optimization storage. Set Cloud Name, API Key & Secret in the Vault below.',
+    vaultKeys: ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'],
+    usesBucket: false,
+    usesEndpoint: false,
+  },
+  AWS_S3: {
+    label: 'Amazon S3 (AWS)',
+    hint: 'Standard AWS S3 bucket storage.',
+    vaultKeys: ['AWS_S3_ACCESS_KEY_ID', 'AWS_S3_SECRET_ACCESS_KEY'],
+    usesBucket: true,
+    usesEndpoint: false,
+  },
+  GCS: {
+    label: 'Google Cloud Storage (GCS)',
+    hint: 'Google Cloud S3-interop / HMAC bucket storage.',
+    vaultKeys: ['AWS_S3_ACCESS_KEY_ID', 'AWS_S3_SECRET_ACCESS_KEY'],
+    usesBucket: true,
+    usesEndpoint: true,
+  },
+  BACKBLAZE_B2: {
+    label: 'Backblaze B2 (S3-Compatible)',
+    hint: 'Low-cost S3-compatible object storage from Backblaze.',
+    vaultKeys: ['B2_ACCESS_KEY_ID', 'B2_SECRET_ACCESS_KEY'],
+    usesBucket: true,
+    usesEndpoint: true,
+  },
+  DIGITALOCEAN_SPACES: {
+    label: 'DigitalOcean Spaces (S3-Compatible)',
+    hint: 'CDN-backed S3-compatible object storage.',
+    vaultKeys: ['DO_SPACES_KEY', 'DO_SPACES_SECRET'],
+    usesBucket: true,
+    usesEndpoint: true,
+  },
+  AZURE_BLOB: {
+    label: 'Azure Blob Storage',
+    hint: 'Microsoft Azure Blob container storage.',
+    vaultKeys: ['AZURE_STORAGE_CONNECTION_STRING'],
+    usesBucket: true,
+    usesEndpoint: false,
+  },
+  UPLOADTHING: {
+    label: 'UploadThing (uploadthing.com)',
+    hint: 'Managed developer file upload service.',
+    vaultKeys: ['UPLOADTHING_TOKEN'],
+    usesBucket: false,
+    usesEndpoint: false,
+  },
+  VPS_LOCAL: {
+    label: 'VPS Local Disk Storage',
+    hint: 'Writes files directly to a mounted local disk directory.',
+    vaultKeys: [],
+    usesBucket: false,
+    usesEndpoint: false,
+  },
+  DB_INLINE: {
+    label: 'Database Inline (PostgreSQL)',
+    hint: 'Stores small files inline in PostgreSQL (dev/fallback only).',
+    vaultKeys: [],
+    usesBucket: false,
+    usesEndpoint: false,
+  },
+};
 
 export function AdminApiKeysClient() {
   const [vault, setVault] = useState<VaultResponse | null>(null);
@@ -71,6 +164,11 @@ export function AdminApiKeysClient() {
   // 3. Storage Policy state
   const [storagePolicy, setStoragePolicy] = useState<StoragePolicyData>({
     target: 'S3_R2',
+    endpoint: '',
+    bucket: '',
+    region: 'auto',
+    folder: 'toolsphere',
+    publicBaseUrl: '',
     vpsLocalPath: '/var/lib/toolsphere/uploads',
     retentionHours: 48,
   });
@@ -512,39 +610,29 @@ export function AdminApiKeysClient() {
             3. Document Storage Target &amp; Retention Cleanup
           </h2>
           <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            Choose where uploaded files are stored and how many hours temporary job files are retained before automated cleanup.
+            Choose Cloudflare R2, Cloudinary (cloudinary.com), Amazon S3, Google Cloud Storage, Backblaze B2, DigitalOcean Spaces, Azure Blob, UploadThing, VPS Local, or DB Inline.
           </p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-3">
-          <label className="space-y-1">
+          <label className="space-y-1 sm:col-span-2">
             <span className="font-semibold text-[var(--text-secondary)]">Upload Storage Destination</span>
             <select
               value={storagePolicy.target}
               onChange={(e) =>
                 setStoragePolicy({
                   ...storagePolicy,
-                  target: e.target.value as StoragePolicyData['target'],
+                  target: e.target.value as StorageTarget,
                 })
               }
               className="glass-inset-panel w-full px-3 py-2 text-xs font-semibold text-[var(--text-primary)]"
             >
-              <option value="S3_R2">Cloudflare R2 / AWS S3 Bucket</option>
-              <option value="DB_INLINE">Database Inline</option>
-              <option value="VPS_LOCAL">VPS Local Disk Storage</option>
+              {(Object.keys(STORAGE_PROVIDER_META) as StorageTarget[]).map((k) => (
+                <option key={k} value={k}>
+                  {STORAGE_PROVIDER_META[k].label}
+                </option>
+              ))}
             </select>
-          </label>
-          <label className="space-y-1">
-            <span className="font-semibold text-[var(--text-secondary)]">VPS Local Upload Path</span>
-            <input
-              type="text"
-              value={storagePolicy.vpsLocalPath}
-              disabled={storagePolicy.target !== 'VPS_LOCAL'}
-              onChange={(e) =>
-                setStoragePolicy({ ...storagePolicy, vpsLocalPath: e.target.value })
-              }
-              className="glass-inset-panel w-full px-3 py-2 font-mono text-xs text-[var(--text-primary)] disabled:opacity-50"
-            />
           </label>
           <label className="space-y-1">
             <span className="font-semibold text-[var(--text-secondary)]">Auto-Delete Retention (Hours)</span>
@@ -563,6 +651,132 @@ export function AdminApiKeysClient() {
               className="glass-inset-panel w-full px-3 py-2 font-mono text-xs text-[var(--text-primary)]"
             />
           </label>
+        </div>
+
+        {/* Provider-specific fields */}
+        <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-3">
+          {STORAGE_PROVIDER_META[storagePolicy.target].usesBucket ? (
+            <label className="space-y-1">
+              <span className="font-semibold text-[var(--text-secondary)]">
+                {storagePolicy.target === 'AZURE_BLOB' ? 'Container Name' : 'Bucket Name'}
+              </span>
+              <input
+                type="text"
+                value={storagePolicy.bucket ?? ''}
+                onChange={(e) => setStoragePolicy({ ...storagePolicy, bucket: e.target.value })}
+                placeholder="toolsphere-uploads"
+                className="glass-inset-panel w-full px-3 py-2 font-mono text-xs text-[var(--text-primary)]"
+              />
+            </label>
+          ) : null}
+
+          {STORAGE_PROVIDER_META[storagePolicy.target].usesEndpoint ? (
+            <label className="space-y-1">
+              <span className="font-semibold text-[var(--text-secondary)]">S3 Endpoint URL</span>
+              <input
+                type="text"
+                value={storagePolicy.endpoint ?? ''}
+                onChange={(e) => setStoragePolicy({ ...storagePolicy, endpoint: e.target.value })}
+                placeholder={
+                  storagePolicy.target === 'BACKBLAZE_B2'
+                    ? 'https://s3.us-west-004.backblazeb2.com'
+                    : storagePolicy.target === 'DIGITALOCEAN_SPACES'
+                      ? 'https://nyc3.digitaloceanspaces.com'
+                      : 'https://<account>.r2.cloudflarestorage.com'
+                }
+                className="glass-inset-panel w-full px-3 py-2 font-mono text-xs text-[var(--text-primary)]"
+              />
+            </label>
+          ) : null}
+
+          {storagePolicy.target === 'AWS_S3' ||
+          storagePolicy.target === 'BACKBLAZE_B2' ||
+          storagePolicy.target === 'DIGITALOCEAN_SPACES' ||
+          storagePolicy.target === 'GCS' ? (
+            <label className="space-y-1">
+              <span className="font-semibold text-[var(--text-secondary)]">Region</span>
+              <input
+                type="text"
+                value={storagePolicy.region ?? ''}
+                onChange={(e) => setStoragePolicy({ ...storagePolicy, region: e.target.value })}
+                placeholder="us-east-1"
+                className="glass-inset-panel w-full px-3 py-2 font-mono text-xs text-[var(--text-primary)]"
+              />
+            </label>
+          ) : null}
+
+          {storagePolicy.target !== 'DB_INLINE' && storagePolicy.target !== 'VPS_LOCAL' ? (
+            <label className="space-y-1">
+              <span className="font-semibold text-[var(--text-secondary)]">
+                {storagePolicy.target === 'CLOUDINARY' ? 'Cloudinary Folder / Upload Prefix' : 'Key Prefix / Folder'}
+              </span>
+              <input
+                type="text"
+                value={storagePolicy.folder ?? ''}
+                onChange={(e) => setStoragePolicy({ ...storagePolicy, folder: e.target.value })}
+                placeholder="toolsphere"
+                className="glass-inset-panel w-full px-3 py-2 font-mono text-xs text-[var(--text-primary)]"
+              />
+            </label>
+          ) : null}
+
+          {storagePolicy.target !== 'DB_INLINE' && storagePolicy.target !== 'VPS_LOCAL' ? (
+            <label className="space-y-1 sm:col-span-2">
+              <span className="font-semibold text-[var(--text-secondary)]">Public CDN Base URL (optional)</span>
+              <input
+                type="text"
+                value={storagePolicy.publicBaseUrl ?? ''}
+                onChange={(e) => setStoragePolicy({ ...storagePolicy, publicBaseUrl: e.target.value })}
+                placeholder={
+                  storagePolicy.target === 'CLOUDINARY'
+                    ? 'https://res.cloudinary.com/<cloud-name>'
+                    : 'https://cdn.toolsphere.app'
+                }
+                className="glass-inset-panel w-full px-3 py-2 font-mono text-xs text-[var(--text-primary)]"
+              />
+            </label>
+          ) : null}
+
+          {storagePolicy.target === 'VPS_LOCAL' ? (
+            <label className="space-y-1 sm:col-span-3">
+              <span className="font-semibold text-[var(--text-secondary)]">VPS Local Upload Path</span>
+              <input
+                type="text"
+                value={storagePolicy.vpsLocalPath}
+                onChange={(e) =>
+                  setStoragePolicy({ ...storagePolicy, vpsLocalPath: e.target.value })
+                }
+                className="glass-inset-panel w-full px-3 py-2 font-mono text-xs text-[var(--text-primary)]"
+              />
+            </label>
+          ) : null}
+        </div>
+
+        {/* Dynamic hint + required Vault key status pills */}
+        <div className="glass-inset-panel p-3.5 text-xs space-y-2">
+          <div className="text-[var(--text-secondary)]">
+            {STORAGE_PROVIDER_META[storagePolicy.target].hint}
+          </div>
+          {STORAGE_PROVIDER_META[storagePolicy.target].vaultKeys.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-semibold text-[var(--text-secondary)]">Vault Keys:</span>
+              {STORAGE_PROVIDER_META[storagePolicy.target].vaultKeys.map((keyName) => {
+                const isSet = Boolean(vault?.keys.find((k) => k.key === keyName)?.configured);
+                return (
+                  <span
+                    key={keyName}
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${
+                      isSet
+                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                    }`}
+                  >
+                    {isSet ? '✓' : '○'} {keyName}
+                  </span>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
 
         <button type="submit" disabled={savingStorage} className="btn-sovereign px-5 py-2 text-xs">

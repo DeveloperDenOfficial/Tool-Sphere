@@ -149,6 +149,17 @@ export const VAULT_KEY_DEFS = [
   { key: 'R2_BUCKET', group: 'Object Storage (R2)', label: 'R2 Bucket Name', envFallback: true },
   { key: 'R2_ACCESS_KEY_ID', group: 'Object Storage (R2)', label: 'R2 Access Key ID', envFallback: true },
   { key: 'R2_SECRET_ACCESS_KEY', group: 'Object Storage (R2)', label: 'R2 Secret Access Key', envFallback: true },
+  { key: 'CLOUDINARY_CLOUD_NAME', group: 'Cloudinary', label: 'Cloudinary Cloud Name', envFallback: true },
+  { key: 'CLOUDINARY_API_KEY', group: 'Cloudinary', label: 'Cloudinary API Key', envFallback: true },
+  { key: 'CLOUDINARY_API_SECRET', group: 'Cloudinary', label: 'Cloudinary API Secret', envFallback: true },
+  { key: 'AWS_S3_ACCESS_KEY_ID', group: 'Amazon S3', label: 'AWS S3 Access Key ID', envFallback: true },
+  { key: 'AWS_S3_SECRET_ACCESS_KEY', group: 'Amazon S3', label: 'AWS S3 Secret Access Key', envFallback: true },
+  { key: 'B2_ACCESS_KEY_ID', group: 'Backblaze B2', label: 'Backblaze B2 Key ID', envFallback: true },
+  { key: 'B2_SECRET_ACCESS_KEY', group: 'Backblaze B2', label: 'Backblaze B2 Application Key', envFallback: true },
+  { key: 'DO_SPACES_KEY', group: 'DigitalOcean Spaces', label: 'DO Spaces Access Key', envFallback: true },
+  { key: 'DO_SPACES_SECRET', group: 'DigitalOcean Spaces', label: 'DO Spaces Secret Key', envFallback: true },
+  { key: 'AZURE_STORAGE_CONNECTION_STRING', group: 'Azure Blob', label: 'Azure Storage Connection String', envFallback: true },
+  { key: 'UPLOADTHING_TOKEN', group: 'UploadThing', label: 'UploadThing Token', envFallback: true },
   { key: 'RESEND_API_KEY', group: 'Email', label: 'Resend API Key', envFallback: true },
   { key: 'SMTP_PASSWORD', group: 'Email', label: 'SMTP Password', envFallback: true },
   { key: 'TELEGRAM_ADMIN_BOT_TOKEN', group: 'Telegram Bot', label: 'Telegram Bot Token', envFallback: true },
@@ -634,6 +645,29 @@ export class SystemSettingsService {
         const codes = json['error-codes'] ?? [];
         ok = res.ok && !codes.includes('invalid-input-secret');
         message = ok ? 'Turnstile secret accepted by Cloudflare.' : `Turnstile check failed (${codes.join(', ') || res.status}).`;
+      } else if (keyName.startsWith('CLOUDINARY_')) {
+        const [cloudName, apiKey, apiSecret] = await Promise.all([
+          this.getDecryptedSecret('CLOUDINARY_CLOUD_NAME'),
+          this.getDecryptedSecret('CLOUDINARY_API_KEY'),
+          this.getDecryptedSecret('CLOUDINARY_API_SECRET'),
+        ]);
+        if (!cloudName || !apiKey || !apiSecret) {
+          ok = false;
+          message = 'All 3 Cloudinary keys (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET) must be configured.';
+        } else {
+          const auth = Buffer.from(`${apiKey}:${apiSecret}`).toString('base64');
+          const res = await fetch(
+            `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/ping`,
+            {
+              headers: { Authorization: `Basic ${auth}` },
+              signal: AbortSignal.timeout(5000),
+            },
+          );
+          ok = res.ok;
+          message = res.ok
+            ? `Cloudinary (${cloudName}) reachable and credentials accepted.`
+            : `Cloudinary ping failed (HTTP ${res.status}).`;
+        }
       } else if (keyName.startsWith('R2_')) {
         const r2 = await this.getR2ConfigStatus();
         if (!r2.configured || !r2.endpoint || !r2.bucket || !r2.accessKeyId || !r2.secretAccessKey) {

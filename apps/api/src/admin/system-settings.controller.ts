@@ -421,22 +421,45 @@ export class SystemSettingsController {
   @Get('storage/policy')
   @RequirePermissions('view')
   async getStoragePolicy() {
+    const allowedTargets = [
+      'S3_R2',
+      'AWS_S3',
+      'CLOUDINARY',
+      'GCS',
+      'BACKBLAZE_B2',
+      'DIGITALOCEAN_SPACES',
+      'AZURE_BLOB',
+      'UPLOADTHING',
+      'VPS_LOCAL',
+      'DB_INLINE',
+    ] as const;
+    type StorageTarget = (typeof allowedTargets)[number];
     const row = await this.prisma.systemVariable.findUnique({
       where: { key: 'FILE_STORAGE_POLICY' },
     });
     const defaults = {
-      target: 'S3_R2' as 'DB_INLINE' | 'S3_R2' | 'VPS_LOCAL',
+      target: 'S3_R2' as StorageTarget,
+      endpoint: '',
+      bucket: '',
+      region: 'auto',
+      folder: 'toolsphere',
+      publicBaseUrl: '',
       vpsLocalPath: '/var/lib/toolsphere/uploads',
       retentionHours: 48,
     };
     if (!row?.value) return defaults;
     try {
       const parsed = JSON.parse(row.value) as Partial<typeof defaults>;
+      const target = allowedTargets.includes(parsed.target as StorageTarget)
+        ? (parsed.target as StorageTarget)
+        : 'S3_R2';
       return {
-        target:
-          parsed.target === 'DB_INLINE' || parsed.target === 'VPS_LOCAL'
-            ? parsed.target
-            : 'S3_R2',
+        target,
+        endpoint: parsed.endpoint?.trim() || '',
+        bucket: parsed.bucket?.trim() || '',
+        region: parsed.region?.trim() || defaults.region,
+        folder: parsed.folder?.trim() || defaults.folder,
+        publicBaseUrl: parsed.publicBaseUrl?.trim() || '',
         vpsLocalPath: parsed.vpsLocalPath?.trim() || defaults.vpsLocalPath,
         retentionHours: Number(parsed.retentionHours) || defaults.retentionHours,
       };
@@ -451,8 +474,24 @@ export class SystemSettingsController {
   async updateStoragePolicy(@Body() body: unknown, @Req() req: AuthenticatedRequest) {
     const parsed = z
       .object({
-        target: z.enum(['DB_INLINE', 'S3_R2', 'VPS_LOCAL']),
-        vpsLocalPath: z.string().trim().max(260).default('/var/lib/toolsphere/uploads'),
+        target: z.enum([
+          'S3_R2',
+          'AWS_S3',
+          'CLOUDINARY',
+          'GCS',
+          'BACKBLAZE_B2',
+          'DIGITALOCEAN_SPACES',
+          'AZURE_BLOB',
+          'UPLOADTHING',
+          'VPS_LOCAL',
+          'DB_INLINE',
+        ]),
+        endpoint: z.string().trim().max(300).optional().default(''),
+        bucket: z.string().trim().max(120).optional().default(''),
+        region: z.string().trim().max(64).optional().default('auto'),
+        folder: z.string().trim().max(120).optional().default('toolsphere'),
+        publicBaseUrl: z.string().trim().max(300).optional().default(''),
+        vpsLocalPath: z.string().trim().max(260).optional().default('/var/lib/toolsphere/uploads'),
         retentionHours: z.number().int().min(1).max(720).default(48),
       })
       .safeParse(body);
