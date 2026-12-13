@@ -4,6 +4,32 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Theme-aware logo swap — matches Light, Dark, and System OS dark mode */
+.ts-logo-light {
+  display: block;
+}
+.ts-logo-dark {
+  display: none;
+}
+html.dark .ts-logo-light,
+.dark .ts-logo-light,
+[data-theme='dark'] .ts-logo-light {
+  display: none;
+}
+html.dark .ts-logo-dark,
+.dark .ts-logo-dark,
+[data-theme='dark'] .ts-logo-dark {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme='system'] .ts-logo-light {
+    display: none;
+  }
+  [data-theme='system'] .ts-logo-dark {
+    display: block;
+  }
+}
+
 :root {
   --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;

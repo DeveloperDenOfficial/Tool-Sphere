@@ -175,7 +175,7 @@ export function SiteShell({
                             src={lightSrc}
                             alt={branding.brandName}
                             style={{ height: `${heightPx}px` }}
-                            className="w-auto max-w-[180px] shrink-0 object-contain dark:hidden"
+                            className="ts-logo-light w-auto max-w-[180px] shrink-0 object-contain"
                           />
                         ) : null}
                         {darkSrc ? (
@@ -183,7 +183,7 @@ export function SiteShell({
                             src={darkSrc}
                             alt={branding.brandName}
                             style={{ height: `${heightPx}px` }}
-                            className="hidden w-auto max-w-[180px] shrink-0 object-contain dark:block"
+                            className="ts-logo-dark w-auto max-w-[180px] shrink-0 object-contain"
                           />
                         ) : null}
                       </>

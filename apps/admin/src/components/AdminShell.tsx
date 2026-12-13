@@ -289,6 +289,7 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
   const [bellOpen, setBellOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [brandingLoaded, setBrandingLoaded] = useState(false);
   const [branding, setBranding] = useState<{
     brandName: string;
     logoLightUrl?: string;
@@ -300,9 +301,31 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
 
   const isLoginRoute = pathname === '/login';
 
-  // Load live published branding (logos + favicon) for Admin sidebar, login & browser tab
+  // Load live published branding (logos + favicon) with instant localStorage cache to avoid TS flash
   useEffect(() => {
     let cancelled = false;
+    try {
+      const cached = window.localStorage.getItem('ts_admin_branding_v1');
+      if (cached) {
+        const parsed = JSON.parse(cached) as typeof branding;
+        if (parsed && typeof parsed === 'object') {
+          setBranding(parsed);
+          setBrandingLoaded(true);
+          if (parsed.faviconUrl) {
+            let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+            if (!link) {
+              link = document.createElement('link');
+              link.rel = 'icon';
+              document.head.appendChild(link);
+            }
+            link.href = parsed.faviconUrl;
+          }
+        }
+      }
+    } catch {
+      // ignore invalid cache
+    }
+
     const loadBranding = () => {
       adminFetch<{
         branding?: {
@@ -317,14 +340,21 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
         .then((res) => {
           if (cancelled || !res?.branding) return;
           const b = res.branding;
-          setBranding({
+          const next = {
             brandName: b.brandName || 'Tool Sphere',
             ...(b.logoLightUrl ? { logoLightUrl: b.logoLightUrl } : {}),
             ...(b.logoDarkUrl ? { logoDarkUrl: b.logoDarkUrl } : {}),
             ...(b.logoUrl ? { logoUrl: b.logoUrl } : {}),
             ...(b.faviconUrl ? { faviconUrl: b.faviconUrl } : {}),
             hideBrandTextWhenLogoActive: Boolean(b.hideBrandTextWhenLogoActive),
-          });
+          };
+          setBranding(next);
+          setBrandingLoaded(true);
+          try {
+            window.localStorage.setItem('ts_admin_branding_v1', JSON.stringify(next));
+          } catch {
+            // ignore storage quota errors
+          }
           if (b.faviconUrl && typeof document !== 'undefined') {
             let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
             if (!link) {
@@ -336,7 +366,7 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
           }
         })
         .catch(() => {
-          // keep default TS badge fallback
+          if (!cancelled) setBrandingLoaded(true);
         });
     };
     loadBranding();
@@ -449,23 +479,25 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
                     <img
                       src={lightLogoSrc}
                       alt={branding.brandName}
-                      className="h-8 w-auto max-w-[160px] object-contain dark:hidden"
+                      className="ts-logo-light h-8 w-auto max-w-[160px] object-contain"
                     />
                   ) : null}
                   {darkLogoSrc ? (
                     <img
                       src={darkLogoSrc}
                       alt={branding.brandName}
-                      className="hidden h-8 w-auto max-w-[160px] object-contain dark:block"
+                      className="ts-logo-dark h-8 w-auto max-w-[160px] object-contain"
                     />
                   ) : null}
                 </>
+              ) : !brandingLoaded ? (
+                <span className="h-8 w-28 animate-pulse rounded-lg bg-[var(--border)]/50" />
               ) : (
                 <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#0071e7] font-mono text-xs font-bold text-white">
                   TS
                 </span>
               )}
-              <span>{branding.brandName} · Admin</span>
+              {!hasFullLogo && brandingLoaded ? <span>{branding.brandName} · Admin</span> : null}
             </Link>
             <div className="w-44">
               <ThemeSegmented />
@@ -490,6 +522,8 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
                   alt={branding.brandName}
                   className="h-8 w-8 shrink-0 rounded-lg object-contain"
                 />
+              ) : !brandingLoaded ? (
+                <span className="h-8 w-8 shrink-0 animate-pulse rounded-lg bg-[var(--border)]/50" />
               ) : (
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#0071e7] font-mono text-xs font-bold text-white shadow-xs">
                   TS
@@ -501,14 +535,14 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
                   <img
                     src={lightLogoSrc}
                     alt={branding.brandName}
-                    className="h-8 w-auto max-w-[155px] shrink-0 object-contain dark:hidden"
+                    className="ts-logo-light h-8 w-auto max-w-[155px] shrink-0 object-contain"
                   />
                 ) : null}
                 {darkLogoSrc ? (
                   <img
                     src={darkLogoSrc}
                     alt={branding.brandName}
-                    className="hidden h-8 w-auto max-w-[155px] shrink-0 object-contain dark:block"
+                    className="ts-logo-dark h-8 w-auto max-w-[155px] shrink-0 object-contain"
                   />
                 ) : null}
                 {!branding.hideBrandTextWhenLogoActive ? (
@@ -522,6 +556,8 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
                   </div>
                 ) : null}
               </div>
+            ) : !brandingLoaded ? (
+              <span className="h-8 w-32 animate-pulse rounded-lg bg-[var(--border)]/50" />
             ) : (
               <>
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#0071e7] font-mono text-xs font-bold text-white shadow-xs">
