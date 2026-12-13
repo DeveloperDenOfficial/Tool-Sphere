@@ -68,13 +68,13 @@ export function SeoAuditsClient() {
           type="button"
           disabled={running}
           onClick={() => void handleRun()}
-          className="rounded-xl bg-[var(--primary)] px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50"
+          className="btn-sovereign px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50"
         >
-          {running ? 'Running Auditâ€¦' : 'Run SEO Audit'}
+          {running ? 'Running Audit…' : 'Run SEO Audit'}
         </button>
       </div>
 
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3">
+      <section className="pearl-card p-5 space-y-3">
         <h2 className="text-sm font-bold text-[var(--fg)]">
           Latest Findings {latest ? `(${latest.issueCount})` : ''}
         </h2>
@@ -89,11 +89,11 @@ export function SeoAuditsClient() {
             {latest.issuesJson.map((issue, idx) => (
               <div
                 key={`${issue.code}-${issue.route}-${idx}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 glass-inset-panel px-3 py-2 text-xs"
               >
                 <div>
                   <span className="font-mono font-semibold text-[var(--fg)]">{issue.route}</span>
-                  <span className="mx-2 text-[var(--fg-muted)]">â€”</span>
+                  <span className="mx-2 text-[var(--fg-muted)]">—</span>
                   <span className="text-[var(--fg-muted)]">{issue.message}</span>
                 </div>
                 <span className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400">
@@ -105,16 +105,16 @@ export function SeoAuditsClient() {
         )}
       </section>
 
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3">
+      <section className="pearl-card p-5 space-y-3">
         <h2 className="text-sm font-bold text-[var(--fg)]">Audit Run History ({runs.length})</h2>
         <div className="space-y-2">
           {runs.map((r) => (
             <div
               key={r.id}
-              className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs"
+              className="flex items-center justify-between glass-inset-panel px-3 py-2 text-xs"
             >
               <span className="text-[var(--fg)]">
-                <strong>{r.issueCount} issues</strong> Â· {r.liveTools} live tools Â·{' '}
+                <strong>{r.issueCount} issues</strong> · {r.liveTools} live tools ·{' '}
                 {r.activeCategories} categories
               </span>
               <span className="text-[var(--fg-muted)]">

@@ -99,7 +99,7 @@ export function SeoIntegrationsClient() {
           return (
             <div
               key={p.key}
-              className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-4 space-y-3"
+              className="pearl-card p-4 space-y-3"
             >
               <div>
                 <h2 className="text-sm font-bold text-[var(--fg)]">{p.name}</h2>
@@ -140,14 +140,14 @@ export function SeoIntegrationsClient() {
 
       <form
         onSubmit={(e) => void handleConnect(e)}
-        className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-4"
+        className="pearl-card p-5 space-y-4"
       >
         <h2 className="text-sm font-bold text-[var(--fg)]">Connect / Update Provider Credentials</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <select
             value={provider}
             onChange={(e) => setProvider(e.target.value)}
-            className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           >
             {PROVIDERS.map((p) => (
               <option key={p.key} value={p.key}>
@@ -159,31 +159,31 @@ export function SeoIntegrationsClient() {
             value={propertyKey}
             onChange={(e) => setPropertyKey(e.target.value)}
             placeholder="Property key / Site URL"
-            className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <input
             type="password"
             value={credentialSecret}
             onChange={(e) => setCredentialSecret(e.target.value)}
             placeholder="API key / credential secret"
-            className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
         </div>
         <button
           type="submit"
-          className="rounded-xl bg-[var(--primary)] px-5 py-2.5 text-xs font-semibold text-white"
+          className="btn-sovereign px-5 py-2.5 text-xs font-semibold text-white"
         >
           Save &amp; Connect Provider
         </button>
       </form>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-4 space-y-3">
+        <section className="pearl-card p-4 space-y-3">
           <h3 className="text-sm font-bold text-[var(--fg)]">GSC URL Inspection</h3>
           <input
             value={inspectUrl}
             onChange={(e) => setInspectUrl(e.target.value)}
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <button
             type="button"
@@ -194,18 +194,18 @@ export function SeoIntegrationsClient() {
               );
               pushAdminToast('info', res.message);
             }}
-            className="rounded-xl bg-[var(--primary)] px-3.5 py-2 text-xs font-semibold text-white"
+            className="btn-sovereign px-3.5 py-2 text-xs font-semibold text-white"
           >
             Inspect Index Status
           </button>
         </section>
 
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-4 space-y-3">
+        <section className="pearl-card p-4 space-y-3">
           <h3 className="text-sm font-bold text-[var(--fg)]">Sitemap Submission</h3>
           <input
             value={sitemapUrl}
             onChange={(e) => setSitemapUrl(e.target.value)}
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <div className="flex gap-2">
             {(['GSC', 'BING'] as const).map((prov) => (
@@ -219,7 +219,7 @@ export function SeoIntegrationsClient() {
                   );
                   pushAdminToast('success', res.message);
                 }}
-                className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs font-semibold text-[var(--fg)]"
+                className="glass-inset-panel px-3 py-2 text-xs font-semibold text-[var(--fg)]"
               >
                 Submit to {prov === 'GSC' ? 'Google' : 'Bing'}
               </button>
@@ -227,12 +227,12 @@ export function SeoIntegrationsClient() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-4 space-y-3">
+        <section className="pearl-card p-4 space-y-3">
           <h3 className="text-sm font-bold text-[var(--fg)]">IndexNow Instant URL Push</h3>
           <input
             value={indexNowUrls}
             onChange={(e) => setIndexNowUrls(e.target.value)}
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <button
             type="button"
@@ -247,7 +247,7 @@ export function SeoIntegrationsClient() {
               );
               pushAdminToast('success', res.message);
             }}
-            className="rounded-xl bg-[var(--primary)] px-3.5 py-2 text-xs font-semibold text-white"
+            className="btn-sovereign px-3.5 py-2 text-xs font-semibold text-white"
           >
             Push URLs
           </button>

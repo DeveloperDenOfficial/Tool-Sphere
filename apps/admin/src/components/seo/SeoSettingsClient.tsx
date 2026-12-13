@@ -65,7 +65,7 @@ export function SeoSettingsClient() {
       <AdminHubTabs tabs={SEO_HUB_TABS} ariaLabel="SEO & Search Growth sections" />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3">
+        <section className="pearl-card p-5 space-y-3">
           <h2 className="text-sm font-bold text-[var(--fg)]">
             Master SEO Publishing Switch (SUPER_ADMIN)
           </h2>
@@ -75,13 +75,13 @@ export function SeoSettingsClient() {
           <button
             type="button"
             onClick={() => void handleTogglePause()}
-            className="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white"
+            className="btn-sovereign px-4 py-2 text-xs font-semibold text-white"
           >
             {paused ? 'Resume SEO Publishing' : 'Pause SEO Publishing'}
           </button>
         </section>
 
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3">
+        <section className="pearl-card p-5 space-y-3">
           <h2 className="text-sm font-bold text-[var(--fg)]">
             Atomic Restore Last Known Good (SUPER_ADMIN)
           </h2>
@@ -99,7 +99,7 @@ export function SeoSettingsClient() {
         </section>
       </div>
 
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3">
+      <section className="pearl-card p-5 space-y-3">
         <h2 className="text-sm font-bold text-[var(--fg)]">
           SEO Revision History ({revisions.length})
         </h2>
@@ -110,7 +110,7 @@ export function SeoSettingsClient() {
             revisions.map((r) => (
               <div
                 key={r.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 glass-inset-panel px-3 py-2 text-xs"
               >
                 <span className="font-mono text-[var(--fg)]">
                   {r.isLastKnownGood ? '★ [LKG] ' : ''}

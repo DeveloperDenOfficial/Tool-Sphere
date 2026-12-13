@@ -29,7 +29,7 @@ export function SeoContentClient() {
     <div className="space-y-6">
       <AdminHubTabs tabs={SEO_HUB_TABS} ariaLabel="SEO & Search Growth sections" />
 
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3">
+      <section className="pearl-card p-5 space-y-3">
         <h2 className="text-sm font-bold text-[var(--fg)]">
           CMS Pages Coverage ({data?.cmsPages.length ?? 0})
         </h2>
@@ -40,7 +40,7 @@ export function SeoContentClient() {
             data?.cmsPages.map((p) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs"
+                className="flex items-center justify-between glass-inset-panel px-3 py-2 text-xs"
               >
                 <span className="text-[var(--fg)] font-semibold">
                   {p.title} <span className="font-mono text-[var(--fg-muted)]">({p.route})</span>
@@ -54,7 +54,7 @@ export function SeoContentClient() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3">
+      <section className="pearl-card p-5 space-y-3">
         <h2 className="text-sm font-bold text-[var(--fg)]">
           Live Tools SEO Gaps ({(data?.tools ?? []).filter((t) => !t.hasDescription).length} short descriptions)
         </h2>
@@ -62,7 +62,7 @@ export function SeoContentClient() {
           {(data?.tools ?? []).map((t) => (
             <div
               key={t.slug}
-              className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs"
+              className="flex items-center justify-between glass-inset-panel px-3 py-2 text-xs"
             >
               <span className="text-[var(--fg)] truncate pr-2">{t.name}</span>
               <span className={t.hasDescription ? 'text-emerald-700 dark:text-emerald-400 shrink-0' : 'text-amber-700 dark:text-amber-400 shrink-0 font-semibold'}>

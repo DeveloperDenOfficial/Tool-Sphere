@@ -95,7 +95,7 @@ export function AdminOverviewClient() {
         <div className="mt-5">
           <Link href="/login">
             <Button size="md" variant="primary">
-              Go to Admin Sign In â†’
+              Go to Admin Sign In →
             </Button>
           </Link>
         </div>
@@ -172,9 +172,9 @@ export function AdminOverviewClient() {
         <div className="rounded-2xl border border-hairline bg-surface p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-sm font-bold text-ink-primary">
-              Historical Activity (Last {days} Days â€” Live PostgreSQL)
+              Historical Activity (Last {days} Days — Live PostgreSQL)
             </h2>
-            <span className="font-mono text-[11px] text-ink-muted">Executions (blue) Â· New Users (teal)</span>
+            <span className="font-mono text-[11px] text-ink-muted">Executions (blue) · New Users (teal)</span>
           </div>
           <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${stats.series.length}, minmax(0, 1fr))` }}>
             {(() => {
@@ -217,7 +217,7 @@ export function AdminOverviewClient() {
           <div className="mt-1 flex items-center justify-between text-xs text-ink-muted">
             <span>{stats.admins} admin account(s)</span>
             <Link href="/users" className="font-semibold text-[#0071e7] hover:underline">
-              Manage â†’
+              Manage →
             </Link>
           </div>
         </div>
@@ -245,7 +245,7 @@ export function AdminOverviewClient() {
           <div className="mt-2 flex items-center justify-between text-xs text-ink-muted">
             <span>{stats.indexableCategories}/{stats.categories} indexable</span>
             <Link href="/registry" className="font-semibold text-[#0071e7] hover:underline">
-              Registry â†’
+              Registry →
             </Link>
           </div>
         </div>
@@ -265,7 +265,7 @@ export function AdminOverviewClient() {
           <div className="mt-1 flex items-center justify-between text-xs text-ink-muted">
             <span>{stats.activeSubscriptions} active subscription(s)</span>
             <Link href="/plans" className="font-semibold text-[#0071e7] hover:underline">
-              Plans â†’
+              Plans →
             </Link>
           </div>
         </div>
@@ -285,7 +285,7 @@ export function AdminOverviewClient() {
           <div className="mt-1 flex items-center justify-between text-xs text-ink-muted">
             <span>{stats.openTickets === 0 ? 'Queue clear' : 'Needs response'}</span>
             <Link href="/support" className="font-semibold text-[#0071e7] hover:underline">
-              Queue â†’
+              Queue →
             </Link>
           </div>
         </div>
@@ -301,7 +301,7 @@ export function AdminOverviewClient() {
           >
             <div className="flex items-center justify-between text-sm font-semibold text-ink-primary group-hover:text-[#0071e7]">
               <span>{a.label}</span>
-              <span aria-hidden="true" className="text-xs opacity-60 group-hover:opacity-100">â†’</span>
+              <span aria-hidden="true" className="text-xs opacity-60 group-hover:opacity-100">→</span>
             </div>
             <div className="mt-0.5 text-xs text-ink-muted">{a.desc}</div>
           </Link>
@@ -318,7 +318,7 @@ export function AdminOverviewClient() {
               <p className="text-xs text-ink-muted">Latest immutable admin &amp; security events</p>
             </div>
             <Link href="/audit" className="text-xs font-semibold text-[#0071e7] hover:underline">
-              View all â†’
+              View all →
             </Link>
           </div>
 
@@ -334,8 +334,8 @@ export function AdminOverviewClient() {
                     <span className="font-mono text-xs font-semibold text-ink-primary">{row.action}</span>
                     <div className="text-xs text-ink-muted">
                       {row.entityType}
-                      {row.entityId ? ` Â· ${row.entityId.slice(0, 8)}` : ''}
-                      {row.ipAddress ? ` Â· ${row.ipAddress}` : ''}
+                      {row.entityId ? ` · ${row.entityId.slice(0, 8)}` : ''}
+                      {row.ipAddress ? ` · ${row.ipAddress}` : ''}
                     </div>
                   </div>
                   <span className="whitespace-nowrap font-mono text-[11px] text-ink-muted">
@@ -379,7 +379,7 @@ export function AdminOverviewClient() {
               <div>
                 <div className="font-medium text-ink-primary">Object Storage (R2)</div>
                 <div className="text-xs text-ink-muted">
-                  {stats.storage.fileCount} file(s) Â· {(stats.storage.totalBytes / (1024 * 1024)).toFixed(2)} MB
+                  {stats.storage.fileCount} file(s) · {(stats.storage.totalBytes / (1024 * 1024)).toFixed(2)} MB
                 </div>
               </div>
               <Badge tone={stats.storage.configured ? 'teal' : 'neutral'}>
@@ -391,11 +391,11 @@ export function AdminOverviewClient() {
               <div>
                 <div className="font-medium text-ink-primary">CMS &amp; SEO Redirects</div>
                 <div className="text-xs text-ink-muted">
-                  {stats.cmsPages} page(s) Â· {stats.activeRedirects} active rule(s)
+                  {stats.cmsPages} page(s) · {stats.activeRedirects} active rule(s)
                 </div>
               </div>
               <Link href="/cms" className="text-xs font-semibold text-[#0071e7] hover:underline">
-                Manage â†’
+                Manage →
               </Link>
             </div>
 
@@ -405,7 +405,7 @@ export function AdminOverviewClient() {
                 <div className="text-xs text-ink-muted">{stats.activeSubscriptions} active subscription(s)</div>
               </div>
               <Link href="/plans" className="text-xs font-semibold text-[#0071e7] hover:underline">
-                Plans â†’
+                Plans →
               </Link>
             </div>
           </div>

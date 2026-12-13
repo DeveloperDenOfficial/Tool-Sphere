@@ -92,7 +92,7 @@ export function SeoStructuredDataClient() {
       <AdminHubTabs tabs={SEO_HUB_TABS} ariaLabel="SEO & Search Growth sections" />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <section className="lg:col-span-4 rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-2">
+        <section className="lg:col-span-4 pearl-card p-5 space-y-2">
           <h2 className="text-sm font-bold text-[var(--fg)]">Route Schemas</h2>
           {rows.length === 0 ? (
             <p className="text-xs text-[var(--fg-muted)] py-4">No routes configured yet.</p>
@@ -110,7 +110,7 @@ export function SeoStructuredDataClient() {
                       : TEMPLATES[r.schemaTemplate || 'Organization'] || '{}',
                   );
                 }}
-                className="w-full text-left rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs"
+                className="w-full text-left glass-inset-panel px-3 py-2 text-xs"
               >
                 <div className="font-mono font-semibold text-[var(--fg)]">{r.routePattern}</div>
                 <div className="text-[11px] text-[var(--fg-muted)]">
@@ -123,7 +123,7 @@ export function SeoStructuredDataClient() {
 
         <form
           onSubmit={(e) => void handleSave(e)}
-          className="lg:col-span-8 rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-4"
+          className="lg:col-span-8 pearl-card p-5 space-y-4"
         >
           <h2 className="text-sm font-bold text-[var(--fg)]">JSON-LD Structured Data Editor</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -132,7 +132,7 @@ export function SeoStructuredDataClient() {
               value={routePattern}
               onChange={(e) => setRoutePattern(e.target.value)}
               placeholder="/"
-              className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+              className="glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
             />
             <select
               value={template}
@@ -141,7 +141,7 @@ export function SeoStructuredDataClient() {
                 setTemplate(next);
                 setJsonText(TEMPLATES[next] ?? '{}');
               }}
-              className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+              className="glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
             >
               {Object.keys(TEMPLATES).map((k) => (
                 <option key={k} value={k}>
@@ -154,11 +154,11 @@ export function SeoStructuredDataClient() {
             rows={12}
             value={jsonText}
             onChange={(e) => setJsonText(e.target.value)}
-            className="w-full font-mono rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-3 text-xs text-[var(--fg)]"
+            className="w-full font-mono glass-inset-panel p-3 text-xs text-[var(--fg)]"
           />
           <button
             type="submit"
-            className="rounded-xl bg-[var(--primary)] px-5 py-2.5 text-xs font-semibold text-white"
+            className="btn-sovereign px-5 py-2.5 text-xs font-semibold text-white"
           >
             Save JSON-LD Schema
           </button>

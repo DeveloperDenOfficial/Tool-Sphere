@@ -90,7 +90,7 @@ export function SeoAiSearchClient() {
     <div className="space-y-6">
       <AdminHubTabs tabs={SEO_HUB_TABS} ariaLabel="SEO & Search Growth sections" />
 
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3">
+      <section className="pearl-card p-5 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold text-[var(--fg)]">
@@ -106,7 +106,7 @@ export function SeoAiSearchClient() {
             type="button"
             disabled={runningDiag}
             onClick={() => void handleRunDiagnostics()}
-            className="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+            className="btn-sovereign px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
           >
             {runningDiag ? 'Running…' : 'Run Diagnostics'}
           </button>
@@ -115,7 +115,7 @@ export function SeoAiSearchClient() {
           {checks.map((c) => (
             <div
               key={c.id}
-              className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-3"
+              className="glass-inset-panel p-3"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--fg)]">{c.label}</span>
@@ -131,19 +131,19 @@ export function SeoAiSearchClient() {
 
       <form
         onSubmit={(e) => void handleSaveLlms(e)}
-        className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3"
+        className="pearl-card p-5 space-y-3"
       >
         <h2 className="text-sm font-bold text-[var(--fg)]">Public /llms.txt Editor</h2>
         <textarea
           rows={10}
           value={llmsTxt}
           onChange={(e) => setLlmsTxt(e.target.value)}
-          className="w-full font-mono rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-3 text-xs text-[var(--fg)]"
+          className="w-full font-mono glass-inset-panel p-3 text-xs text-[var(--fg)]"
         />
         <button
           type="submit"
           disabled={saving}
-          className="rounded-xl bg-[var(--primary)] px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50"
+          className="btn-sovereign px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50"
         >
           {saving ? 'Saving…' : 'Publish /llms.txt'}
         </button>
@@ -151,7 +151,7 @@ export function SeoAiSearchClient() {
 
       <form
         onSubmit={(e) => void handleConnectProvider(e)}
-        className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3"
+        className="pearl-card p-5 space-y-3"
       >
         <h2 className="text-sm font-bold text-[var(--fg)]">
           Optional AI Visibility Provider (Third-Party Estimate)
@@ -162,11 +162,11 @@ export function SeoAiSearchClient() {
             value={aiApiKey}
             onChange={(e) => setAiApiKey(e.target.value)}
             placeholder="Provider API key"
-            className="flex-1 min-w-[220px] rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="flex-1 min-w-[220px] glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <button
             type="submit"
-            className="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white"
+            className="btn-sovereign px-4 py-2 text-xs font-semibold text-white"
           >
             Connect Optional Provider
           </button>

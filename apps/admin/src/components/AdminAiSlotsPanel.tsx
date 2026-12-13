@@ -124,7 +124,7 @@ export function AdminAiSlotsPanel() {
         <h2 className="text-sm font-bold text-ink-primary">Multi-Slot AI Fallback Chain</h2>
         <div className="grid grid-cols-1 md:grid-cols-5 gap-3 text-xs">
           <label className="space-y-1">
-            <span className="font-semibold text-ink-muted">Slot # (1â€“6)</span>
+            <span className="font-semibold text-ink-muted">Slot # (1–6)</span>
             <input
               type="number"
               min={1}
@@ -204,7 +204,7 @@ export function AdminAiSlotsPanel() {
             disabled={saving}
             className="rounded-xl bg-[#0071e7] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
           >
-            {saving ? 'Savingâ€¦' : 'Save Slot'}
+            {saving ? 'Saving…' : 'Save Slot'}
           </button>
         </div>
 
@@ -218,13 +218,13 @@ export function AdminAiSlotsPanel() {
                 className="rounded-xl border border-hairline bg-inset p-3 text-left text-xs"
               >
                 <div className="flex items-center justify-between font-bold text-ink-primary">
-                  <span>Slot #{s.slotNumber} Â· {s.provider}</span>
+                  <span>Slot #{s.slotNumber} · {s.provider}</span>
                   <span className={s.enabled ? 'text-emerald-700 dark:text-emerald-400' : 'text-ink-muted'}>
                     {s.enabled ? 'ON' : 'OFF'}
                   </span>
                 </div>
                 <div className="mt-1 font-mono text-[11px] text-ink-muted">
-                  {s.modelName} Â· P{s.priority} Â· {s.maxTokens} tok
+                  {s.modelName} · P{s.priority} · {s.maxTokens} tok
                 </div>
               </button>
             ))}
@@ -243,10 +243,10 @@ export function AdminAiSlotsPanel() {
               className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-inset px-3 py-2 text-xs"
             >
               <span className="font-mono text-ink-primary">
-                Slot #{ev.slotNumber} Â· {ev.provider} / {ev.modelName}
+                Slot #{ev.slotNumber} · {ev.provider} / {ev.modelName}
               </span>
               <span className="text-ink-muted">
-                {ev.status} {ev.latencyMs ? `(${ev.latencyMs}ms)` : ''} Â·{' '}
+                {ev.status} {ev.latencyMs ? `(${ev.latencyMs}ms)` : ''} ·{' '}
                 {new Date(ev.createdAt).toLocaleTimeString()}
               </span>
             </div>

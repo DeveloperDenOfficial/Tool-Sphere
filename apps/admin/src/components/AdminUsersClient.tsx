@@ -345,7 +345,7 @@ export function AdminUsersClient() {
                 onClick={() => setDossier(null)}
                 className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-ink-muted hover:bg-inset"
               >
-                âœ•
+                ✕
               </button>
             </div>
 
@@ -412,7 +412,7 @@ export function AdminUsersClient() {
                         <div key={n.id} className="rounded-lg border border-hairline bg-inset p-2.5">
                           <div className="text-ink-primary">{n.note}</div>
                           <div className="mt-1 font-mono text-[10px] text-ink-muted">
-                            {n.author.email} Â· {new Date(n.createdAt).toLocaleString()}
+                            {n.author.email} · {new Date(n.createdAt).toLocaleString()}
                           </div>
                         </div>
                       ))

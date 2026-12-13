@@ -271,7 +271,7 @@ export function AdminMonitoringClient() {
       {activeTab === 'OVERVIEW' && (
         <div className="space-y-5">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-4">
+            <div className="pearl-card p-4">
               <div className="text-[11px] text-[var(--fg-muted)]">Overall Status</div>
               <div
                 className={`mt-2 text-lg font-bold ${
@@ -281,19 +281,19 @@ export function AdminMonitoringClient() {
                 {health?.status ?? 'LOADING'}
               </div>
             </div>
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-4">
+            <div className="pearl-card p-4">
               <div className="text-[11px] text-[var(--fg-muted)]">Open Incidents</div>
               <div className="mt-2 text-2xl font-bold text-[var(--fg)]">
                 {health?.counters.openIncidents ?? 0}
               </div>
             </div>
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-4">
+            <div className="pearl-card p-4">
               <div className="text-[11px] text-[var(--fg-muted)]">DB Ping Latency</div>
               <div className="mt-2 text-2xl font-bold text-[var(--fg)]">
-                {health ? `${health.database.latencyMs}ms` : 'â€”'}
+                {health ? `${health.database.latencyMs}ms` : '—'}
               </div>
             </div>
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-4">
+            <div className="pearl-card p-4">
               <div className="text-[11px] text-[var(--fg-muted)]">Failed Deliveries</div>
               <div className="mt-2 text-2xl font-bold text-rose-700 dark:text-rose-400">
                 {health?.counters.failedDeliveries ?? 0}
@@ -301,7 +301,7 @@ export function AdminMonitoringClient() {
             </div>
           </div>
 
-          <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3">
+          <section className="pearl-card p-5 space-y-3">
             <h2 className="text-sm font-bold text-[var(--fg)]">Recent Incidents</h2>
             {incidents.length === 0 ? (
               <p className="text-xs text-[var(--fg-muted)] py-3">No incidents recorded.</p>
@@ -309,7 +309,7 @@ export function AdminMonitoringClient() {
               incidents.slice(0, 5).map((inc) => (
                 <div
                   key={inc.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 glass-inset-panel px-3 py-2 text-xs"
                 >
                   <span className="font-semibold text-[var(--fg)]">
                     [{inc.severity}] {inc.title}
@@ -334,7 +334,7 @@ export function AdminMonitoringClient() {
           ].map((item) => (
             <div
               key={item.label}
-              className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5"
+              className="pearl-card p-5"
             >
               <div className="text-xs text-[var(--fg-muted)]">{item.label}</div>
               <div className="mt-2 text-3xl font-bold text-[var(--fg)]">{item.value}</div>
@@ -345,7 +345,7 @@ export function AdminMonitoringClient() {
 
       {activeTab === 'HEALTH' && health && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-2 text-xs">
+          <section className="pearl-card p-5 space-y-2 text-xs">
             <h2 className="text-sm font-bold text-[var(--fg)] mb-2">API Process Runtime</h2>
             <div className="flex justify-between">
               <span className="text-[var(--fg-muted)]">Node Version</span>
@@ -368,7 +368,7 @@ export function AdminMonitoringClient() {
               </span>
             </div>
           </section>
-          <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-2 text-xs">
+          <section className="pearl-card p-5 space-y-2 text-xs">
             <h2 className="text-sm font-bold text-[var(--fg)] mb-2">Database Probe</h2>
             <div className="flex justify-between">
               <span className="text-[var(--fg-muted)]">PostgreSQL Status</span>
@@ -398,27 +398,27 @@ export function AdminMonitoringClient() {
         <div className="space-y-5">
           <form
             onSubmit={(e) => void handleCreateIncident(e)}
-            className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 grid grid-cols-1 md:grid-cols-4 gap-3"
+            className="pearl-card p-5 grid grid-cols-1 md:grid-cols-4 gap-3"
           >
             <input
               required
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="Incident title"
-              className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+              className="glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
             />
             <input
               value={newSource}
               onChange={(e) => setNewSource(e.target.value)}
               placeholder="Source (e.g. api, worker)"
-              className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+              className="glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
             />
             <select
               value={newSeverity}
               onChange={(e) =>
                 setNewSeverity(e.target.value as 'INFO' | 'WARNING' | 'CRITICAL')
               }
-              className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+              className="glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
             >
               <option value="INFO">INFO</option>
               <option value="WARNING">WARNING</option>
@@ -426,24 +426,24 @@ export function AdminMonitoringClient() {
             </select>
             <button
               type="submit"
-              className="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white"
+              className="btn-sovereign px-4 py-2 text-xs font-semibold text-white"
             >
               + Log Incident
             </button>
           </form>
 
-          <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3">
+          <section className="pearl-card p-5 space-y-3">
             {incidents.map((inc) => (
               <div
                 key={inc.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 glass-inset-panel px-3.5 py-2.5 text-xs"
               >
                 <div>
                   <div className="font-semibold text-[var(--fg)]">
                     [{inc.severity}] {inc.title}
                   </div>
                   <div className="text-[11px] text-[var(--fg-muted)]">
-                    {inc.source} Â· {inc.status} Â· {new Date(inc.createdAt).toLocaleString()}
+                    {inc.source} · {inc.status} · {new Date(inc.createdAt).toLocaleString()}
                   </div>
                 </div>
                 <div className="flex gap-2">
@@ -490,14 +490,14 @@ export function AdminMonitoringClient() {
         <div className="space-y-5">
           <form
             onSubmit={(e) => void handleAddRecipient(e)}
-            className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 grid grid-cols-1 md:grid-cols-3 gap-3"
+            className="pearl-card p-5 grid grid-cols-1 md:grid-cols-3 gap-3"
           >
             <input
               required
               value={recName}
               onChange={(e) => setRecName(e.target.value)}
               placeholder="Recipient name"
-              className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+              className="glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
             />
             <input
               required
@@ -505,24 +505,24 @@ export function AdminMonitoringClient() {
               value={recEmail}
               onChange={(e) => setRecEmail(e.target.value)}
               placeholder="alerts@example.com"
-              className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+              className="glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
             />
             <button
               type="submit"
-              className="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white"
+              className="btn-sovereign px-4 py-2 text-xs font-semibold text-white"
             >
               + Add Recipient
             </button>
           </form>
 
-          <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-2">
+          <section className="pearl-card p-5 space-y-2">
             {recipients.length === 0 ? (
               <p className="text-xs text-[var(--fg-muted)] py-4">No alert recipients configured.</p>
             ) : (
               recipients.map((r) => (
                 <div
                   key={r.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 glass-inset-panel px-3.5 py-2.5 text-xs"
                 >
                   <div>
                     <div className="font-semibold text-[var(--fg)]">{r.name}</div>
@@ -552,16 +552,16 @@ export function AdminMonitoringClient() {
       )}
 
       {activeTab === 'ALERTS' && alertConfig && (
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-5">
+        <section className="pearl-card p-5 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-bold text-[var(--fg)]">Alert Routing &amp; Thresholds</h2>
             <button
               type="button"
               disabled={saving}
               onClick={() => void handleSaveAlertConfig()}
-              className="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+              className="btn-sovereign px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
             >
-              {saving ? 'Savingâ€¦' : 'Save Alert Config'}
+              {saving ? 'Saving…' : 'Save Alert Config'}
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
@@ -575,7 +575,7 @@ export function AdminMonitoringClient() {
                     minSeverity: e.target.value as 'INFO' | 'WARNING' | 'CRITICAL',
                   })
                 }
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+                className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
               >
                 <option value="INFO">INFO</option>
                 <option value="WARNING">WARNING</option>
@@ -595,7 +595,7 @@ export function AdminMonitoringClient() {
                     cooldownMinutes: Math.max(1, Number(e.target.value) || 15),
                   })
                 }
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+                className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
               />
             </label>
             <label className="flex items-center gap-2 pt-5 font-medium text-[var(--fg)]">
@@ -614,7 +614,7 @@ export function AdminMonitoringClient() {
             {Object.entries(CATEGORY_LABELS).map(([key, label]) => (
               <label
                 key={key}
-                className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2.5 text-xs text-[var(--fg)]"
+                className="flex items-center gap-2 glass-inset-panel px-3 py-2.5 text-xs text-[var(--fg)]"
               >
                 <input
                   type="checkbox"
@@ -637,7 +637,7 @@ export function AdminMonitoringClient() {
       )}
 
       {activeTab === 'DELIVERY_LOG' && (
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3 overflow-x-auto">
+        <section className="pearl-card p-5 space-y-3 overflow-x-auto">
           <h2 className="text-sm font-bold text-[var(--fg)]">Alert Delivery Log ({logs.length})</h2>
           <table className="w-full text-xs">
             <thead>

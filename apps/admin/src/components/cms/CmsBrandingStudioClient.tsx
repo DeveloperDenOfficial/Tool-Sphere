@@ -225,7 +225,7 @@ export function CmsBrandingStudioClient() {
               type="button"
               disabled={saving}
               onClick={() => void handleDiscardDraft()}
-              className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-rose-700 dark:text-rose-400"
+              className="cursor-pointer rounded-full border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-700 dark:text-rose-400"
             >
               Discard Draft
             </button>
@@ -234,7 +234,7 @@ export function CmsBrandingStudioClient() {
             type="button"
             disabled={saving}
             onClick={() => void handleSaveDraft()}
-            className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--fg)]"
+            className="cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--ui-primary)]"
           >
             Save Draft
           </button>
@@ -242,9 +242,9 @@ export function CmsBrandingStudioClient() {
             type="button"
             disabled={saving}
             onClick={() => void handlePublish()}
-            className="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+            className="btn-sovereign px-5 py-2 text-xs font-semibold disabled:opacity-50"
           >
-            {saving ? 'Publishingâ€¦' : 'Publish Live'}
+            {saving ? 'Publishing…' : 'Publish Live'}
           </button>
         </div>
       </div>
@@ -267,14 +267,14 @@ export function CmsBrandingStudioClient() {
       </div>
 
       {activeTab === 'BRAND' && (
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-5">
+        <section className="pearl-card p-5 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <label className="space-y-1 text-xs">
               <span className="font-semibold text-[var(--fg-muted)]">Site Name</span>
               <input
                 value={form.siteName}
                 onChange={(e) => setForm({ ...form, siteName: e.target.value })}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+                className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
               />
             </label>
             <label className="space-y-1 text-xs">
@@ -282,7 +282,7 @@ export function CmsBrandingStudioClient() {
               <input
                 value={form.siteTagline}
                 onChange={(e) => setForm({ ...form, siteTagline: e.target.value })}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+                className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
               />
             </label>
             <label className="space-y-1 text-xs">
@@ -291,7 +291,7 @@ export function CmsBrandingStudioClient() {
                 value={form.logoLightUrl}
                 onChange={(e) => setForm({ ...form, logoLightUrl: e.target.value })}
                 placeholder="https://.../logo-light.svg"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+                className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
               />
             </label>
             <label className="space-y-1 text-xs">
@@ -300,7 +300,7 @@ export function CmsBrandingStudioClient() {
                 value={form.logoDarkUrl}
                 onChange={(e) => setForm({ ...form, logoDarkUrl: e.target.value })}
                 placeholder="https://.../logo-dark.svg"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+                className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
               />
             </label>
             <label className="space-y-1 text-xs">
@@ -309,7 +309,7 @@ export function CmsBrandingStudioClient() {
                 value={form.faviconUrl}
                 onChange={(e) => setForm({ ...form, faviconUrl: e.target.value })}
                 placeholder="https://.../favicon.png"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+                className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
               />
             </label>
             <label className="space-y-1 text-xs">
@@ -325,7 +325,7 @@ export function CmsBrandingStudioClient() {
                         : 'SYSTEM',
                   })
                 }
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+                className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
               >
                 <option value="SYSTEM">System</option>
                 <option value="LIGHT">Light</option>
@@ -355,7 +355,7 @@ export function CmsBrandingStudioClient() {
                   <input
                     value={form[field]}
                     onChange={(e) => setForm({ ...form, [field]: e.target.value })}
-                    className="w-full font-mono rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-2 text-xs text-[var(--fg)]"
+                    className="w-full font-mono glass-inset-panel px-2.5 py-2 text-xs text-[var(--fg)]"
                   />
                 </div>
               </label>
@@ -375,7 +375,7 @@ export function CmsBrandingStudioClient() {
 
       {activeTab === 'NAVIGATION' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3">
+          <section className="pearl-card p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-[var(--fg)]">Header Navigation Links</h2>
               <button
@@ -403,7 +403,7 @@ export function CmsBrandingStudioClient() {
                     next[idx] = { ...link, label: e.target.value };
                     setForm({ ...form, headerNavLinksJson: next });
                   }}
-                  className="flex-1 min-w-[110px] rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs text-[var(--fg)]"
+                  className="flex-1 min-w-[110px] glass-inset-panel px-3 py-1.5 text-xs text-[var(--fg)]"
                 />
                 <input
                   value={link.href}
@@ -412,7 +412,7 @@ export function CmsBrandingStudioClient() {
                     next[idx] = { ...link, href: e.target.value };
                     setForm({ ...form, headerNavLinksJson: next });
                   }}
-                  className="flex-1 min-w-[120px] font-mono rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs text-[var(--fg)]"
+                  className="flex-1 min-w-[120px] font-mono glass-inset-panel px-3 py-1.5 text-xs text-[var(--fg)]"
                 />
                 <button
                   type="button"
@@ -430,7 +430,7 @@ export function CmsBrandingStudioClient() {
             ))}
           </section>
 
-          <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3">
+          <section className="pearl-card p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-[var(--fg)]">Footer Columns</h2>
               <button
@@ -452,7 +452,7 @@ export function CmsBrandingStudioClient() {
             {form.footerColumnsJson.map((col, ci) => (
               <div
                 key={ci}
-                className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-3 space-y-2"
+                className="glass-inset-panel p-3 space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
                   <input
@@ -510,14 +510,14 @@ export function CmsBrandingStudioClient() {
       )}
 
       {activeTab === 'HOMEPAGE' && (
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-4">
+        <section className="pearl-card p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-[var(--fg)]">Homepage Sections</h2>
             <Link
               href="/homepage"
               className="text-xs font-semibold text-[var(--primary)] hover:underline"
             >
-              Open Homepage Hero Editor â†’
+              Open Homepage Hero Editor →
             </Link>
           </div>
           <label className="block text-xs font-medium text-[var(--fg)]">
@@ -558,14 +558,14 @@ export function CmsBrandingStudioClient() {
       )}
 
       {activeTab === 'ANNOUNCEMENTS' && (
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-4">
+        <section className="pearl-card p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-[var(--fg)]">Top Announcement Bar</h2>
             <Link
               href="/cms-appearance/announcements"
               className="text-xs font-semibold text-[var(--primary)] hover:underline"
             >
-              Manage Scheduled Announcements â†’
+              Manage Scheduled Announcements →
             </Link>
           </div>
           <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--fg)]">
@@ -580,43 +580,43 @@ export function CmsBrandingStudioClient() {
             value={form.announcementBarText}
             onChange={(e) => setForm({ ...form, announcementBarText: e.target.value })}
             placeholder="Announcement message"
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <input
             value={form.announcementBarUrl}
             onChange={(e) => setForm({ ...form, announcementBarUrl: e.target.value })}
             placeholder="/tools (optional link URL)"
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
         </section>
       )}
 
       {activeTab === 'SEO' && (
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-4">
+        <section className="pearl-card p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-[var(--fg)]">Global Storefront Meta &amp; Scripts</h2>
             <Link href="/seo" className="text-xs font-semibold text-[var(--primary)] hover:underline">
-              Open 11-Tab SEO &amp; Search Growth Hub â†’
+              Open 11-Tab SEO &amp; Search Growth Hub →
             </Link>
           </div>
           <input
             value={form.metaTitle}
             onChange={(e) => setForm({ ...form, metaTitle: e.target.value })}
             placeholder="Default Meta Title"
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <textarea
             rows={3}
             value={form.metaDescription}
             onChange={(e) => setForm({ ...form, metaDescription: e.target.value })}
             placeholder="Default Meta Description"
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <input
             value={form.metaKeywords}
             onChange={(e) => setForm({ ...form, metaKeywords: e.target.value })}
             placeholder="Comma-separated keywords"
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <textarea
@@ -624,14 +624,14 @@ export function CmsBrandingStudioClient() {
               value={form.headerScripts}
               onChange={(e) => setForm({ ...form, headerScripts: e.target.value })}
               placeholder="Optional header scripts"
-              className="w-full font-mono rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-3 text-xs text-[var(--fg)]"
+              className="w-full font-mono glass-inset-panel p-3 text-xs text-[var(--fg)]"
             />
             <textarea
               rows={4}
               value={form.footerScripts}
               onChange={(e) => setForm({ ...form, footerScripts: e.target.value })}
               placeholder="Optional footer scripts"
-              className="w-full font-mono rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-3 text-xs text-[var(--fg)]"
+              className="w-full font-mono glass-inset-panel p-3 text-xs text-[var(--fg)]"
             />
           </div>
         </section>

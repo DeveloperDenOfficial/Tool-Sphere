@@ -106,7 +106,7 @@ export function SeoKeywordsClient() {
 
       <form
         onSubmit={(e) => void handleAdd(e)}
-        className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 grid grid-cols-1 md:grid-cols-4 gap-3 items-end"
+        className="pearl-card p-5 grid grid-cols-1 md:grid-cols-4 gap-3 items-end"
       >
         <label className="space-y-1 text-xs">
           <span className="font-semibold text-[var(--fg-muted)]">Keyword</span>
@@ -115,7 +115,7 @@ export function SeoKeywordsClient() {
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             placeholder="compress pdf free"
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
         </label>
         <label className="space-y-1 text-xs">
@@ -123,7 +123,7 @@ export function SeoKeywordsClient() {
           <input
             value={targetRoute}
             onChange={(e) => setTargetRoute(e.target.value)}
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
         </label>
         <label className="space-y-1 text-xs">
@@ -132,18 +132,18 @@ export function SeoKeywordsClient() {
             value={groupName}
             onChange={(e) => setGroupName(e.target.value)}
             placeholder="PDF Tools"
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
         </label>
         <button
           type="submit"
-          className="h-9 rounded-xl bg-[var(--primary)] px-4 text-xs font-semibold text-white"
+          className="h-9 btn-sovereign px-4 text-xs font-semibold text-white"
         >
           + Add Keyword
         </button>
       </form>
 
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3">
+      <section className="pearl-card p-5 space-y-3">
         <h2 className="text-sm font-bold text-[var(--fg)]">
           Optional DataForSEO Research (Third-Party Estimates)
         </h2>
@@ -153,11 +153,11 @@ export function SeoKeywordsClient() {
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
             placeholder="DataForSEO API credential"
-            className="flex-1 min-w-[220px] rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="flex-1 min-w-[220px] glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <button
             type="submit"
-            className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2 text-xs font-semibold text-[var(--fg)]"
+            className="glass-inset-panel px-4 py-2 text-xs font-semibold text-[var(--fg)]"
           >
             Save DataForSEO Key
           </button>
@@ -167,26 +167,26 @@ export function SeoKeywordsClient() {
             value={researchQuery}
             onChange={(e) => setResearchQuery(e.target.value)}
             placeholder="keyword one, keyword two"
-            className="flex-1 min-w-[220px] rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="flex-1 min-w-[220px] glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <button
             type="button"
             onClick={() => void handleResearch(false)}
-            className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2 text-xs font-semibold text-[var(--fg)]"
+            className="glass-inset-panel px-4 py-2 text-xs font-semibold text-[var(--fg)]"
           >
             Lookup Estimates
           </button>
           <button
             type="button"
             onClick={() => void handleResearch(true)}
-            className="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white"
+            className="btn-sovereign px-4 py-2 text-xs font-semibold text-white"
           >
             Lookup &amp; Save to Tracker
           </button>
         </div>
       </section>
 
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3 overflow-x-auto">
+      <section className="pearl-card p-5 space-y-3 overflow-x-auto">
         <h2 className="text-sm font-bold text-[var(--fg)]">Tracked Keywords ({rows.length})</h2>
         <table className="w-full text-xs">
           <thead>
@@ -211,9 +211,9 @@ export function SeoKeywordsClient() {
                 <tr key={k.id} className="border-b border-[var(--border)]/60">
                   <td className="py-2.5 pr-3 font-semibold text-[var(--fg)]">{k.keyword}</td>
                   <td className="py-2.5 pr-3 font-mono text-[var(--fg-muted)]">{k.targetRoute}</td>
-                  <td className="py-2.5 pr-3 text-[var(--fg-muted)]">{k.groupName || 'â€”'}</td>
-                  <td className="py-2.5 pr-3 text-[var(--fg)]">{k.searchVolume ?? 'â€”'}</td>
-                  <td className="py-2.5 pr-3 text-[var(--fg)]">{k.currentPosition ?? 'â€”'}</td>
+                  <td className="py-2.5 pr-3 text-[var(--fg-muted)]">{k.groupName || '—'}</td>
+                  <td className="py-2.5 pr-3 text-[var(--fg)]">{k.searchVolume ?? '—'}</td>
+                  <td className="py-2.5 pr-3 text-[var(--fg)]">{k.currentPosition ?? '—'}</td>
                   <td className="py-2.5 text-right">
                     <button
                       type="button"

@@ -121,7 +121,7 @@ export function SeoTechnicalClient() {
     <div className="space-y-6">
       <AdminHubTabs tabs={SEO_HUB_TABS} ariaLabel="SEO & Search Growth sections" />
 
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-4">
+      <section className="pearl-card p-5 space-y-4">
         <h2 className="text-sm font-bold text-[var(--fg)]">301 / 302 Redirect Manager</h2>
         <form
           onSubmit={(e) => void handleSaveRedirect(e)}
@@ -132,26 +132,26 @@ export function SeoTechnicalClient() {
             value={sourcePath}
             onChange={(e) => setSourcePath(e.target.value)}
             placeholder="/old-tool-path"
-            className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <input
             required
             value={destinationPath}
             onChange={(e) => setDestinationPath(e.target.value)}
             placeholder="/tools/new-tool-path"
-            className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <select
             value={statusCode}
             onChange={(e) => setStatusCode(Number(e.target.value) === 302 ? 302 : 301)}
-            className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           >
             <option value={301}>301 Permanent</option>
             <option value={302}>302 Temporary</option>
           </select>
           <button
             type="submit"
-            className="h-9 rounded-xl bg-[var(--primary)] px-4 text-xs font-semibold text-white"
+            className="h-9 btn-sovereign px-4 text-xs font-semibold text-white"
           >
             + Save Redirect
           </button>
@@ -160,10 +160,10 @@ export function SeoTechnicalClient() {
           {redirects.map((r) => (
             <div
               key={r.id}
-              className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs"
+              className="flex items-center justify-between glass-inset-panel px-3 py-2 text-xs"
             >
               <span className="font-mono text-[var(--fg)]">
-                [{r.statusCode}] {r.fromPath} â†’ {r.toPath}
+                [{r.statusCode}] {r.fromPath} → {r.toPath}
               </span>
               <button
                 type="button"
@@ -177,7 +177,7 @@ export function SeoTechnicalClient() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-4">
+      <section className="pearl-card p-5 space-y-4">
         <h2 className="text-sm font-bold text-[var(--fg)]">
           Selective Tool / Category Indexing Overrides
         </h2>
@@ -188,7 +188,7 @@ export function SeoTechnicalClient() {
           <select
             value={entityType}
             onChange={(e) => setEntityType(e.target.value === 'CATEGORY' ? 'CATEGORY' : 'TOOL')}
-            className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           >
             <option value="TOOL">TOOL</option>
             <option value="CATEGORY">CATEGORY</option>
@@ -198,7 +198,7 @@ export function SeoTechnicalClient() {
             value={entityId}
             onChange={(e) => setEntityId(e.target.value)}
             placeholder="slug (e.g. merge-pdf)"
-            className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <label className="inline-flex items-center gap-2 text-xs text-[var(--fg)]">
             <input
@@ -210,7 +210,7 @@ export function SeoTechnicalClient() {
           </label>
           <button
             type="submit"
-            className="h-9 rounded-xl bg-[var(--primary)] px-4 text-xs font-semibold text-white"
+            className="h-9 btn-sovereign px-4 text-xs font-semibold text-white"
           >
             Save Override
           </button>
@@ -219,10 +219,10 @@ export function SeoTechnicalClient() {
           {overrides.map((o) => (
             <div
               key={o.id}
-              className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs"
+              className="flex items-center justify-between glass-inset-panel px-3 py-2 text-xs"
             >
               <span className="font-mono text-[var(--fg)]">
-                {o.entityType}:{o.entityId} Â· {o.isIndexable ? 'index' : 'noindex'}
+                {o.entityType}:{o.entityId} · {o.isIndexable ? 'index' : 'noindex'}
               </span>
               <button
                 type="button"
@@ -236,13 +236,13 @@ export function SeoTechnicalClient() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3">
+      <section className="pearl-card p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold text-[var(--fg)]">Additional robots.txt Directives</h2>
           <button
             type="button"
             onClick={() => void handleSaveRobots()}
-            className="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white"
+            className="btn-sovereign px-4 py-2 text-xs font-semibold text-white"
           >
             Save Robots Config
           </button>
@@ -251,7 +251,7 @@ export function SeoTechnicalClient() {
           rows={6}
           value={robotsExtra}
           onChange={(e) => setRobotsExtra(e.target.value)}
-          className="w-full font-mono rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-3 text-xs text-[var(--fg)]"
+          className="w-full font-mono glass-inset-panel p-3 text-xs text-[var(--fg)]"
         />
       </section>
 

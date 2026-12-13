@@ -59,7 +59,7 @@ export function SeoSocialClient() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <form
           onSubmit={(e) => void handleSave(e)}
-          className="lg:col-span-7 rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-4"
+          className="lg:col-span-7 pearl-card p-5 space-y-4"
         >
           <h2 className="text-sm font-bold text-[var(--fg)]">OpenGraph &amp; Social Card Editor</h2>
           <input
@@ -67,36 +67,36 @@ export function SeoSocialClient() {
             value={routePattern}
             onChange={(e) => setRoutePattern(e.target.value)}
             placeholder="/"
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <input
             value={ogTitle}
             onChange={(e) => setOgTitle(e.target.value)}
             placeholder="OG Title"
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <textarea
             rows={3}
             value={ogDescription}
             onChange={(e) => setOgDescription(e.target.value)}
             placeholder="OG Description"
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <input
             value={ogImageUrl}
             onChange={(e) => setOgImageUrl(e.target.value)}
             placeholder="https://toolsphere.app/og-cover.png"
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--fg)]"
+            className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
           <button
             type="submit"
-            className="rounded-xl bg-[var(--primary)] px-5 py-2.5 text-xs font-semibold text-white"
+            className="btn-sovereign px-5 py-2.5 text-xs font-semibold text-white"
           >
             Save Social Card
           </button>
         </form>
 
-        <section className="lg:col-span-5 rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 space-y-3">
+        <section className="lg:col-span-5 pearl-card p-5 space-y-3">
           <h2 className="text-sm font-bold text-[var(--fg)]">Live Share Preview</h2>
           <div className="rounded-xl border border-[var(--border)] overflow-hidden bg-[var(--bg-subtle)]">
             {ogImageUrl ? (
