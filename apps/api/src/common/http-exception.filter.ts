@@ -44,6 +44,14 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         status = HttpStatus.INTERNAL_SERVER_ERROR;
         message = 'Database request failed.';
       }
+    } else if (
+      typeof exception === 'object' &&
+      exception !== null &&
+      ((exception as { type?: string }).type === 'request.aborted' ||
+        (exception as { code?: string }).code === 'ECONNABORTED')
+    ) {
+      status = HttpStatus.BAD_REQUEST;
+      message = 'Request aborted by client.';
     } else if (exception instanceof Error) {
       this.logger.error(
         `[${requestId}] ${req.method} ${req.url} -> ${exception.message}`,
@@ -55,6 +63,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     if (status >= 500 && exception instanceof HttpException) {
       this.logger.error(`[${requestId}] ${req.method} ${req.url} -> ${status} ${JSON.stringify(message)}`);
+    }
+
+    if (res.headersSent || res.writableEnded) {
+      return;
     }
 
     res.setHeader('x-request-id', requestId);
