@@ -128,54 +128,103 @@ export function AdminPlansClient() {
 
   if (unauth) {
     return (
-      <Notice tone="info" title="Sign in required" action={<Link href="/login"><Button size="sm" variant="primary">Sign In</Button></Link>}>
+      <Notice
+        tone="info"
+        title="Sign in required"
+        action={
+          <Link href="/login">
+            <Button size="sm" variant="primary">Sign In</Button>
+          </Link>
+        }
+      >
         Sign in with an admin account to manage plans and pricing.
       </Notice>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant={tab === 'plans' ? 'primary' : 'secondary'} onClick={() => setTab('plans')}>
-          Plans ({plans.length})
-        </Button>
-        <Button size="sm" variant={tab === 'subscriptions' ? 'primary' : 'secondary'} onClick={() => setTab('subscriptions')}>
-          Subscriptions ({subTotal})
-        </Button>
+    <div className="space-y-5">
+      <div className="pearl-card p-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span className="px-2.5 py-0.5 rounded-full bg-[#0071e7]/12 text-[#0071e7] text-[10px] font-bold uppercase tracking-wider">
+            Billing &amp; Monetization
+          </span>
+          <h1 className="text-xl font-semibold text-[var(--fg)] tracking-tight mt-1">
+            Plans, Limits &amp; Subscriptions
+          </h1>
+          <p className="text-xs text-[var(--fg-muted)] mt-0.5">
+            Manage tier pricing, upload/run quotas, and active Paddle MoR workspace subscriptions.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setTab('plans')}
+            className={`rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer ${
+              tab === 'plans'
+                ? 'bg-[#0071e7] text-white'
+                : 'glass-inset-panel text-[var(--fg-muted)] hover:text-[var(--fg)]'
+            }`}
+          >
+            Plans ({plans.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('subscriptions')}
+            className={`rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer ${
+              tab === 'subscriptions'
+                ? 'bg-[#0071e7] text-white'
+                : 'glass-inset-panel text-[var(--fg-muted)] hover:text-[var(--fg)]'
+            }`}
+          >
+            Subscriptions ({subTotal})
+          </button>
+        </div>
       </div>
 
       {error ? <Notice tone="error" title="Error">{error}</Notice> : null}
 
       {tab === 'plans' ? (
-        <div className="overflow-x-auto rounded-xl border border-hairline bg-surface">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-hairline text-xs uppercase tracking-wide text-ink-muted">
-                <th className="px-4 py-2.5">Plan</th>
-                <th className="px-4 py-2.5">Monthly</th>
-                <th className="px-4 py-2.5">Annual</th>
-                <th className="px-4 py-2.5">Subscribers</th>
-                <th className="px-4 py-2.5">Status</th>
-                <th className="px-4 py-2.5">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan={6} className="px-4 py-6 text-center font-mono text-xs text-ink-muted">Loading plans...</td></tr>
-              ) : (
-                plans.map((p) => (
-                  <tr key={p.id} className="border-b border-hairline last:border-none">
-                    <td className="px-4 py-3 font-semibold">{p.name} <span className="font-mono text-xs text-ink-muted">({p.tier})</span></td>
-                    <td className="px-4 py-3 font-mono text-xs">{p.currency} {(p.monthlyPriceMinor / 100).toFixed(2)}</td>
-                    <td className="px-4 py-3 font-mono text-xs">{p.currency} {(p.annualPriceMinor / 100).toFixed(2)}</td>
-                    <td className="px-4 py-3 font-mono text-xs">{p._count.subscriptions}</td>
-                    <td className="px-4 py-3"><Badge tone={p.isActive ? 'teal' : 'neutral'}>{p.isActive ? 'ACTIVE' : 'DISABLED'}</Badge></td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-1.5">
-                        <Button
-                          size="sm"
-                          variant="secondary"
+        <div className="pearl-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="glass-table w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-[var(--border)] text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                  <th className="px-4 py-3">Plan</th>
+                  <th className="px-3 py-3">Monthly</th>
+                  <th className="px-3 py-3">Annual</th>
+                  <th className="px-3 py-3">Subscribers</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {loading ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center font-mono text-[var(--fg-muted)]">
+                      Loading plans...
+                    </td>
+                  </tr>
+                ) : (
+                  plans.map((p) => (
+                    <tr key={p.id} className="hover:bg-[#0071e7]/5 transition-colors">
+                      <td className="px-4 py-3 font-semibold text-[var(--fg)]">
+                        {p.name}{' '}
+                        <span className="font-mono text-[10px] text-[var(--fg-muted)]">({p.tier})</span>
+                      </td>
+                      <td className="px-3 py-3 font-mono text-[var(--fg)]">
+                        {p.currency} {(p.monthlyPriceMinor / 100).toFixed(2)}
+                      </td>
+                      <td className="px-3 py-3 font-mono text-[var(--fg)]">
+                        {p.currency} {(p.annualPriceMinor / 100).toFixed(2)}
+                      </td>
+                      <td className="px-3 py-3 font-mono text-[var(--fg)]">{p._count.subscriptions}</td>
+                      <td className="px-3 py-3">
+                        <Badge tone={p.isActive ? 'teal' : 'neutral'}>{p.isActive ? 'ACTIVE' : 'DISABLED'}</Badge>
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
+                        <button
+                          type="button"
                           onClick={() => {
                             const lim = (p.limitsJson ?? {}) as Record<string, number>;
                             setEditing({
@@ -188,51 +237,66 @@ export function AdminPlansClient() {
                               maxDailyRuns: String(lim.maxDailyRuns ?? 50),
                             });
                           }}
+                          className="rounded-full bg-[#0071e7]/12 px-3 py-1 text-[11px] font-semibold text-[#0071e7] hover:bg-[#0071e7]/20 cursor-pointer"
                         >
                           Edit
-                        </Button>
-                        <Button size="sm" onClick={() => void toggleActive(p)}>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void toggleActive(p)}
+                          className="rounded-full glass-inset-panel px-3 py-1 text-[11px] font-semibold text-[var(--fg)] cursor-pointer"
+                        >
                           {p.isActive ? 'Disable' : 'Enable'}
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-hairline bg-surface">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-hairline text-xs uppercase tracking-wide text-ink-muted">
-                <th className="px-4 py-2.5">Workspace / Owner</th>
-                <th className="px-4 py-2.5">Plan</th>
-                <th className="px-4 py-2.5">Status</th>
-                <th className="px-4 py-2.5">Period End</th>
-              </tr>
-            </thead>
-            <tbody>
-              {subs.length === 0 ? (
-                <tr><td colSpan={4} className="px-4 py-6 text-center text-xs text-ink-muted">No subscriptions recorded yet.</td></tr>
-              ) : (
-                subs.map((s) => (
-                  <tr key={s.id} className="border-b border-hairline last:border-none">
-                    <td className="px-4 py-2.5">
-                      <div className="font-semibold">{s.workspace.owner.displayName}</div>
-                      <div className="font-mono text-xs text-ink-muted">{s.workspace.owner.email}</div>
-                    </td>
-                    <td className="px-4 py-2.5 font-mono text-xs">{s.plan.name} ({s.plan.tier})</td>
-                    <td className="px-4 py-2.5"><Badge tone={s.status === 'ACTIVE' ? 'teal' : 'neutral'}>{s.status}</Badge></td>
-                    <td className="px-4 py-2.5 font-mono text-xs text-ink-muted">
-                      {s.currentPeriodEnd ? new Date(s.currentPeriodEnd).toLocaleDateString() : '—'}
+        <div className="pearl-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="glass-table w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-[var(--border)] text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                  <th className="px-4 py-3">Workspace / Owner</th>
+                  <th className="px-3 py-3">Plan</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Period End</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {subs.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-8 text-center text-[var(--fg-muted)]">
+                      No subscriptions recorded yet.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  subs.map((s) => (
+                    <tr key={s.id} className="hover:bg-[#0071e7]/5">
+                      <td className="px-4 py-3">
+                        <div className="font-semibold text-[var(--fg)]">{s.workspace.owner.displayName}</div>
+                        <div className="font-mono text-[10px] text-[var(--fg-muted)]">{s.workspace.owner.email}</div>
+                      </td>
+                      <td className="px-3 py-3 font-mono text-[var(--fg)]">
+                        {s.plan.name} ({s.plan.tier})
+                      </td>
+                      <td className="px-3 py-3">
+                        <Badge tone={s.status === 'ACTIVE' ? 'teal' : 'neutral'}>{s.status}</Badge>
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono text-[var(--fg-muted)]">
+                        {s.currentPeriodEnd ? new Date(s.currentPeriodEnd).toLocaleDateString() : '—'}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
           <PaginationBar
             page={subPage}
             pageSize={ADMIN_MAX_PAGE_SIZE}
@@ -244,34 +308,92 @@ export function AdminPlansClient() {
       )}
 
       {editing ? (
-        <form onSubmit={savePlanEdit} className="grid grid-cols-1 gap-3 rounded-xl border border-hairline bg-surface p-4 sm:grid-cols-3">
-          <label className="block space-y-1 text-xs">
-            <span className="font-semibold text-ink-muted">Plan Name</span>
-            <input type="text" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 text-sm" />
-          </label>
-          <label className="block space-y-1 text-xs">
-            <span className="font-semibold text-ink-muted">Monthly (USD)</span>
-            <input type="number" step="0.01" min="0" required value={editing.monthlyUsd} onChange={(e) => setEditing({ ...editing, monthlyUsd: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 font-mono text-sm" />
-          </label>
-          <label className="block space-y-1 text-xs">
-            <span className="font-semibold text-ink-muted">Annual (USD)</span>
-            <input type="number" step="0.01" min="0" required value={editing.annualUsd} onChange={(e) => setEditing({ ...editing, annualUsd: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 font-mono text-sm" />
-          </label>
-          <label className="block space-y-1 text-xs">
-            <span className="font-semibold text-ink-muted">Max PDF (MB)</span>
-            <input type="number" min="1" required value={editing.maxPdfMb} onChange={(e) => setEditing({ ...editing, maxPdfMb: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 font-mono text-sm" />
-          </label>
-          <label className="block space-y-1 text-xs">
-            <span className="font-semibold text-ink-muted">Max Image (MB)</span>
-            <input type="number" min="1" required value={editing.maxImageMb} onChange={(e) => setEditing({ ...editing, maxImageMb: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 font-mono text-sm" />
-          </label>
-          <label className="block space-y-1 text-xs">
-            <span className="font-semibold text-ink-muted">Max Daily Runs</span>
-            <input type="number" min="1" required value={editing.maxDailyRuns} onChange={(e) => setEditing({ ...editing, maxDailyRuns: e.target.value })} className="w-full rounded-md border border-hairline bg-inset px-2.5 py-1.5 font-mono text-sm" />
-          </label>
-          <div className="flex gap-2 sm:col-span-3">
-            <Button size="sm" variant="primary" type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save Plan'}</Button>
-            <Button size="sm" variant="secondary" type="button" onClick={() => setEditing(null)}>Cancel</Button>
+        <form onSubmit={(e) => void savePlanEdit(e)} className="pearl-card p-6 space-y-4">
+          <h2 className="text-sm font-bold text-[var(--fg)]">Edit Plan: {editing.name}</h2>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-[var(--fg-muted)]">Plan Name</span>
+              <input
+                type="text"
+                required
+                value={editing.name}
+                onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+                className="w-full rounded-lg glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
+              />
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-[var(--fg-muted)]">Monthly (USD)</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                value={editing.monthlyUsd}
+                onChange={(e) => setEditing({ ...editing, monthlyUsd: e.target.value })}
+                className="w-full rounded-lg glass-inset-panel px-3 py-2 font-mono text-xs text-[var(--fg)]"
+              />
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-[var(--fg-muted)]">Annual (USD)</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                value={editing.annualUsd}
+                onChange={(e) => setEditing({ ...editing, annualUsd: e.target.value })}
+                className="w-full rounded-lg glass-inset-panel px-3 py-2 font-mono text-xs text-[var(--fg)]"
+              />
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-[var(--fg-muted)]">Max PDF (MB)</span>
+              <input
+                type="number"
+                min="1"
+                required
+                value={editing.maxPdfMb}
+                onChange={(e) => setEditing({ ...editing, maxPdfMb: e.target.value })}
+                className="w-full rounded-lg glass-inset-panel px-3 py-2 font-mono text-xs text-[var(--fg)]"
+              />
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-[var(--fg-muted)]">Max Image (MB)</span>
+              <input
+                type="number"
+                min="1"
+                required
+                value={editing.maxImageMb}
+                onChange={(e) => setEditing({ ...editing, maxImageMb: e.target.value })}
+                className="w-full rounded-lg glass-inset-panel px-3 py-2 font-mono text-xs text-[var(--fg)]"
+              />
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-[var(--fg-muted)]">Max Daily Runs</span>
+              <input
+                type="number"
+                min="1"
+                required
+                value={editing.maxDailyRuns}
+                onChange={(e) => setEditing({ ...editing, maxDailyRuns: e.target.value })}
+                className="w-full rounded-lg glass-inset-panel px-3 py-2 font-mono text-xs text-[var(--fg)]"
+              />
+            </label>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-sovereign px-5 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+            >
+              {saving ? 'Saving...' : 'Save Plan'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(null)}
+              className="rounded-full glass-inset-panel px-4 py-1.5 text-xs font-semibold text-[var(--fg)] cursor-pointer"
+            >
+              Cancel
+            </button>
           </div>
         </form>
       ) : null}

@@ -124,9 +124,7 @@ export function AdminHomepageHeroClient() {
         title="Sign in required"
         action={
           <Link href="/login">
-            <Button size="sm" variant="primary">
-              Sign In
-            </Button>
+            <Button size="sm" variant="primary">Sign In</Button>
           </Link>
         }
       >
@@ -136,7 +134,7 @@ export function AdminHomepageHeroClient() {
   }
 
   if (loading || !form) {
-    return <div className="h-96 animate-pulse rounded-2xl border border-hairline bg-surface" />;
+    return <div className="h-96 animate-pulse pearl-card" />;
   }
 
   const update = <K extends keyof HomepageHeroConfig>(key: K, value: HomepageHeroConfig[K]) => {
@@ -144,10 +142,10 @@ export function AdminHomepageHeroClient() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {error ? <Notice tone="error" title="Error">{error}</Notice> : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-hairline bg-surface px-5 py-3.5">
+      <div className="pearl-card p-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={isDirtyVsPublished ? 'signal' : 'teal'}>
             {isDirtyVsPublished ? 'Unpublished Draft Changes' : 'In Sync With Live'}
@@ -158,54 +156,74 @@ export function AdminHomepageHeroClient() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" onClick={() => setConfirmAction('defaults')} disabled={busy}>
+          <button
+            type="button"
+            onClick={() => setConfirmAction('defaults')}
+            disabled={busy}
+            className="rounded-full glass-inset-panel px-3.5 py-1.5 text-xs font-semibold text-[var(--fg)] cursor-pointer disabled:opacity-40"
+          >
             Restore Defaults
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => setConfirmAction('revert')} disabled={busy || !hasPrevious}>
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmAction('revert')}
+            disabled={busy || !hasPrevious}
+            className="rounded-full glass-inset-panel px-3.5 py-1.5 text-xs font-semibold text-[var(--fg)] cursor-pointer disabled:opacity-40"
+          >
             Revert Previous
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => void saveDraft()} disabled={busy}>
+          </button>
+          <button
+            type="button"
+            onClick={() => void saveDraft()}
+            disabled={busy}
+            className="rounded-full bg-[#0071e7]/12 px-4 py-1.5 text-xs font-semibold text-[#0071e7] cursor-pointer disabled:opacity-40"
+          >
             Save Draft
-          </Button>
-          <Button size="sm" variant="primary" onClick={() => setConfirmAction('publish')} disabled={busy}>
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmAction('publish')}
+            disabled={busy}
+            className="btn-sovereign px-4 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-40"
+          >
             Publish Live
-          </Button>
+          </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <section className="space-y-4 rounded-2xl border border-hairline bg-surface p-5 xl:col-span-7">
-          <h2 className="font-display text-base font-bold text-ink-primary">Hero Copy &amp; Layout Controls</h2>
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <section className="space-y-4 pearl-card p-6 xl:col-span-7">
+          <h2 className="text-sm font-bold text-[var(--fg)]">Hero Copy &amp; Layout Controls</h2>
 
           <label className="block space-y-1">
-            <span className="text-xs font-semibold text-ink-muted">Main Headline</span>
+            <span className="text-xs font-semibold text-[var(--fg-muted)]">Main Headline</span>
             <input
               type="text"
               maxLength={120}
               value={form.headline}
               onChange={(e) => update('headline', e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#0071e7]"
+              className="w-full rounded-lg glass-inset-panel px-3 py-2 text-xs text-[var(--fg)] outline-none focus:ring-2 focus:ring-[#0071e7]/40"
             />
           </label>
 
           <label className="block space-y-1">
-            <span className="text-xs font-semibold text-ink-muted">Supporting Subheading</span>
+            <span className="text-xs font-semibold text-[var(--fg-muted)]">Supporting Subheading</span>
             <textarea
               rows={3}
               maxLength={320}
               value={form.subheading}
               onChange={(e) => update('subheading', e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#0071e7]"
+              className="w-full rounded-lg glass-inset-panel px-3 py-2 text-xs text-[var(--fg)] outline-none focus:ring-2 focus:ring-[#0071e7]/40"
             />
           </label>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="block space-y-1">
-              <span className="text-xs font-semibold text-ink-muted">Hero Layout</span>
+              <span className="text-xs font-semibold text-[var(--fg-muted)]">Hero Layout</span>
               <select
                 value={form.layout}
                 onChange={(e) => update('layout', e.target.value as 'centered' | 'left')}
-                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#0071e7]"
+                className="w-full rounded-lg glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
               >
                 <option value="centered">Deck Centered</option>
                 <option value="left">Compact Left-Aligned</option>
@@ -213,11 +231,11 @@ export function AdminHomepageHeroClient() {
             </label>
 
             <label className="block space-y-1">
-              <span className="text-xs font-semibold text-ink-muted">Text Alignment</span>
+              <span className="text-xs font-semibold text-[var(--fg-muted)]">Text Alignment</span>
               <select
                 value={form.textAlign}
                 onChange={(e) => update('textAlign', e.target.value as 'center' | 'left')}
-                className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm text-ink-primary outline-none focus:border-[#0071e7]"
+                className="w-full rounded-lg glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
               >
                 <option value="center">Center</option>
                 <option value="left">Left</option>
@@ -226,16 +244,31 @@ export function AdminHomepageHeroClient() {
           </div>
 
           <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-3">
-            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-xs font-semibold">
-              <input type="checkbox" checked={form.visible} onChange={(e) => update('visible', e.target.checked)} />
+            <label className="flex cursor-pointer items-center gap-2 glass-inset-panel px-3 py-2.5 text-xs font-semibold text-[var(--fg)]">
+              <input
+                type="checkbox"
+                checked={form.visible}
+                onChange={(e) => update('visible', e.target.checked)}
+                className="accent-[#0071e7]"
+              />
               <span>Hero Visible</span>
             </label>
-            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-xs font-semibold">
-              <input type="checkbox" checked={form.showCategoryCards} onChange={(e) => update('showCategoryCards', e.target.checked)} />
+            <label className="flex cursor-pointer items-center gap-2 glass-inset-panel px-3 py-2.5 text-xs font-semibold text-[var(--fg)]">
+              <input
+                type="checkbox"
+                checked={form.showCategoryCards}
+                onChange={(e) => update('showCategoryCards', e.target.checked)}
+                className="accent-[#0071e7]"
+              />
               <span>Show Category Deck</span>
             </label>
-            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-xs font-semibold">
-              <input type="checkbox" checked={form.showRecentTools} onChange={(e) => update('showRecentTools', e.target.checked)} />
+            <label className="flex cursor-pointer items-center gap-2 glass-inset-panel px-3 py-2.5 text-xs font-semibold text-[var(--fg)]">
+              <input
+                type="checkbox"
+                checked={form.showRecentTools}
+                onChange={(e) => update('showRecentTools', e.target.checked)}
+                className="accent-[#0071e7]"
+              />
               <span>Show Recent Tools</span>
             </label>
           </div>
@@ -243,21 +276,21 @@ export function AdminHomepageHeroClient() {
 
         <section className="space-y-3 xl:col-span-5">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-base font-bold text-ink-primary">Live Draft Preview</h2>
-            <span className="font-mono text-[11px] text-ink-muted">{form.layout} / {form.textAlign}</span>
+            <h2 className="text-sm font-bold text-[var(--fg)]">Live Draft Preview</h2>
+            <span className="font-mono text-[11px] text-[var(--fg-muted)]">{form.layout} / {form.textAlign}</span>
           </div>
 
-          <div className="rounded-2xl border border-hairline bg-surface p-6 shadow-xs">
+          <div className="pearl-card p-6">
             {!form.visible ? (
-              <div className="py-16 text-center text-sm text-ink-muted">
+              <div className="py-16 text-center text-sm text-[var(--fg-muted)]">
                 Hero section is currently hidden on the live homepage.
               </div>
             ) : (
               <div className={`space-y-4 ${form.textAlign === 'left' || form.layout === 'left' ? 'text-left' : 'text-center'}`}>
-                <h3 className="font-display text-2xl font-extrabold leading-tight tracking-tight text-ink-primary">
+                <h3 className="font-display text-2xl font-extrabold leading-tight tracking-tight text-[var(--fg)]">
                   {form.headline || 'Every tool you need. One place.'}
                 </h3>
-                <p className="text-xs leading-relaxed text-ink-muted">{form.subheading}</p>
+                <p className="text-xs leading-relaxed text-[var(--fg-muted)]">{form.subheading}</p>
                 {form.showCategoryCards ? (
                   <div className="grid grid-cols-3 gap-2 pt-2">
                     <div className="h-16 rounded-xl bg-gradient-to-br from-[#DC2626] to-[#EA580C]" />
