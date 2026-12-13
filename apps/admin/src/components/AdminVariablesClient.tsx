@@ -186,7 +186,7 @@ export function AdminVariablesClient() {
             <input type="checkbox" checked={form.allowRegistrations} onChange={(e) => set('allowRegistrations', e.target.checked)} />
             <span>Allow New Sign-Ups</span>
           </label>
-          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
+          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-400">
             <input type="checkbox" checked={form.maintenanceMode} onChange={(e) => set('maintenanceMode', e.target.checked)} />
             <span>Maintenance Mode</span>
           </label>

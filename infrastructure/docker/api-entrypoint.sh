@@ -9,5 +9,10 @@ else
   echo "[api] WARNING: DATABASE_URL is not set; skipping automatic migrations."
 fi
 
+if [ ! -f "apps/api/dist/main.js" ]; then
+  echo "[api] ERROR: Compiled entrypoint apps/api/dist/main.js not found." >&2
+  exit 1
+fi
+
 echo "[api] Starting NestJS API..."
 exec node apps/api/dist/main.js

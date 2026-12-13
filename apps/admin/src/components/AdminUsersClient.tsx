@@ -345,7 +345,7 @@ export function AdminUsersClient() {
                 onClick={() => setDossier(null)}
                 className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-ink-muted hover:bg-inset"
               >
-                ✕
+                âœ•
               </button>
             </div>
 
@@ -412,7 +412,7 @@ export function AdminUsersClient() {
                         <div key={n.id} className="rounded-lg border border-hairline bg-inset p-2.5">
                           <div className="text-ink-primary">{n.note}</div>
                           <div className="mt-1 font-mono text-[10px] text-ink-muted">
-                            {n.author.email} · {new Date(n.createdAt).toLocaleString()}
+                            {n.author.email} Â· {new Date(n.createdAt).toLocaleString()}
                           </div>
                         </div>
                       ))
@@ -443,7 +443,7 @@ export function AdminUsersClient() {
                     {dossier.ledgerEntries.map((l) => (
                       <div key={l.id} className="flex items-center justify-between rounded-lg border border-hairline bg-inset px-3 py-2 font-mono">
                         <span>{l.reason}{l.toolSlug ? ` (${l.toolSlug})` : ''}</span>
-                        <span className={l.deltaCredits >= 0 ? 'text-emerald-600' : 'text-rose-500'}>
+                        <span className={l.deltaCredits >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-500'}>
                           {l.deltaCredits >= 0 ? `+${l.deltaCredits}` : l.deltaCredits}
                         </span>
                       </div>

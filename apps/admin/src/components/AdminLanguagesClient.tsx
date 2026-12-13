@@ -219,10 +219,10 @@ export function AdminLanguagesClient() {
                     className="text-left flex-1"
                   >
                     <div className="font-bold text-ink-primary">
-                      {p.name} ({p.code}){p.isDefault ? ' ★' : ''}
+                      {p.name} ({p.code}){p.isDefault ? ' â˜…' : ''}
                     </div>
                     <div className="text-[11px] text-ink-muted">
-                      {p.nativeName} · {p.direction.toUpperCase()} · {p.entryCount} keys
+                      {p.nativeName} Â· {p.direction.toUpperCase()} Â· {p.entryCount} keys
                     </div>
                   </button>
                 </div>
@@ -238,7 +238,7 @@ export function AdminLanguagesClient() {
                     <button
                       type="button"
                       onClick={() => void handleDeletePack(p)}
-                      className="rounded-lg bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-600"
+                      className="rounded-lg bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-700 dark:text-rose-400"
                     >
                       Delete
                     </button>
@@ -252,7 +252,7 @@ export function AdminLanguagesClient() {
         <section className="lg:col-span-8 rounded-2xl border border-hairline bg-surface p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-ink-primary">
-              Translation Entries {selectedCode ? `— ${selectedCode.toUpperCase()}` : ''} ({filteredEntries.length})
+              Translation Entries {selectedCode ? `â€” ${selectedCode.toUpperCase()}` : ''} ({filteredEntries.length})
             </h2>
             <input
               value={entrySearch}
@@ -260,7 +260,7 @@ export function AdminLanguagesClient() {
                 setEntrySearch(e.target.value);
                 setEntryPage(1);
               }}
-              placeholder="Search key or value…"
+              placeholder="Search key or valueâ€¦"
               className="rounded-xl border border-hairline bg-inset px-3 py-1.5 text-xs text-ink-primary"
             />
           </div>

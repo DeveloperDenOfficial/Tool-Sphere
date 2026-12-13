@@ -45,7 +45,7 @@ export function SeoContentClient() {
                 <span className="text-[var(--fg)] font-semibold">
                   {p.title} <span className="font-mono text-[var(--fg-muted)]">({p.route})</span>
                 </span>
-                <span className={p.hasSeoMeta ? 'text-emerald-600 font-semibold' : 'text-amber-600 font-semibold'}>
+                <span className={p.hasSeoMeta ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'text-amber-700 dark:text-amber-400 font-semibold'}>
                   {p.hasSeoMeta ? 'Meta Configured' : 'Missing Route Meta'}
                 </span>
               </div>
@@ -65,7 +65,7 @@ export function SeoContentClient() {
               className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs"
             >
               <span className="text-[var(--fg)] truncate pr-2">{t.name}</span>
-              <span className={t.hasDescription ? 'text-emerald-600 shrink-0' : 'text-amber-600 shrink-0 font-semibold'}>
+              <span className={t.hasDescription ? 'text-emerald-700 dark:text-emerald-400 shrink-0' : 'text-amber-700 dark:text-amber-400 shrink-0 font-semibold'}>
                 {t.hasDescription ? 'OK' : 'Short Desc'}
               </span>
             </div>

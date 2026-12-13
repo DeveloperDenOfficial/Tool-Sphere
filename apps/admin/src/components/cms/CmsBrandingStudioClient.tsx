@@ -225,7 +225,7 @@ export function CmsBrandingStudioClient() {
               type="button"
               disabled={saving}
               onClick={() => void handleDiscardDraft()}
-              className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-rose-600"
+              className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-rose-700 dark:text-rose-400"
             >
               Discard Draft
             </button>
@@ -244,7 +244,7 @@ export function CmsBrandingStudioClient() {
             onClick={() => void handlePublish()}
             className="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
           >
-            {saving ? 'Publishing…' : 'Publish Live'}
+            {saving ? 'Publishingâ€¦' : 'Publish Live'}
           </button>
         </div>
       </div>
@@ -422,7 +422,7 @@ export function CmsBrandingStudioClient() {
                       headerNavLinksJson: form.headerNavLinksJson.filter((_, i) => i !== idx),
                     })
                   }
-                  className="text-xs font-semibold text-rose-600"
+                  className="text-xs font-semibold text-rose-700 dark:text-rose-400"
                 >
                   Remove
                 </button>
@@ -472,7 +472,7 @@ export function CmsBrandingStudioClient() {
                         footerColumnsJson: form.footerColumnsJson.filter((_, i) => i !== ci),
                       })
                     }
-                    className="text-[11px] font-semibold text-rose-600"
+                    className="text-[11px] font-semibold text-rose-700 dark:text-rose-400"
                   >
                     Remove Column
                   </button>
@@ -517,7 +517,7 @@ export function CmsBrandingStudioClient() {
               href="/homepage"
               className="text-xs font-semibold text-[var(--primary)] hover:underline"
             >
-              Open Homepage Hero Editor →
+              Open Homepage Hero Editor â†’
             </Link>
           </div>
           <label className="block text-xs font-medium text-[var(--fg)]">
@@ -565,7 +565,7 @@ export function CmsBrandingStudioClient() {
               href="/cms-appearance/announcements"
               className="text-xs font-semibold text-[var(--primary)] hover:underline"
             >
-              Manage Scheduled Announcements →
+              Manage Scheduled Announcements â†’
             </Link>
           </div>
           <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--fg)]">
@@ -596,7 +596,7 @@ export function CmsBrandingStudioClient() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-[var(--fg)]">Global Storefront Meta &amp; Scripts</h2>
             <Link href="/seo" className="text-xs font-semibold text-[var(--primary)] hover:underline">
-              Open 11-Tab SEO &amp; Search Growth Hub →
+              Open 11-Tab SEO &amp; Search Growth Hub â†’
             </Link>
           </div>
           <input

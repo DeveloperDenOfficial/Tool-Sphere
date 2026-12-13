@@ -211,14 +211,14 @@ export function SeoKeywordsClient() {
                 <tr key={k.id} className="border-b border-[var(--border)]/60">
                   <td className="py-2.5 pr-3 font-semibold text-[var(--fg)]">{k.keyword}</td>
                   <td className="py-2.5 pr-3 font-mono text-[var(--fg-muted)]">{k.targetRoute}</td>
-                  <td className="py-2.5 pr-3 text-[var(--fg-muted)]">{k.groupName || '—'}</td>
-                  <td className="py-2.5 pr-3 text-[var(--fg)]">{k.searchVolume ?? '—'}</td>
-                  <td className="py-2.5 pr-3 text-[var(--fg)]">{k.currentPosition ?? '—'}</td>
+                  <td className="py-2.5 pr-3 text-[var(--fg-muted)]">{k.groupName || 'â€”'}</td>
+                  <td className="py-2.5 pr-3 text-[var(--fg)]">{k.searchVolume ?? 'â€”'}</td>
+                  <td className="py-2.5 pr-3 text-[var(--fg)]">{k.currentPosition ?? 'â€”'}</td>
                   <td className="py-2.5 text-right">
                     <button
                       type="button"
                       onClick={() => void handleDelete(k.id)}
-                      className="text-rose-600 font-semibold hover:underline"
+                      className="text-rose-700 dark:text-rose-400 font-semibold hover:underline"
                     >
                       Delete
                     </button>

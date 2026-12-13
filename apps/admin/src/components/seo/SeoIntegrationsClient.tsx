@@ -105,7 +105,7 @@ export function SeoIntegrationsClient() {
                 <h2 className="text-sm font-bold text-[var(--fg)]">{p.name}</h2>
                 <div className="text-[11px] font-semibold mt-1 text-[var(--fg-muted)]">
                   Status:{' '}
-                  <span className={row?.isConnected ? 'text-emerald-600' : 'text-[var(--fg-muted)]'}>
+                  <span className={row?.isConnected ? 'text-emerald-700 dark:text-emerald-400' : 'text-[var(--fg-muted)]'}>
                     {row?.status ?? 'DISCONNECTED'}
                   </span>
                 </div>
@@ -128,7 +128,7 @@ export function SeoIntegrationsClient() {
                   type="button"
                   onClick={() => void handleDisconnect(p.key)}
                   disabled={!row?.isConnected}
-                  className="rounded-lg bg-rose-500/10 px-3 py-1.5 text-[11px] font-semibold text-rose-600 disabled:opacity-40"
+                  className="rounded-lg bg-rose-500/10 px-3 py-1.5 text-[11px] font-semibold text-rose-700 dark:text-rose-400 disabled:opacity-40"
                 >
                   Disconnect
                 </button>

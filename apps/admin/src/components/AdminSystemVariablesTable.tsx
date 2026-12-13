@@ -138,13 +138,13 @@ export function AdminSystemVariablesTable() {
                 <span className="mx-2 text-ink-muted">=</span>
                 <span className="font-mono text-ink-muted">{row.value}</span>
                 <span className="ml-2 rounded bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-ink-muted">
-                  {row.valueType} · {row.category}
+                  {row.valueType} Â· {row.category}
                 </span>
               </button>
               <button
                 type="button"
                 onClick={() => void handleDelete(row.key)}
-                className="text-xs font-semibold text-rose-600 hover:underline"
+                className="text-xs font-semibold text-rose-700 dark:text-rose-400 hover:underline"
               >
                 Delete
               </button>

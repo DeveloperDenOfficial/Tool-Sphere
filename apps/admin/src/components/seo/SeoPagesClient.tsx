@@ -138,13 +138,13 @@ export function SeoPagesClient() {
                       {r.routePattern}
                     </div>
                     <div className="text-[11px] text-[var(--fg-muted)] truncate">
-                      {r.title || 'No custom title'} · {r.isIndexable ? 'index' : 'noindex'}
+                      {r.title || 'No custom title'} Â· {r.isIndexable ? 'index' : 'noindex'}
                     </div>
                   </button>
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(r)}
-                    className="ml-2 text-[11px] font-semibold text-rose-600 hover:underline shrink-0"
+                    className="ml-2 text-[11px] font-semibold text-rose-700 dark:text-rose-400 hover:underline shrink-0"
                   >
                     Delete
                   </button>
@@ -246,7 +246,7 @@ export function SeoPagesClient() {
               disabled={saving}
               className="rounded-xl bg-[var(--primary)] px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50"
             >
-              {saving ? 'Saving…' : 'Save Route Meta'}
+              {saving ? 'Savingâ€¦' : 'Save Route Meta'}
             </button>
           </div>
         </form>

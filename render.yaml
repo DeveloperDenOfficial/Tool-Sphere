@@ -36,6 +36,8 @@ services:
         sync: false
       - key: TURNSTILE_SECRET_KEY
         sync: false
+      - key: TURNSTILE_SITE_KEY
+        sync: false
       - key: R2_ACCOUNT_ID
         sync: false
       - key: R2_ACCESS_KEY_ID
@@ -99,7 +101,11 @@ services:
       - key: PORT
         value: 3001
       - key: NEXT_PUBLIC_API_URL
-        value: https://api.toolsphere.app/api/v1
+        value: /api/v1
+      - key: API_UPSTREAM_URL
+        value: https://toolsphere-api-znug.onrender.com
+      - key: NEXT_PUBLIC_TURNSTILE_SITE_KEY
+        sync: false
 
   - type: web
     name: toolsphere-worker

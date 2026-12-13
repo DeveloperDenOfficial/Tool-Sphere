@@ -70,7 +70,7 @@ export function AdminEmailDeliveryLogsPanel() {
                 <td className="py-2 pr-3 font-mono">{row.provider}</td>
                 <td className="py-2 pr-3 font-mono">{row.toEmail}</td>
                 <td className="py-2 pr-3">{row.subject}</td>
-                <td className={`py-2 pr-3 font-semibold ${row.status === 'SENT' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                <td className={`py-2 pr-3 font-semibold ${row.status === 'SENT' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
                   {row.status}
                 </td>
                 <td className="py-2 text-right text-ink-muted">

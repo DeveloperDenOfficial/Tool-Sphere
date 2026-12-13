@@ -275,7 +275,7 @@ export function AdminMonitoringClient() {
               <div className="text-[11px] text-[var(--fg-muted)]">Overall Status</div>
               <div
                 className={`mt-2 text-lg font-bold ${
-                  health?.status === 'HEALTHY' ? 'text-emerald-600' : 'text-amber-600'
+                  health?.status === 'HEALTHY' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
                 }`}
               >
                 {health?.status ?? 'LOADING'}
@@ -290,12 +290,12 @@ export function AdminMonitoringClient() {
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-4">
               <div className="text-[11px] text-[var(--fg-muted)]">DB Ping Latency</div>
               <div className="mt-2 text-2xl font-bold text-[var(--fg)]">
-                {health ? `${health.database.latencyMs}ms` : '—'}
+                {health ? `${health.database.latencyMs}ms` : 'â€”'}
               </div>
             </div>
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-4">
               <div className="text-[11px] text-[var(--fg-muted)]">Failed Deliveries</div>
-              <div className="mt-2 text-2xl font-bold text-rose-600">
+              <div className="mt-2 text-2xl font-bold text-rose-700 dark:text-rose-400">
                 {health?.counters.failedDeliveries ?? 0}
               </div>
             </div>
@@ -374,7 +374,7 @@ export function AdminMonitoringClient() {
               <span className="text-[var(--fg-muted)]">PostgreSQL Status</span>
               <span
                 className={`font-bold ${
-                  health.database.status === 'UP' ? 'text-emerald-600' : 'text-rose-600'
+                  health.database.status === 'UP' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
                 }`}
               >
                 {health.database.status}
@@ -443,7 +443,7 @@ export function AdminMonitoringClient() {
                     [{inc.severity}] {inc.title}
                   </div>
                   <div className="text-[11px] text-[var(--fg-muted)]">
-                    {inc.source} · {inc.status} · {new Date(inc.createdAt).toLocaleString()}
+                    {inc.source} Â· {inc.status} Â· {new Date(inc.createdAt).toLocaleString()}
                   </div>
                 </div>
                 <div className="flex gap-2">
@@ -539,7 +539,7 @@ export function AdminMonitoringClient() {
                     <button
                       type="button"
                       onClick={() => void handleDeleteRecipient(r.id)}
-                      className="rounded-lg bg-rose-500/10 px-3 py-1 text-[11px] font-semibold text-rose-600"
+                      className="rounded-lg bg-rose-500/10 px-3 py-1 text-[11px] font-semibold text-rose-700 dark:text-rose-400"
                     >
                       Delete
                     </button>
@@ -561,7 +561,7 @@ export function AdminMonitoringClient() {
               onClick={() => void handleSaveAlertConfig()}
               className="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
             >
-              {saving ? 'Saving…' : 'Save Alert Config'}
+              {saving ? 'Savingâ€¦' : 'Save Alert Config'}
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
@@ -664,7 +664,7 @@ export function AdminMonitoringClient() {
                     <td className="py-2 pr-3">{l.subject}</td>
                     <td
                       className={`py-2 pr-3 font-semibold ${
-                        l.status === 'SENT' ? 'text-emerald-600' : 'text-rose-600'
+                        l.status === 'SENT' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
                       }`}
                     >
                       {l.status}

@@ -163,12 +163,12 @@ export function SeoTechnicalClient() {
               className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs"
             >
               <span className="font-mono text-[var(--fg)]">
-                [{r.statusCode}] {r.fromPath} → {r.toPath}
+                [{r.statusCode}] {r.fromPath} â†’ {r.toPath}
               </span>
               <button
                 type="button"
                 onClick={() => setDelRedirect(r)}
-                className="text-rose-600 font-semibold hover:underline"
+                className="text-rose-700 dark:text-rose-400 font-semibold hover:underline"
               >
                 Delete
               </button>
@@ -222,12 +222,12 @@ export function SeoTechnicalClient() {
               className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs"
             >
               <span className="font-mono text-[var(--fg)]">
-                {o.entityType}:{o.entityId} · {o.isIndexable ? 'index' : 'noindex'}
+                {o.entityType}:{o.entityId} Â· {o.isIndexable ? 'index' : 'noindex'}
               </span>
               <button
                 type="button"
                 onClick={() => void handleDeleteOverride(o.id)}
-                className="text-rose-600 font-semibold hover:underline"
+                className="text-rose-700 dark:text-rose-400 font-semibold hover:underline"
               >
                 Delete
               </button>

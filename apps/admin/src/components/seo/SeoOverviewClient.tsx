@@ -87,7 +87,7 @@ export function SeoOverviewClient() {
       </div>
 
       {error ? (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-600">
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-700 dark:text-rose-400">
           {error}
         </div>
       ) : null}
@@ -120,7 +120,7 @@ export function SeoOverviewClient() {
               href="/seo/integrations"
               className="text-xs font-semibold text-[var(--primary)] hover:underline"
             >
-              Manage →
+              Manage â†’
             </Link>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -159,7 +159,7 @@ export function SeoOverviewClient() {
               href="/seo/audits"
               className="text-xs font-semibold text-[var(--primary)] hover:underline"
             >
-              Run Audit →
+              Run Audit â†’
             </Link>
           </div>
           <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-xs text-[var(--fg)]">

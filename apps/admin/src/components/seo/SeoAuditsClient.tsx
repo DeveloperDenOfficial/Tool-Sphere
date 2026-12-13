@@ -70,7 +70,7 @@ export function SeoAuditsClient() {
           onClick={() => void handleRun()}
           className="rounded-xl bg-[var(--primary)] px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50"
         >
-          {running ? 'Running Audit…' : 'Run SEO Audit'}
+          {running ? 'Running Auditâ€¦' : 'Run SEO Audit'}
         </button>
       </div>
 
@@ -81,7 +81,7 @@ export function SeoAuditsClient() {
         {!latest ? (
           <p className="text-xs text-[var(--fg-muted)] py-4">No audit runs recorded yet.</p>
         ) : latest.issuesJson.length === 0 ? (
-          <p className="text-xs text-emerald-600 font-semibold py-2">
+          <p className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold py-2">
             Zero issues found in the latest audit!
           </p>
         ) : (
@@ -93,10 +93,10 @@ export function SeoAuditsClient() {
               >
                 <div>
                   <span className="font-mono font-semibold text-[var(--fg)]">{issue.route}</span>
-                  <span className="mx-2 text-[var(--fg-muted)]">—</span>
+                  <span className="mx-2 text-[var(--fg-muted)]">â€”</span>
                   <span className="text-[var(--fg-muted)]">{issue.message}</span>
                 </div>
-                <span className="text-[10px] font-bold uppercase text-amber-600">
+                <span className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400">
                   {issue.severity}
                 </span>
               </div>
@@ -114,7 +114,7 @@ export function SeoAuditsClient() {
               className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs"
             >
               <span className="text-[var(--fg)]">
-                <strong>{r.issueCount} issues</strong> · {r.liveTools} live tools ·{' '}
+                <strong>{r.issueCount} issues</strong> Â· {r.liveTools} live tools Â·{' '}
                 {r.activeCategories} categories
               </span>
               <span className="text-[var(--fg-muted)]">
