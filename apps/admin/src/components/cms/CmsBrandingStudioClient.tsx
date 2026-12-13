@@ -313,6 +313,15 @@ export function CmsBrandingStudioClient() {
               />
             </label>
             <label className="space-y-1 text-xs">
+              <span className="font-semibold text-[var(--fg-muted)]">OpenGraph Banner URL</span>
+              <input
+                value={form.ogBannerUrl}
+                onChange={(e) => setForm({ ...form, ogBannerUrl: e.target.value })}
+                placeholder="https://.../og-banner.png (1200×630)"
+                className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
+              />
+            </label>
+            <label className="space-y-1 text-xs">
               <span className="font-semibold text-[var(--fg-muted)]">Default Theme Mode</span>
               <select
                 value={form.defaultThemeMode}
@@ -332,6 +341,73 @@ export function CmsBrandingStudioClient() {
                 <option value="DARK">Dark</option>
               </select>
             </label>
+          </div>
+
+          {/* Live Light / Dark Brand & Logo Preview (GCS Parity) */}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 text-slate-900">
+              <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Light Header Preview
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  {form.logoLightUrl ? (
+                    <img
+                      src={form.logoLightUrl}
+                      alt="Light logo preview"
+                      className="h-8 max-w-[160px] object-contain"
+                    />
+                  ) : (
+                    <span
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-xs font-extrabold text-white"
+                      style={{ backgroundColor: form.primaryColorHex }}
+                    >
+                      {form.siteName.slice(0, 2).toUpperCase()}
+                    </span>
+                  )}
+                  <span className="text-sm font-bold">{form.siteName}</span>
+                </div>
+                <span
+                  className="rounded-full px-3 py-1 text-[11px] font-semibold text-white"
+                  style={{ backgroundColor: form.primaryColorHex }}
+                >
+                  Sign in
+                </span>
+              </div>
+            </div>
+            <div
+              className="rounded-xl border border-slate-800 p-4 text-slate-100"
+              style={{ backgroundColor: form.darkBgColorHex || '#0B0E14' }}
+            >
+              <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Dark Header Preview
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  {form.logoDarkUrl || form.logoLightUrl ? (
+                    <img
+                      src={form.logoDarkUrl || form.logoLightUrl}
+                      alt="Dark logo preview"
+                      className="h-8 max-w-[160px] object-contain"
+                    />
+                  ) : (
+                    <span
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-xs font-extrabold text-white"
+                      style={{ backgroundColor: form.primaryColorHex }}
+                    >
+                      {form.siteName.slice(0, 2).toUpperCase()}
+                    </span>
+                  )}
+                  <span className="text-sm font-bold">{form.siteName}</span>
+                </div>
+                <span
+                  className="rounded-full px-3 py-1 text-[11px] font-semibold text-white"
+                  style={{ backgroundColor: form.primaryColorHex }}
+                >
+                  Sign in
+                </span>
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -395,7 +471,7 @@ export function CmsBrandingStudioClient() {
               </button>
             </div>
             {form.headerNavLinksJson.map((link, idx) => (
-              <div key={idx} className="flex flex-wrap items-center gap-2">
+              <div key={idx} className="glass-inset-panel flex flex-wrap items-center gap-2 p-2.5">
                 <input
                   value={link.label}
                   onChange={(e) => {
@@ -403,7 +479,8 @@ export function CmsBrandingStudioClient() {
                     next[idx] = { ...link, label: e.target.value };
                     setForm({ ...form, headerNavLinksJson: next });
                   }}
-                  className="flex-1 min-w-[110px] glass-inset-panel px-3 py-1.5 text-xs text-[var(--fg)]"
+                  placeholder="Label"
+                  className="min-w-[100px] flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--fg)]"
                 />
                 <input
                   value={link.href}
@@ -412,8 +489,47 @@ export function CmsBrandingStudioClient() {
                     next[idx] = { ...link, href: e.target.value };
                     setForm({ ...form, headerNavLinksJson: next });
                   }}
-                  className="flex-1 min-w-[120px] font-mono glass-inset-panel px-3 py-1.5 text-xs text-[var(--fg)]"
+                  placeholder="/tools"
+                  className="min-w-[110px] flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-xs text-[var(--fg)]"
                 />
+                <label className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-[var(--fg-muted)]">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(link.highlight)}
+                    onChange={(e) => {
+                      const next = [...form.headerNavLinksJson];
+                      next[idx] = { ...link, highlight: e.target.checked };
+                      setForm({ ...form, headerNavLinksJson: next });
+                    }}
+                  />
+                  Highlight
+                </label>
+                <button
+                  type="button"
+                  disabled={idx === 0}
+                  onClick={() => {
+                    const next = [...form.headerNavLinksJson];
+                    [next[idx - 1], next[idx]] = [next[idx]!, next[idx - 1]!];
+                    setForm({ ...form, headerNavLinksJson: next });
+                  }}
+                  aria-label="Move link up"
+                  className="cursor-pointer rounded-full border border-[var(--border)] px-2 py-0.5 text-xs disabled:opacity-30"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  disabled={idx === form.headerNavLinksJson.length - 1}
+                  onClick={() => {
+                    const next = [...form.headerNavLinksJson];
+                    [next[idx], next[idx + 1]] = [next[idx + 1]!, next[idx]!];
+                    setForm({ ...form, headerNavLinksJson: next });
+                  }}
+                  aria-label="Move link down"
+                  className="cursor-pointer rounded-full border border-[var(--border)] px-2 py-0.5 text-xs disabled:opacity-30"
+                >
+                  ↓
+                </button>
                 <button
                   type="button"
                   onClick={() =>
@@ -422,7 +538,7 @@ export function CmsBrandingStudioClient() {
                       headerNavLinksJson: form.headerNavLinksJson.filter((_, i) => i !== idx),
                     })
                   }
-                  className="text-xs font-semibold text-rose-700 dark:text-rose-400"
+                  className="cursor-pointer text-xs font-semibold text-rose-700 dark:text-rose-400"
                 >
                   Remove
                 </button>
@@ -478,7 +594,7 @@ export function CmsBrandingStudioClient() {
                   </button>
                 </div>
                 {col.links.map((l, li) => (
-                  <div key={li} className="flex gap-2">
+                  <div key={li} className="flex items-center gap-2">
                     <input
                       value={l.label}
                       onChange={(e) => {
@@ -488,6 +604,7 @@ export function CmsBrandingStudioClient() {
                         next[ci] = { ...col, links };
                         setForm({ ...form, footerColumnsJson: next });
                       }}
+                      placeholder="Link label"
                       className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2 py-1 text-xs text-[var(--fg)]"
                     />
                     <input
@@ -499,10 +616,34 @@ export function CmsBrandingStudioClient() {
                         next[ci] = { ...col, links };
                         setForm({ ...form, footerColumnsJson: next });
                       }}
-                      className="flex-1 font-mono rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2 py-1 text-xs text-[var(--fg)]"
+                      placeholder="/tools"
+                      className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2 py-1 font-mono text-xs text-[var(--fg)]"
                     />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = [...form.footerColumnsJson];
+                        next[ci] = { ...col, links: col.links.filter((_, i) => i !== li) };
+                        setForm({ ...form, footerColumnsJson: next });
+                      }}
+                      aria-label="Remove footer link"
+                      className="cursor-pointer px-1.5 text-xs font-bold text-rose-700 dark:text-rose-400"
+                    >
+                      ✕
+                    </button>
                   </div>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = [...form.footerColumnsJson];
+                    next[ci] = { ...col, links: [...col.links, { label: 'New Link', href: '/tools' }] };
+                    setForm({ ...form, footerColumnsJson: next });
+                  }}
+                  className="cursor-pointer text-[11px] font-semibold text-[var(--primary)] hover:underline"
+                >
+                  + Add Link
+                </button>
               </div>
             ))}
           </section>
@@ -588,6 +729,22 @@ export function CmsBrandingStudioClient() {
             placeholder="/tools (optional link URL)"
             className="w-full glass-inset-panel px-3 py-2 text-xs text-[var(--fg)]"
           />
+          {form.announcementBarText.trim() ? (
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                Live Banner Preview
+              </div>
+              <div
+                className="rounded-xl px-4 py-2 text-center text-xs font-semibold text-white"
+                style={{ backgroundColor: form.primaryColorHex }}
+              >
+                {form.announcementBarText}
+                {form.announcementBarUrl ? (
+                  <span className="ml-2 underline">{form.announcementBarUrl}</span>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
         </section>
       )}
 
