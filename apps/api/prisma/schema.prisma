@@ -848,6 +848,36 @@ model MonitoringAlertConfig {
   @@map("monitoring_alert_configs")
 }
 
+model SystemVariable {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key            String   @unique @db.VarChar(120)
+  value          String   @db.Text
+  valueType      String   @default("STRING") @map("value_type") @db.VarChar(24)
+  category       String   @default("GENERAL") @db.VarChar(48)
+  description    String?  @db.VarChar(300)
+  isPublic       Boolean  @default(false) @map("is_public")
+  updatedByAdmin String?  @map("updated_by_admin") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([category])
+  @@map("system_variables")
+}
+
+model EmailDeliveryLog {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider  String   @default("RESEND") @db.VarChar(32)
+  toEmail   String   @map("to_email") @db.VarChar(254)
+  subject   String   @db.VarChar(255)
+  status    String   @db.VarChar(24)
+  messageId String?  @map("message_id") @db.VarChar(160)
+  error     String?  @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([createdAt(sort: Desc)])
+  @@map("email_delivery_logs")
+}
+
 model AiKnowledgeItem {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   toolSlug   String?  @map("tool_slug")
