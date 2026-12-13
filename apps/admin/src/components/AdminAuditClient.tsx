@@ -17,7 +17,13 @@ interface AuditLogRow {
   readonly entityType: string;
   readonly entityId: string | null;
   readonly ipAddress: string | null;
+  readonly metadataJson?: unknown;
   readonly createdAt: string;
+}
+
+function escapeCsvCell(value: unknown): string {
+  const str = String(value ?? '');
+  return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 }
 
 export function AdminAuditClient() {
@@ -25,9 +31,29 @@ export function AdminAuditClient() {
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
   const [actionFilter, setActionFilter] = useState('');
+  const [selectedLog, setSelectedLog] = useState<AuditLogRow | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [unauth, setUnauth] = useState(false);
+
+  const exportCsv = () => {
+    const headers = ['id', 'createdAt', 'actorId', 'action', 'entityType', 'entityId', 'ipAddress'];
+    const lines = [
+      headers.join(','),
+      ...logs.map((row) =>
+        [row.id, row.createdAt, row.actorId, row.action, row.entityType, row.entityId, row.ipAddress]
+          .map(escapeCsvCell)
+          .join(','),
+      ),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `toolsphere-audit-logs-p${page}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const loadLogs = useCallback(async (targetPage: number, filter: string) => {
     setLoading(true);
@@ -92,9 +118,14 @@ export function AdminAuditClient() {
           placeholder="Filter by action (e.g. admin.login, tool.updated)..."
           className="w-full max-w-xs rounded-md border border-hairline bg-inset px-3 py-1.5 text-sm text-ink-primary outline-none focus:border-signal"
         />
-        <Button size="sm" onClick={() => void loadLogs(page, actionFilter)} disabled={loading}>
-          {loading ? 'Refreshing...' : 'Refresh Logs'}
-        </Button>
+        <div className="flex gap-2">
+          <Button size="sm" onClick={exportCsv} disabled={logs.length === 0}>
+            Export CSV
+          </Button>
+          <Button size="sm" onClick={() => void loadLogs(page, actionFilter)} disabled={loading}>
+            {loading ? 'Refreshing...' : 'Refresh Logs'}
+          </Button>
+        </div>
       </div>
 
       {error ? <Notice tone="error" title="Error">{error}</Notice> : null}
@@ -124,7 +155,11 @@ export function AdminAuditClient() {
               </tr>
             ) : (
               logs.map((row) => (
-                <tr key={row.id} className="border-b border-hairline last:border-none">
+                <tr
+                  key={row.id}
+                  onClick={() => setSelectedLog(row)}
+                  className="cursor-pointer border-b border-hairline transition-colors last:border-none hover:bg-inset"
+                >
                   <td className="px-4 py-2.5 font-mono text-xs text-ink-muted">
                     {new Date(row.createdAt).toLocaleString()}
                   </td>
@@ -149,6 +184,34 @@ export function AdminAuditClient() {
           onPageChange={setPage}
         />
       </div>
+
+      {selectedLog ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Audit Event Inspector"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedLog(null);
+          }}
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-xl rounded-2xl border border-hairline bg-surface p-5 shadow-xl space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-ink-primary">Audit Event Inspector</h2>
+              <button
+                type="button"
+                onClick={() => setSelectedLog(null)}
+                className="rounded-lg border border-hairline bg-inset px-2.5 py-1 text-xs font-semibold text-ink-primary"
+              >
+                Close
+              </button>
+            </div>
+            <pre className="max-h-96 overflow-auto rounded-xl border border-hairline bg-inset p-3.5 font-mono text-[11px] text-ink-primary">
+              {JSON.stringify(selectedLog, null, 2)}
+            </pre>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
