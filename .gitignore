@@ -9,6 +9,7 @@ build/
 out/
 .turbo/
 storybook-static/
+*.tsbuildinfo
 
 # Environment & Secrets
 .env
