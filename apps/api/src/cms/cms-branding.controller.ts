@@ -1,21 +1,51 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   Body,
   Controller,
   ForbiddenException,
   Get,
+  Optional,
   Post,
   Put,
   Req,
+  ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
+import { z } from 'zod';
 import {
   AdminAuthGuard,
   type AuthenticatedRequest,
   RequirePermissions,
   RequireRoles,
 } from '../identity/auth.guard.js';
+import { StorageProvider } from '../storage/storage.provider.js';
 import { CmsBrandingService, SiteBrandingInputSchema } from './cms-branding.service.js';
+
+const BRANDING_MIME_EXT: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/svg+xml': 'svg',
+  'image/x-icon': 'ico',
+  'image/vnd.microsoft.icon': 'ico',
+};
+
+const BrandingUploadUrlSchema = z.object({
+  slot: z.enum([
+    'logoLight',
+    'logoDark',
+    'favicon',
+    'ogBanner',
+    'pwaIcon512',
+    'pwaIcon192',
+    'pwaIcon180',
+    'authLogin',
+    'authRegister',
+  ]),
+  contentType: z.string().trim().min(3).max(80),
+  sizeBytes: z.number().int().min(1).max(5 * 1024 * 1024),
+});
 
 function assertScriptPrivilege(
   data: { headerScripts?: string | null | undefined; footerScripts?: string | null | undefined },
@@ -34,12 +64,63 @@ function assertScriptPrivilege(
 @Controller('admin/cms/site-branding')
 @UseGuards(AdminAuthGuard)
 export class CmsBrandingAdminController {
-  constructor(private readonly branding: CmsBrandingService) {}
+  constructor(
+    private readonly branding: CmsBrandingService,
+    @Optional() private readonly storage?: StorageProvider,
+  ) {}
 
   @Get()
   @RequirePermissions('view')
   getAdminBranding() {
     return this.branding.getAdminBranding();
+  }
+
+  @Post('upload-url')
+  @RequireRoles('SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER')
+  @RequirePermissions('edit')
+  async createUploadUrl(@Body() body: unknown) {
+    const parsed = BrandingUploadUrlSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.issues.map((i) => i.message).join(' '));
+    }
+    const ext = BRANDING_MIME_EXT[parsed.data.contentType.toLowerCase()];
+    if (!ext) {
+      throw new BadRequestException(
+        'Unsupported image type. Allowed: PNG, JPEG, WebP, SVG, ICO.',
+      );
+    }
+    if (!this.storage) {
+      throw new ServiceUnavailableException('Storage provider is not available.');
+    }
+    const publicBase = (
+      process.env.R2_PUBLIC_URL?.trim() ||
+      process.env.NEXT_PUBLIC_ASSET_ORIGIN?.trim() ||
+      ''
+    ).replace(/\/$/, '');
+    if (!publicBase) {
+      throw new ServiceUnavailableException(
+        'R2_PUBLIC_URL is not configured. Set R2_PUBLIC_URL on the API service to enable direct branding uploads.',
+      );
+    }
+    const key = `branding/${parsed.data.slot}-${randomUUID()}.${ext}`;
+    let uploadUrl: string;
+    try {
+      uploadUrl = await this.storage.createSignedUploadUrl({
+        key,
+        contentType: parsed.data.contentType,
+        maxBytes: parsed.data.sizeBytes,
+        expiresInSeconds: 300,
+      });
+    } catch (err) {
+      throw new ServiceUnavailableException(
+        err instanceof Error ? err.message : 'Cloudflare R2 upload URL generation failed.',
+      );
+    }
+    return {
+      uploadUrl,
+      publicUrl: `${publicBase}/${key}`,
+      key,
+    };
   }
 
   @Put('draft')

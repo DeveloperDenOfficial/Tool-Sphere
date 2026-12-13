@@ -88,6 +88,8 @@ describe('Phase 1: Endpoint-by-endpoint RBAC metadata lock', () => {
   it('CmsBrandingAdminController has explicit RBAC on every handler', () => {
     const p = CmsBrandingAdminController.prototype;
     expect(getPerms(p, 'getAdminBranding')).toEqual(['view']);
+    expect(getRoles(p, 'createUploadUrl')).toEqual(['SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER']);
+    expect(getPerms(p, 'createUploadUrl')).toEqual(['edit']);
     expect(getRoles(p, 'saveDraft')).toEqual(['SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER']);
     expect(getPerms(p, 'saveDraft')).toEqual(['edit']);
     expect(getRoles(p, 'discardDraft')).toEqual(['SUPER_ADMIN', 'PLATFORM_ADMIN', 'CONTENT_MANAGER']);

@@ -128,6 +128,51 @@ export function CmsBrandingStudioClient() {
   const [form, setForm] = useState<SiteBrandingState>(DEFAULT_STATE);
   const [hasDraft, setHasDraft] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
+
+  const handleUploadAsset = async (
+    slot:
+      | 'logoLight'
+      | 'logoDark'
+      | 'favicon'
+      | 'ogBanner'
+      | 'pwaIcon512'
+      | 'pwaIcon192'
+      | 'pwaIcon180'
+      | 'authLogin'
+      | 'authRegister',
+    file: File,
+    onUploaded: (publicUrl: string) => void,
+  ) => {
+    setUploadingSlot(slot);
+    try {
+      const presigned = await adminFetch<{ uploadUrl: string; publicUrl: string }>(
+        '/admin/cms/site-branding/upload-url',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            slot,
+            contentType: file.type || 'image/png',
+            sizeBytes: file.size,
+          }),
+        },
+      );
+      const putRes = await fetch(presigned.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type || 'image/png' },
+        body: file,
+      });
+      if (!putRes.ok) {
+        throw new Error(`Upload to R2 failed (${putRes.status}).`);
+      }
+      onUploaded(presigned.publicUrl);
+      pushAdminToast('success', 'Asset uploaded to R2 — save draft or publish to apply.');
+    } catch (e) {
+      pushAdminToast('error', e instanceof Error ? e.message : 'Asset upload failed');
+    } finally {
+      setUploadingSlot(null);
+    }
+  };
 
   const load = useCallback(async () => {
     const data = await adminFetch<Record<string, unknown>>('/admin/cms/site-branding');
@@ -286,7 +331,22 @@ export function CmsBrandingStudioClient() {
               />
             </label>
             <label className="space-y-1 text-xs">
-              <span className="font-semibold text-[var(--fg-muted)]">Logo URL (Light Mode)</span>
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-[var(--fg-muted)]">Logo URL (Light Mode)</span>
+                <label className="cursor-pointer font-semibold text-[var(--primary)] hover:underline">
+                  {uploadingSlot === 'logoLight' ? 'Uploading…' : 'Upload to R2'}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (f) void handleUploadAsset('logoLight', f, (url) => setForm((p) => ({ ...p, logoLightUrl: url })));
+                    }}
+                  />
+                </label>
+              </div>
               <input
                 value={form.logoLightUrl}
                 onChange={(e) => setForm({ ...form, logoLightUrl: e.target.value })}
@@ -295,7 +355,22 @@ export function CmsBrandingStudioClient() {
               />
             </label>
             <label className="space-y-1 text-xs">
-              <span className="font-semibold text-[var(--fg-muted)]">Logo URL (Dark Mode)</span>
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-[var(--fg-muted)]">Logo URL (Dark Mode)</span>
+                <label className="cursor-pointer font-semibold text-[var(--primary)] hover:underline">
+                  {uploadingSlot === 'logoDark' ? 'Uploading…' : 'Upload to R2'}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (f) void handleUploadAsset('logoDark', f, (url) => setForm((p) => ({ ...p, logoDarkUrl: url })));
+                    }}
+                  />
+                </label>
+              </div>
               <input
                 value={form.logoDarkUrl}
                 onChange={(e) => setForm({ ...form, logoDarkUrl: e.target.value })}
@@ -304,7 +379,22 @@ export function CmsBrandingStudioClient() {
               />
             </label>
             <label className="space-y-1 text-xs">
-              <span className="font-semibold text-[var(--fg-muted)]">Favicon URL</span>
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-[var(--fg-muted)]">Favicon URL</span>
+                <label className="cursor-pointer font-semibold text-[var(--primary)] hover:underline">
+                  {uploadingSlot === 'favicon' ? 'Uploading…' : 'Upload to R2'}
+                  <input
+                    type="file"
+                    accept="image/png,image/x-icon,image/svg+xml,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (f) void handleUploadAsset('favicon', f, (url) => setForm((p) => ({ ...p, faviconUrl: url })));
+                    }}
+                  />
+                </label>
+              </div>
               <input
                 value={form.faviconUrl}
                 onChange={(e) => setForm({ ...form, faviconUrl: e.target.value })}
@@ -313,7 +403,22 @@ export function CmsBrandingStudioClient() {
               />
             </label>
             <label className="space-y-1 text-xs">
-              <span className="font-semibold text-[var(--fg-muted)]">OpenGraph Banner URL</span>
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-[var(--fg-muted)]">OpenGraph Banner URL</span>
+                <label className="cursor-pointer font-semibold text-[var(--primary)] hover:underline">
+                  {uploadingSlot === 'ogBanner' ? 'Uploading…' : 'Upload to R2'}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (f) void handleUploadAsset('ogBanner', f, (url) => setForm((p) => ({ ...p, ogBannerUrl: url })));
+                    }}
+                  />
+                </label>
+              </div>
               <input
                 value={form.ogBannerUrl}
                 onChange={(e) => setForm({ ...form, ogBannerUrl: e.target.value })}
