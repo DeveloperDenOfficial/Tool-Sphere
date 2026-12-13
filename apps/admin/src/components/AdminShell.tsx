@@ -289,8 +289,68 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
   const [bellOpen, setBellOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [branding, setBranding] = useState<{
+    brandName: string;
+    logoLightUrl?: string;
+    logoDarkUrl?: string;
+    logoUrl?: string;
+    faviconUrl?: string;
+    hideBrandTextWhenLogoActive?: boolean;
+  }>({ brandName: 'Tool Sphere' });
 
   const isLoginRoute = pathname === '/login';
+
+  // Load live published branding (logos + favicon) for Admin sidebar, login & browser tab
+  useEffect(() => {
+    let cancelled = false;
+    const loadBranding = () => {
+      adminFetch<{
+        branding?: {
+          brandName?: string;
+          logoLightUrl?: string;
+          logoDarkUrl?: string;
+          logoUrl?: string;
+          faviconUrl?: string;
+          hideBrandTextWhenLogoActive?: boolean;
+        };
+      }>('/registry/runtime')
+        .then((res) => {
+          if (cancelled || !res?.branding) return;
+          const b = res.branding;
+          setBranding({
+            brandName: b.brandName || 'Tool Sphere',
+            ...(b.logoLightUrl ? { logoLightUrl: b.logoLightUrl } : {}),
+            ...(b.logoDarkUrl ? { logoDarkUrl: b.logoDarkUrl } : {}),
+            ...(b.logoUrl ? { logoUrl: b.logoUrl } : {}),
+            ...(b.faviconUrl ? { faviconUrl: b.faviconUrl } : {}),
+            hideBrandTextWhenLogoActive: Boolean(b.hideBrandTextWhenLogoActive),
+          });
+          if (b.faviconUrl && typeof document !== 'undefined') {
+            let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+            if (!link) {
+              link = document.createElement('link');
+              link.rel = 'icon';
+              document.head.appendChild(link);
+            }
+            link.href = b.faviconUrl;
+          }
+        })
+        .catch(() => {
+          // keep default TS badge fallback
+        });
+    };
+    loadBranding();
+    window.addEventListener('ts-branding-updated', loadBranding);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('ts-branding-updated', loadBranding);
+    };
+  }, []);
+
+  const lightLogoSrc = branding.logoLightUrl || branding.logoUrl || '';
+  const darkLogoSrc = branding.logoDarkUrl || branding.logoUrl || lightLogoSrc;
+  const hasFullLogo = Boolean(lightLogoSrc || darkLogoSrc);
+  const compactIconSrc = branding.faviconUrl || lightLogoSrc || darkLogoSrc;
 
   useEffect(() => {
     if (isLoginRoute) return;
@@ -383,10 +443,29 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
         <div className="flex min-h-screen flex-col text-[var(--text-primary)]">
           <header className="glass-header flex h-16 items-center justify-between px-4 md:px-6">
             <Link href="/" className="flex items-center gap-2.5 font-display text-base font-bold tracking-tight">
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#0071e7] font-mono text-xs font-bold text-white">
-                TS
-              </span>
-              <span>Tool Sphere · Admin</span>
+              {hasFullLogo ? (
+                <>
+                  {lightLogoSrc ? (
+                    <img
+                      src={lightLogoSrc}
+                      alt={branding.brandName}
+                      className="h-8 w-auto max-w-[160px] object-contain dark:hidden"
+                    />
+                  ) : null}
+                  {darkLogoSrc ? (
+                    <img
+                      src={darkLogoSrc}
+                      alt={branding.brandName}
+                      className="hidden h-8 w-auto max-w-[160px] object-contain dark:block"
+                    />
+                  ) : null}
+                </>
+              ) : (
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#0071e7] font-mono text-xs font-bold text-white">
+                  TS
+                </span>
+              )}
+              <span>{branding.brandName} · Admin</span>
             </Link>
             <div className="w-44">
               <ThemeSegmented />
@@ -403,16 +482,61 @@ export function AdminShell({ children }: { readonly children: React.ReactNode })
     <div className="flex h-full flex-col justify-between">
       <div className="space-y-6">
         <div className={`flex items-center border-b border-hairline py-4 ${isCompact ? 'justify-center px-2' : 'justify-between px-5'}`}>
-          <Link href="/" className="flex items-center gap-2.5" title="Tool Sphere Admin">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#0071e7] font-mono text-xs font-bold text-white shadow-xs">
-              TS
-            </span>
-            {!isCompact ? (
-              <div className="leading-tight">
-                <div className="font-display text-sm font-bold tracking-tight text-ink-primary">Tool Sphere</div>
-                <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Admin Ops</div>
+          <Link href="/" className="flex items-center gap-2.5 min-w-0" title={`${branding.brandName} Admin`}>
+            {isCompact ? (
+              compactIconSrc ? (
+                <img
+                  src={compactIconSrc}
+                  alt={branding.brandName}
+                  className="h-8 w-8 shrink-0 rounded-lg object-contain"
+                />
+              ) : (
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#0071e7] font-mono text-xs font-bold text-white shadow-xs">
+                  TS
+                </span>
+              )
+            ) : hasFullLogo ? (
+              <div className="flex items-center gap-2.5 min-w-0">
+                {lightLogoSrc ? (
+                  <img
+                    src={lightLogoSrc}
+                    alt={branding.brandName}
+                    className="h-8 w-auto max-w-[155px] shrink-0 object-contain dark:hidden"
+                  />
+                ) : null}
+                {darkLogoSrc ? (
+                  <img
+                    src={darkLogoSrc}
+                    alt={branding.brandName}
+                    className="hidden h-8 w-auto max-w-[155px] shrink-0 object-contain dark:block"
+                  />
+                ) : null}
+                {!branding.hideBrandTextWhenLogoActive ? (
+                  <div className="leading-tight min-w-0">
+                    <div className="truncate font-display text-sm font-bold tracking-tight text-ink-primary">
+                      {branding.brandName}
+                    </div>
+                    <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                      Admin Ops
+                    </div>
+                  </div>
+                ) : null}
               </div>
-            ) : null}
+            ) : (
+              <>
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#0071e7] font-mono text-xs font-bold text-white shadow-xs">
+                  TS
+                </span>
+                <div className="leading-tight">
+                  <div className="font-display text-sm font-bold tracking-tight text-ink-primary">
+                    {branding.brandName}
+                  </div>
+                  <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                    Admin Ops
+                  </div>
+                </div>
+              </>
+            )}
           </Link>
           <button
             type="button"

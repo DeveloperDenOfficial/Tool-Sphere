@@ -274,6 +274,9 @@ export function CmsBrandingStudioClient() {
       });
       setHasDraft(false);
       pushAdminToast('success', 'Branding published live');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('ts-branding-updated'));
+      }
     } catch (e) {
       pushAdminToast('error', e instanceof Error ? e.message : 'Publish failed');
     } finally {
