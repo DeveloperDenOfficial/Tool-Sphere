@@ -735,6 +735,27 @@ export class TranslationEngineService {
     throw lastErr instanceof Error ? lastErr : new Error('All translation providers failed.');
   }
 
+  private async hasAnyAvailableProvider(cfg: TranslationProvidersConfig): Promise<boolean> {
+    if (cfg.freeAutoFlowEnabled) {
+      if (
+        !this.isCoolingDown('edge') ||
+        !this.isCoolingDown('clients5') ||
+        !this.isCoolingDown('gtx') ||
+        !this.isCoolingDown('lingva') ||
+        !this.isCoolingDown('mymemory')
+      ) {
+        return true;
+      }
+    }
+    if (cfg.rapidRouterEnabled && !this.isCoolingDown('rapidrouter') && (await this.getVaultKey('RAPIDROUTER_API_KEY'))) {
+      return true;
+    }
+    if (cfg.geminiEnabled && (await this.getVaultKey('GEMINI_API_KEY'))) return true;
+    if (cfg.deeplEnabled && (await this.getVaultKey('DEEPL_API_KEY'))) return true;
+    if (cfg.googleCloudEnabled && (await this.getVaultKey('GOOGLE_TRANSLATE_API_KEY'))) return true;
+    return false;
+  }
+
   private async loadLiveCache(lang: string): Promise<Record<string, string>> {
     const code = lang.toLowerCase();
     const mem = this.liveCache.get(code);
@@ -843,17 +864,59 @@ export class TranslationEngineService {
         remaining.push(...missing);
       }
 
-      // Single-item cascade for any untranslated items
-      for (const orig of remaining) {
-        try {
-          const { translated } = await this.translateSingle(orig, code, 'auto_chain');
-          if (translated && translated.trim()) {
-            cache[orig] = translated.trim();
-            translations[orig] = translated.trim();
-            dirty = true;
+      // Batch fallback via RapidRouter (chunks of 25, throttled 600ms)
+      let stillRemaining: string[] = remaining;
+      if (stillRemaining.length > 0 && cfg.rapidRouterEnabled && !this.isCoolingDown('rapidrouter')) {
+        const rapidKey = await this.getVaultKey('RAPIDROUTER_API_KEY');
+        if (rapidKey) {
+          const nextRemaining: string[] = [];
+          for (let offset = 0; offset < stillRemaining.length; offset += 25) {
+            const chunk = stillRemaining.slice(offset, offset + 25);
+            const maskedItems = chunk.map((t) => this.maskProtectedTokens(t));
+            const maskedMap: Record<string, string> = {};
+            maskedItems.forEach((m, i) => {
+              maskedMap[String(i)] = m.masked;
+            });
+            try {
+              const outMap = await this.translateBatchViaRapidRouter(maskedMap, code, rapidKey);
+              for (let i = 0; i < chunk.length; i++) {
+                const orig = chunk[i]!;
+                const raw = outMap[String(i)];
+                if (raw && raw.trim()) {
+                  const out = this.unmaskProtectedTokens(raw.trim(), maskedItems[i]!.tokens);
+                  cache[orig] = out;
+                  translations[orig] = out;
+                  dirty = true;
+                } else {
+                  nextRemaining.push(orig);
+                }
+              }
+            } catch {
+              nextRemaining.push(...chunk);
+              if (this.isCoolingDown('rapidrouter')) {
+                nextRemaining.push(...stillRemaining.slice(offset + 25));
+                break;
+              }
+            }
+            if (offset + 25 < stillRemaining.length) await this.sleep(600);
           }
-        } catch {
-          // leave untranslated rather than crashing the batch
+          stillRemaining = nextRemaining;
+        }
+      }
+
+      // Single-item cascade for any untranslated items (only if a non-cooling-down provider exists)
+      if (stillRemaining.length > 0 && (await this.hasAnyAvailableProvider(cfg))) {
+        for (const orig of stillRemaining) {
+          try {
+            const { translated } = await this.translateSingle(orig, code, 'auto_chain');
+            if (translated && translated.trim()) {
+              cache[orig] = translated.trim();
+              translations[orig] = translated.trim();
+              dirty = true;
+            }
+          } catch {
+            // leave untranslated rather than crashing the batch
+          }
         }
       }
 
@@ -957,17 +1020,21 @@ export class TranslationEngineService {
           pending.push({ key, enVal });
         }
 
-        // Fast GCS-style batch translation via Microsoft Edge first (chunks of 25)
+        // Fast batch translation: Edge -> marker-batched Clients5/GTX -> RapidRouter JSON batch (chunks of 25, throttled 600ms)
         const cfg = await this.getProvidersConfig();
-        const remaining: Array<{ key: string; enVal: string }> = [];
+        let remaining: Array<{ key: string; enVal: string }> = [];
         if (cfg.freeAutoFlowEnabled && pending.length > 0) {
           for (let offset = 0; offset < pending.length; offset += 25) {
             const chunk = pending.slice(offset, offset + 25);
             const maskedChunk = chunk.map((c) => this.maskProtectedTokens(c.enVal));
-            const batchOut = await this.translateBatchViaEdgePublic(
-              maskedChunk.map((m) => m.masked),
-              code,
-            );
+            const maskedList = maskedChunk.map((m) => m.masked);
+            let batchOut: string[] | null = null;
+            if (!this.isCoolingDown('edge')) {
+              batchOut = await this.translateBatchViaEdgePublic(maskedList, code);
+            }
+            if (!batchOut || !batchOut.some((v) => v && v.trim())) {
+              batchOut = await this.translateBatchViaMarkers(maskedList, code);
+            }
             for (let idx = 0; idx < chunk.length; idx++) {
               const item = chunk[idx]!;
               const raw = batchOut?.[idx];
@@ -985,24 +1052,84 @@ export class TranslationEngineService {
                 remaining.push(item);
               }
             }
+            if (offset + 25 < pending.length) await this.sleep(600);
           }
         } else {
           remaining.push(...pending);
         }
 
-        // Fallback single-item chain for any keys Edge did not translate
-        for (const { key, enVal } of remaining) {
-          try {
-            const { translated } = await this.translateSingle(enVal, code, 'auto_chain');
-            if (defaults[key]?.trim() === translated.trim()) continue;
-            await this.prisma.translationEntry.upsert({
-              where: { packId_key: { packId: pack.id, key } },
-              create: { packId: pack.id, key, value: translated },
-              update: { value: translated },
-            });
-            job.translatedTotal++;
-          } catch {
-            job.failedTotal++;
+        // Batch translation via RapidRouter (chunks of 25 keys, throttled 600ms)
+        if (remaining.length > 0 && cfg.rapidRouterEnabled && !this.isCoolingDown('rapidrouter')) {
+          const rapidKey = await this.getVaultKey('RAPIDROUTER_API_KEY');
+          if (rapidKey) {
+            const nextRemaining: Array<{ key: string; enVal: string }> = [];
+            for (let offset = 0; offset < remaining.length; offset += 25) {
+              const chunk = remaining.slice(offset, offset + 25);
+              const maskedItems = chunk.map((c) => this.maskProtectedTokens(c.enVal));
+              const maskedMap: Record<string, string> = {};
+              chunk.forEach((item, idx) => {
+                maskedMap[item.key] = maskedItems[idx]!.masked;
+              });
+              try {
+                const outMap = await this.translateBatchViaRapidRouter(maskedMap, code, rapidKey);
+                for (let idx = 0; idx < chunk.length; idx++) {
+                  const item = chunk[idx]!;
+                  const raw = outMap[item.key];
+                  if (raw && raw.trim()) {
+                    const translated = this.unmaskProtectedTokens(raw.trim(), maskedItems[idx]!.tokens);
+                    if (defaults[item.key]?.trim() !== translated.trim()) {
+                      await this.prisma.translationEntry.upsert({
+                        where: { packId_key: { packId: pack.id, key: item.key } },
+                        create: { packId: pack.id, key: item.key, value: translated },
+                        update: { value: translated },
+                      });
+                    }
+                    job.translatedTotal++;
+                  } else {
+                    nextRemaining.push(item);
+                  }
+                }
+              } catch (err) {
+                job.error = err instanceof Error ? err.message : 'RapidRouter batch translation failed.';
+                nextRemaining.push(...chunk);
+                if (this.isCoolingDown('rapidrouter')) {
+                  nextRemaining.push(...remaining.slice(offset + 25));
+                  break;
+                }
+              }
+              if (offset + 25 < remaining.length) await this.sleep(600);
+            }
+            remaining = nextRemaining;
+          }
+        }
+
+        // Fallback single-item chain only if a non-cooling-down provider is available
+        if (remaining.length > 0) {
+          const canRetry = await this.hasAnyAvailableProvider(cfg);
+          if (!canRetry) {
+            job.failedTotal += remaining.length;
+            if (!job.error) {
+              job.error =
+                'All enabled translation providers are unavailable or cooling down. Configure RapidRouter, Gemini, or DeepL API key in Vault.';
+            }
+          } else {
+            for (const { key, enVal } of remaining) {
+              try {
+                const { translated } = await this.translateSingle(enVal, code, 'auto_chain');
+                if (defaults[key]?.trim() === translated.trim()) continue;
+                await this.prisma.translationEntry.upsert({
+                  where: { packId_key: { packId: pack.id, key } },
+                  create: { packId: pack.id, key, value: translated },
+                  update: { value: translated },
+                });
+                job.translatedTotal++;
+              } catch (err) {
+                job.failedTotal++;
+                if (!job.error) {
+                  job.error = err instanceof Error ? err.message : 'Translation failed.';
+                }
+              }
+            }
           }
         }
       }
