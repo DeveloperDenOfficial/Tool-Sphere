@@ -48,11 +48,15 @@ export interface PublicBrandingConfig {
   readonly tagline: string;
   readonly logoMarkText: string;
   readonly logoUrl: string;
+  readonly logoLightUrl?: string;
+  readonly logoDarkUrl?: string;
   readonly faviconUrl: string;
   readonly accentHex: string;
   readonly footerNote: string;
   readonly showPricingLink: boolean;
   readonly showDashboardLink: boolean;
+  readonly headerLogoHeightPx?: number;
+  readonly hideBrandTextWhenLogoActive?: boolean;
 }
 
 export const DEFAULT_PUBLIC_BRANDING: PublicBrandingConfig = {

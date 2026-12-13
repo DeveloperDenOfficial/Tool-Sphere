@@ -160,22 +160,46 @@ export function SiteShell({
         <header className="sticky top-0 z-40 border-b border-hairline bg-surface/95 backdrop-blur-sm">
           <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 md:h-16 md:px-6">
             <Link href="/" className="flex shrink-0 items-center gap-2.5 whitespace-nowrap font-display text-lg font-bold tracking-tight">
-              {branding.logoUrl ? (
-                <img
-                  src={branding.logoUrl}
-                  alt={branding.brandName}
-                  className="h-8 w-8 shrink-0 rounded-lg object-contain"
-                />
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg font-mono text-xs font-bold text-white"
-                  style={{ backgroundColor: branding.accentHex || '#0071e7' }}
-                >
-                  {branding.logoMarkText || 'TS'}
-                </span>
-              )}
-              <span className="whitespace-nowrap">{branding.brandName}</span>
+              {(() => {
+                const lightSrc = branding.logoLightUrl || branding.logoUrl || '';
+                const darkSrc = branding.logoDarkUrl || branding.logoUrl || lightSrc;
+                const hasLogo = Boolean(lightSrc || darkSrc);
+                const heightPx = Math.min(64, Math.max(20, branding.headerLogoHeightPx ?? 32));
+                const showText = !(hasLogo && branding.hideBrandTextWhenLogoActive);
+                return (
+                  <>
+                    {hasLogo ? (
+                      <>
+                        {lightSrc ? (
+                          <img
+                            src={lightSrc}
+                            alt={branding.brandName}
+                            style={{ height: `${heightPx}px` }}
+                            className="w-auto max-w-[180px] shrink-0 object-contain dark:hidden"
+                          />
+                        ) : null}
+                        {darkSrc ? (
+                          <img
+                            src={darkSrc}
+                            alt={branding.brandName}
+                            style={{ height: `${heightPx}px` }}
+                            className="hidden w-auto max-w-[180px] shrink-0 object-contain dark:block"
+                          />
+                        ) : null}
+                      </>
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="grid h-8 w-8 shrink-0 place-items-center rounded-lg font-mono text-xs font-bold text-white"
+                        style={{ backgroundColor: branding.accentHex || '#0071e7' }}
+                      >
+                        {branding.logoMarkText || 'TS'}
+                      </span>
+                    )}
+                    {showText ? <span className="whitespace-nowrap">{branding.brandName}</span> : null}
+                  </>
+                );
+              })()}
             </Link>
 
             <nav className="hidden items-center gap-5 text-sm font-medium text-ink-muted lg:flex">

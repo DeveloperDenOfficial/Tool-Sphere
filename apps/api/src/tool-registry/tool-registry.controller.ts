@@ -22,10 +22,11 @@ export class ToolRegistryController {
   @Get('runtime')
   async runtime() {
     const now = new Date();
-    const [variables, seo, branding, languages, announcements, redirects] = await Promise.all([
+    const [variables, seo, legacyBranding, siteBranding, languages, announcements, redirects] = await Promise.all([
       this.settings.getVariables(),
       this.settings.getSeoConfig(),
       this.settings.getBrandingConfig(),
+      this.prisma.cmsSiteBranding?.findUnique?.({ where: { id: 1 } }).catch(() => null) ?? Promise.resolve(null),
       this.settings.getLanguagesConfig(),
       this.prisma.announcement.findMany({
         where: {
@@ -49,6 +50,29 @@ export class ToolRegistryController {
         select: { fromPath: true, toPath: true, statusCode: true },
       }),
     ]);
+
+    const sections =
+      siteBranding?.homepageSectionsJson && typeof siteBranding.homepageSectionsJson === 'object'
+        ? (siteBranding.homepageSectionsJson as Record<string, unknown>)
+        : {};
+    const branding = siteBranding
+      ? {
+          ...legacyBranding,
+          brandName: siteBranding.siteName || legacyBranding.brandName,
+          tagline: siteBranding.siteTagline || legacyBranding.tagline,
+          logoUrl: siteBranding.logoLightUrl || siteBranding.logoDarkUrl || legacyBranding.logoUrl || '',
+          logoLightUrl: siteBranding.logoLightUrl || '',
+          logoDarkUrl: siteBranding.logoDarkUrl || '',
+          faviconUrl: siteBranding.faviconUrl || legacyBranding.faviconUrl || '',
+          accentHex: siteBranding.primaryColorHex || legacyBranding.accentHex,
+          headerLogoHeightPx:
+            typeof sections.headerLogoHeightPx === 'number' && sections.headerLogoHeightPx >= 16 && sections.headerLogoHeightPx <= 80
+              ? sections.headerLogoHeightPx
+              : 32,
+          hideBrandTextWhenLogoActive: Boolean(sections.hideBrandTextWhenLogoActive),
+        }
+      : legacyBranding;
+
     return { variables, seo, branding, languages, announcements, redirects };
   }
 
