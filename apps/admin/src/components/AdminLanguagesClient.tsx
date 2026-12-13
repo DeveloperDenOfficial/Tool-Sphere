@@ -277,9 +277,17 @@ export function AdminLanguagesClient() {
       });
       const job = await pollSyncJob(started.jobId, 'Sync all');
       if (job) {
-        setSuccessMsg(
-          `Synced ${activeCodes.length} language(s): ${job.translatedTotal} translated${job.failedTotal > 0 ? `, ${job.failedTotal} temporarily unavailable` : ''}.`,
-        );
+        const errDetail = job.error ? ` Reason: ${job.error}` : '';
+        if (job.translatedTotal === 0 && job.failedTotal > 0) {
+          setSuccessMsg(null);
+          setErrorMsg(
+            `Sync finished with 0 translated and ${job.failedTotal} failed.${errDetail}`,
+          );
+        } else {
+          setSuccessMsg(
+            `Synced ${activeCodes.length} language(s): ${job.translatedTotal} translated${job.failedTotal > 0 ? `, ${job.failedTotal} failed.${errDetail}` : '.'}`,
+          );
+        }
       }
       await loadLanguages();
     } catch (err) {
@@ -413,9 +421,17 @@ export function AdminLanguagesClient() {
       });
       const job = await pollSyncJob(started.jobId, 'Auto-translation');
       if (job) {
-        setSuccessMsg(
-          `${name} (${code.toUpperCase()}) is live: ${job.translatedTotal} keys translated${job.failedTotal > 0 ? ` (${job.failedTotal} temporarily busy)` : ''}.`,
-        );
+        const errDetail = job.error ? ` Reason: ${job.error}` : '';
+        if (job.translatedTotal === 0 && job.failedTotal > 0) {
+          setSuccessMsg(null);
+          setErrorMsg(
+            `${name} (${code.toUpperCase()}) added, but 0 keys translated (${job.failedTotal} failed).${errDetail}`,
+          );
+        } else {
+          setSuccessMsg(
+            `${name} (${code.toUpperCase()}) is live: ${job.translatedTotal} keys translated${job.failedTotal > 0 ? ` (${job.failedTotal} failed.${errDetail})` : ''}.`,
+          );
+        }
       }
       setSelectedPreset('');
       setCode('');

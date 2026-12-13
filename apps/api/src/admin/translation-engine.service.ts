@@ -458,11 +458,18 @@ export class TranslationEngineService {
   }
 
   private stripJsonFences(raw: string): string {
-    return raw
+    const unfenced = raw
       .trim()
       .replace(/^```(?:json)?\s*/i, '')
       .replace(/\s*```$/i, '')
       .trim();
+    if (unfenced.startsWith('{') && unfenced.endsWith('}')) return unfenced;
+    const firstBrace = unfenced.indexOf('{');
+    const lastBrace = unfenced.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return unfenced.slice(firstBrace, lastBrace + 1);
+    }
+    return unfenced;
   }
 
   private async translateBatchViaRapidRouter(
@@ -476,7 +483,7 @@ export class TranslationEngineService {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(45000),
       body: JSON.stringify({
         model: 'google/gemma-4-31b-it:free',
         temperature: 0.1,
@@ -495,7 +502,9 @@ export class TranslationEngineService {
     });
     if (!res.ok) {
       if (res.status === 429 || res.status === 404) this.setCooldown('rapidrouter', res.status);
-      throw new Error(`RapidRouter HTTP ${res.status}`);
+      const errBody = await res.text().catch(() => '');
+      const snippet = errBody.replace(/\s+/g, ' ').trim().slice(0, 140);
+      throw new Error(`RapidRouter HTTP ${res.status}${snippet ? `: ${snippet}` : ''}`);
     }
     const data = (await res.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
