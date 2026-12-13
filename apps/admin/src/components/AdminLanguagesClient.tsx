@@ -722,7 +722,7 @@ export function AdminLanguagesClient() {
                   </div>
                   <div className="text-[10px] text-[var(--text-secondary)]">
                     {p.id === 'free_auto'
-                      ? '1st Priority · No Key Needed'
+                      ? 'Best-effort free endpoints (may be rate-limited on cloud IPs)'
                       : p.hasKey
                         ? `Key Saved (${p.vaultKeyName})`
                         : `No Key (${p.vaultKeyName})`}

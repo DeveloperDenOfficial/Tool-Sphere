@@ -791,7 +791,10 @@ export class TranslationEngineService {
         ok: false,
         provider,
         latencyMs: Date.now() - start,
-        error: err instanceof Error ? err.message : 'Translation provider test failed.',
+        error:
+          err instanceof Error
+            ? `${err.message} (Built-in packs en/hi/ar/es/zh/fr work offline with 0 API calls; add GEMINI_API_KEY or DEEPL_API_KEY for reliable new-language sync.)`
+            : 'Translation provider test failed.',
       };
     }
   }
