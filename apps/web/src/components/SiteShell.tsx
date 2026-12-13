@@ -219,8 +219,13 @@ export function SiteShell({
         }),
       }).catch(() => undefined);
     };
+    const syncAuthHint = () => setIsSignedIn(document.cookie.includes('ts_wb_hint='));
+    window.addEventListener('ts-auth-changed', syncAuthHint);
     window.addEventListener('error', onWinError);
-    return () => window.removeEventListener('error', onWinError);
+    return () => {
+      window.removeEventListener('ts-auth-changed', syncAuthHint);
+      window.removeEventListener('error', onWinError);
+    };
   }, [applyLocaleDictionary, langOptions, languages.defaultLocale]);
 
   const i18nValue = React.useMemo<I18nContextValue>(

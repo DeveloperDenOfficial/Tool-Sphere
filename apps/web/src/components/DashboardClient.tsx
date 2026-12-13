@@ -155,6 +155,7 @@ export function DashboardClient() {
     setSavedItems([]);
     setWorkspaces([]);
     setApiKeys([]);
+    window.dispatchEvent(new Event('ts-auth-changed'));
   }
 
   return (
@@ -197,10 +198,12 @@ export function DashboardClient() {
             </Link>
           }
         >
-          Sign in to sync saved items, execution history, team workspaces, and API keys.
+          Sign in to sync saved items, execution history, team workspaces, API keys, and support tickets.
         </Notice>
       ) : null}
 
+      {user ? (
+      <>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="overflow-x-auto rounded-lg border border-hairline bg-surface">
           <div className="flex items-center justify-between border-b border-hairline px-4 py-2.5">
@@ -523,6 +526,7 @@ export function DashboardClient() {
                 credentials: 'include',
               });
               if (res.ok) {
+                window.dispatchEvent(new Event('ts-auth-changed'));
                 window.location.href = '/';
               }
             }}
@@ -531,6 +535,8 @@ export function DashboardClient() {
           </Button>
         </div>
       </div>
+      </>
+      ) : null}
     </div>
   );
 }

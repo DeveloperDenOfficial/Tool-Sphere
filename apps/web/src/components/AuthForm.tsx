@@ -68,6 +68,7 @@ export function AuthForm({ initialDisplayName }: { readonly initialDisplayName: 
         throw new Error(errBody.requestId ? `${base} (ref: ${errBody.requestId.slice(0, 8)})` : base);
       }
 
+      window.dispatchEvent(new Event('ts-auth-changed'));
       router.push('/dashboard');
       router.refresh();
     } catch (err) {

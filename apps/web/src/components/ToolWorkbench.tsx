@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import {
   assertImageWithinLimits,
   base64Tool,
@@ -596,7 +597,7 @@ function StandardToolWorkbench({ tool, maxUploadMb, planTier }: ToolWorkbenchPro
           const errBody = (await res.json().catch(() => ({}))) as { message?: string };
           throw new Error(
             res.status === 401
-              ? 'Sign in at /auth to run credit-metered AI tools.'
+              ? 'Please sign in to run credit-metered AI tools.'
               : (errBody.message ?? `AI execution failed (${res.status})`),
           );
         }
@@ -939,9 +940,17 @@ function StandardToolWorkbench({ tool, maxUploadMb, planTier }: ToolWorkbenchPro
           title="Error"
           action={
             <div className="flex items-center gap-2">
-              <Button size="sm" variant="primary" onClick={handleRun}>
-                Try Again
-              </Button>
+              {errorMsg.toLowerCase().includes('sign in') ? (
+                <Link href="/auth">
+                  <Button size="sm" variant="primary">
+                    Sign In
+                  </Button>
+                </Link>
+              ) : (
+                <Button size="sm" variant="primary" onClick={handleRun}>
+                  Try Again
+                </Button>
+              )}
               <Button size="sm" onClick={() => setStatus('idle')}>
                 Dismiss
               </Button>

@@ -49,15 +49,34 @@ const BootstrapAdminSchema = z.object({
   bootstrapSecret: z.string().min(16).max(256),
 });
 
+function resolveCookieDomain(req?: Request): string | undefined {
+  const isProd = process.env.NODE_ENV === 'production';
+  const configuredDomain = process.env.SESSION_COOKIE_DOMAIN?.trim();
+  if (!isProd || !configuredDomain) return undefined;
+  const cleanDom = configuredDomain.replace(/^\./, '').toLowerCase();
+  const originHeader = req?.headers?.origin ?? req?.headers?.referer;
+  if (originHeader) {
+    try {
+      const host = new URL(originHeader).hostname.toLowerCase();
+      if (host !== cleanDom && !host.endsWith(`.${cleanDom}`)) {
+        return undefined;
+      }
+    } catch {
+      // ignore malformed origin header
+    }
+  }
+  return configuredDomain;
+}
+
 function setWebAuthCookies(
   res: Response,
   rawToken: string,
   expiresAt: Date,
   displayName: string,
+  req?: Request,
 ): void {
   const isProd = process.env.NODE_ENV === 'production';
-  const configuredDomain = process.env.SESSION_COOKIE_DOMAIN?.trim();
-  const domain = isProd && configuredDomain ? configuredDomain : undefined;
+  const domain = resolveCookieDomain(req);
 
   res.cookie(WEB_SESSION_COOKIE, rawToken, {
     httpOnly: true,
@@ -76,6 +95,19 @@ function setWebAuthCookies(
     maxAge: 1000 * 60 * 60 * 24 * 30,
     ...(domain ? { domain } : {}),
   });
+}
+
+function clearWebAuthCookies(res: Response, req?: Request): void {
+  const isProd = process.env.NODE_ENV === 'production';
+  const domain = resolveCookieDomain(req);
+  const opts = {
+    path: '/',
+    secure: isProd,
+    sameSite: 'lax' as const,
+    ...(domain ? { domain } : {}),
+  };
+  res.clearCookie(WEB_SESSION_COOKIE, opts);
+  res.clearCookie(WB_HINT_COOKIE, opts);
 }
 
 @Controller('auth')
@@ -117,7 +149,7 @@ export class IdentityController {
       ...(req.headers['user-agent'] ? { userAgent: req.headers['user-agent'] } : {}),
     });
 
-    setWebAuthCookies(res, result.rawToken, result.expiresAt, result.user.displayName);
+    setWebAuthCookies(res, result.rawToken, result.expiresAt, result.user.displayName, req);
     return {
       user: result.user,
       mfaSetupRequired: process.env.ADMIN_BYPASS_MFA !== 'true',
@@ -137,7 +169,7 @@ export class IdentityController {
       ...(req.headers['user-agent'] ? { userAgent: req.headers['user-agent'] } : {}),
     });
 
-    setWebAuthCookies(res, result.rawToken, result.expiresAt, result.user.displayName);
+    setWebAuthCookies(res, result.rawToken, result.expiresAt, result.user.displayName, req);
     return {
       user: result.user,
       mfaSetupRequired: process.env.ADMIN_BYPASS_MFA !== 'true',
@@ -219,7 +251,7 @@ export class IdentityController {
     if (req.principal) {
       await this.identity.logoutSession(req.principal.sessionId);
     }
-    res.clearCookie(WEB_SESSION_COOKIE, { path: '/' });
+    clearWebAuthCookies(res, req);
     return { ok: true };
   }
 
@@ -233,7 +265,7 @@ export class IdentityController {
     if (req.principal) {
       await this.identity.logoutEverywhere(req.principal.userId);
     }
-    res.clearCookie(WEB_SESSION_COOKIE, { path: '/' });
+    clearWebAuthCookies(res, req);
     return { ok: true };
   }
 
@@ -262,8 +294,7 @@ export class IdentityController {
   @HttpCode(HttpStatus.OK)
   async deleteAccount(@Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response) {
     await this.identity.deleteAccount(req.principal!.userId);
-    res.clearCookie(WEB_SESSION_COOKIE, { path: '/' });
-    res.clearCookie(WB_HINT_COOKIE, { path: '/' });
+    clearWebAuthCookies(res, req);
     return { deleted: true };
   }
 
