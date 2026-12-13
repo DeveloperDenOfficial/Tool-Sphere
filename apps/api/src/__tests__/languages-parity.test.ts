@@ -120,7 +120,7 @@ describe('Languages & Translations GCS 1:1 parity', () => {
     expect(res.code).toBe('es');
     expect(res.messages['hero.headline']).toBe('Titular Personalizado');
     expect(res.messages['nav.allTools']).toBe(STARTER_PACKS.es!['nav.allTools']);
-    expect(res.messages['tool.related']).toBe(MASTER_EN_TEMPLATE['tool.related']);
+    expect(res.messages['tool.related']).toBe(STARTER_PACKS.es!['tool.related']);
   });
 
   it('persists and retrieves unsupported visitor locale demand in SystemVariable', async () => {
