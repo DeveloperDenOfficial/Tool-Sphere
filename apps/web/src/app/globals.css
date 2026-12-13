@@ -30,21 +30,106 @@ html.dark .ts-logo-dark,
   }
 }
 
-/* Script-safe line-height overrides so Indic, Arabic, and Thai ascenders/descenders never clip */
-html[lang='hi'],
-html[lang='bn'],
-html[lang='mr'],
-html[lang='ta'],
-html[lang='te'],
-html[lang='gu'],
-html[lang='pa'],
-html[lang='kn'],
-html[lang='ml'],
-html[lang='ar'],
-html[lang='ur'],
-html[lang='fa'],
-html[lang='th'] {
-  line-height: 1.55;
+/* Script-safe typography & spacing for ALL non-English and future added languages */
+html:not([lang='en']):not([lang^='en-']) {
+  line-height: 1.6;
+}
+html:not([lang='en']):not([lang^='en-']) :is(h1, h2, h3, h4) {
+  line-height: 1.32 !important;
+  letter-spacing: 0 !important;
+}
+html:not([lang='en']):not([lang^='en-']) :is(p, li, a, button, label) {
+  letter-spacing: 0;
+}
+
+/* Indic, Arabic, Urdu, Persian, Hebrew & Southeast Asian scripts need extra ascender/descender room */
+html:is(
+  [lang='hi'], [lang^='hi-'],
+  [lang='pa'], [lang^='pa-'],
+  [lang='bn'], [lang^='bn-'],
+  [lang='mr'], [lang^='mr-'],
+  [lang='ta'], [lang^='ta-'],
+  [lang='te'], [lang^='te-'],
+  [lang='gu'], [lang^='gu-'],
+  [lang='kn'], [lang^='kn-'],
+  [lang='ml'], [lang^='ml-'],
+  [lang='or'], [lang^='or-'],
+  [lang='as'], [lang^='as-'],
+  [lang='ne'], [lang^='ne-'],
+  [lang='si'], [lang^='si-'],
+  [lang='ar'], [lang^='ar-'],
+  [lang='ur'], [lang^='ur-'],
+  [lang='fa'], [lang^='fa-'],
+  [lang='ps'], [lang^='ps-'],
+  [lang='he'], [lang^='he-'],
+  [lang='th'], [lang^='th-'],
+  [lang='lo'], [lang^='lo-'],
+  [lang='km'], [lang^='km-'],
+  [lang='my'], [lang^='my-']
+) {
+  line-height: 1.65;
+}
+html:is(
+  [lang='hi'], [lang^='hi-'],
+  [lang='pa'], [lang^='pa-'],
+  [lang='bn'], [lang^='bn-'],
+  [lang='mr'], [lang^='mr-'],
+  [lang='ta'], [lang^='ta-'],
+  [lang='te'], [lang^='te-'],
+  [lang='gu'], [lang^='gu-'],
+  [lang='kn'], [lang^='kn-'],
+  [lang='ml'], [lang^='ml-'],
+  [lang='or'], [lang^='or-'],
+  [lang='as'], [lang^='as-'],
+  [lang='ne'], [lang^='ne-'],
+  [lang='si'], [lang^='si-'],
+  [lang='ar'], [lang^='ar-'],
+  [lang='ur'], [lang^='ur-'],
+  [lang='fa'], [lang^='fa-'],
+  [lang='ps'], [lang^='ps-'],
+  [lang='he'], [lang^='he-'],
+  [lang='th'], [lang^='th-'],
+  [lang='lo'], [lang^='lo-'],
+  [lang='km'], [lang^='km-'],
+  [lang='my'], [lang^='my-']
+) :is(h1, h2, h3, h4) {
+  line-height: 1.4 !important;
+  letter-spacing: 0 !important;
+}
+html:is(
+  [lang='hi'], [lang^='hi-'],
+  [lang='pa'], [lang^='pa-'],
+  [lang='bn'], [lang^='bn-'],
+  [lang='mr'], [lang^='mr-'],
+  [lang='ta'], [lang^='ta-'],
+  [lang='te'], [lang^='te-'],
+  [lang='gu'], [lang^='gu-'],
+  [lang='kn'], [lang^='kn-'],
+  [lang='ml'], [lang^='ml-'],
+  [lang='or'], [lang^='or-'],
+  [lang='as'], [lang^='as-'],
+  [lang='ne'], [lang^='ne-'],
+  [lang='si'], [lang^='si-'],
+  [lang='ar'], [lang^='ar-'],
+  [lang='ur'], [lang^='ur-'],
+  [lang='fa'], [lang^='fa-'],
+  [lang='ps'], [lang^='ps-'],
+  [lang='he'], [lang^='he-'],
+  [lang='th'], [lang^='th-'],
+  [lang='lo'], [lang^='lo-'],
+  [lang='km'], [lang^='km-'],
+  [lang='my'], [lang^='my-']
+) p {
+  line-height: 1.65 !important;
+}
+
+/* CJK scripts: crisp vertical clearance without tight tracking */
+html:is([lang='zh'], [lang^='zh-'], [lang='ja'], [lang^='ja-'], [lang='ko'], [lang^='ko-']) :is(h1, h2, h3, h4) {
+  line-height: 1.36 !important;
+  letter-spacing: 0 !important;
+}
+html:is([lang='zh'], [lang^='zh-'], [lang='ja'], [lang^='ja-'], [lang='ko'], [lang^='ko-']) p {
+  line-height: 1.65 !important;
 }
 
 :root {

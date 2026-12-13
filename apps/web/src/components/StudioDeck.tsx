@@ -188,6 +188,20 @@ export function StudioDeck({
   const activeCategory = deckItems[activeIndex] ?? deckItems[0]!;
   const displayHeadline = locale === 'en' ? heroConfig.headline : t('hero.headline', heroConfig.headline);
   const displaySubheading = locale === 'en' ? heroConfig.subheading : t('hero.subheading', heroConfig.subheading);
+  const translateCategoryName = (slug: string, fallback: string) => {
+    const keyMap: Record<string, string> = {
+      'developer-programming': 'category.developer',
+      'pdf-document': 'category.pdf',
+      'image-photography': 'category.image',
+      'writing-text-publishing': 'category.writing',
+      'math-science-engineering': 'category.math',
+      'seo-search': 'category.seo',
+      'personal-productivity': 'category.productivity',
+      'ai-writing-assistants': 'category.ai',
+    };
+    const key = keyMap[slug];
+    return key ? t(key, fallback) : fallback;
+  };
   const activePalette = getPalette(activeCategory.slug, activeIndex);
   const alignLeft = heroConfig.textAlign === 'left' || heroConfig.layout === 'left';
   const spreadPx = viewportWidth < 900 ? 108 : viewportWidth < 1024 ? 152 : 204;
@@ -237,8 +251,8 @@ export function StudioDeck({
         className="pointer-events-none absolute left-1/2 top-36 h-56 w-[min(540px,90vw)] -translate-x-1/2 rounded-full opacity-[0.22] blur-[80px] transition-colors duration-700"
       />
 
-      <div className={`relative ${alignLeft ? 'mx-auto max-w-5xl text-left' : 'mx-auto max-w-2xl text-center'} space-y-2.5`}>
-        <h1 className="font-display text-3xl font-extrabold leading-[1.06] tracking-tight text-ink-primary sm:text-4xl lg:text-[44px]">
+      <div className={`relative ${alignLeft ? 'mx-auto max-w-5xl text-left' : 'mx-auto max-w-3xl text-center'} space-y-4`}>
+        <h1 className="font-display text-balance text-3xl font-extrabold leading-[1.08] tracking-tight text-ink-primary sm:text-4xl lg:text-[44px]">
           {displayHeadline}
         </h1>
         <p className={`${alignLeft ? 'max-w-2xl' : 'mx-auto max-w-xl'} text-xs leading-relaxed text-ink-muted sm:text-sm`}>
@@ -253,7 +267,7 @@ export function StudioDeck({
           onScroll={handleMobileScroll}
           onTouchStart={() => setTouchPaused(true)}
           onTouchEnd={() => setTouchPaused(false)}
-          className="no-scrollbar relative mt-6 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-3 pt-2 md:hidden"
+          className="no-scrollbar relative mt-7 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-3 pt-2 sm:mt-8 md:hidden"
           aria-label="Swipe through categories"
         >
           {deckItems.map((cat, index) => {
@@ -308,7 +322,7 @@ export function StudioDeck({
 
                 <div className="relative border-t border-white/25 bg-slate-950/40 p-3.5 backdrop-blur-md">
                   <h2 className="font-display text-[16px] font-extrabold leading-tight tracking-tight">
-                    {cat.name}
+                    {translateCategoryName(cat.slug, cat.name)}
                   </h2>
                   <p className="mt-0.5 line-clamp-1 text-[11px] text-white/85">{cat.description}</p>
                   {isActive ? (
@@ -329,7 +343,7 @@ export function StudioDeck({
       {/* TABLET & DESKTOP (>= md): Rich Gradient 5-Card 3D Embossed Fan */}
       {heroConfig.showCategoryCards ? (
         <div
-          className="relative mx-auto mt-6 hidden h-[344px] w-full max-w-[1140px] items-center justify-center overflow-hidden rounded-3xl md:flex"
+          className="relative mx-auto mt-7 hidden h-[344px] w-full max-w-[1140px] items-center justify-center overflow-hidden rounded-3xl sm:mt-8 md:flex"
           style={{ perspective: '1200px' }}
         >
           <div
@@ -421,7 +435,7 @@ export function StudioDeck({
 
                   <div className="relative border-t border-white/25 bg-slate-950/40 p-4 backdrop-blur-md">
                     <h2 className="font-display text-[16.5px] font-extrabold leading-tight tracking-tight">
-                      {cat.name}
+                      {translateCategoryName(cat.slug, cat.name)}
                     </h2>
                     <p className="mt-0.5 line-clamp-1 text-[11.5px] text-white/85">
                       {cat.description}
@@ -496,7 +510,7 @@ export function StudioDeck({
                       opacity: isActive ? 1 : 0.7,
                     }}
                   />
-                  <span>{getShortLabel(cat.name)}</span>
+                  <span>{getShortLabel(translateCategoryName(cat.slug, cat.name))}</span>
                   <span className="font-mono text-[10px] opacity-65">{toolCount}</span>
                 </button>
               );

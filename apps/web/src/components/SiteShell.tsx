@@ -131,11 +131,7 @@ export function SiteShell({
 
   const handleSelectLocale = React.useCallback(
     (next: string) => {
-      try {
-        window.localStorage.setItem('ts-locale', next);
-      } catch {
-        // Ignore
-      }
+      // Apply for the current session only; refreshing the page resets to browser/system default.
       applyLocaleDictionary(next);
     },
     [applyLocaleDictionary],
@@ -152,28 +148,25 @@ export function SiteShell({
     try {
       setIsSignedIn(document.cookie.includes('ts_wb_hint='));
       const enabledSet = new Set(langOptions.map((o) => o.code));
-      const saved = window.localStorage.getItem('ts-locale')?.toLowerCase();
+      // Clear any previously persisted manual selection so refresh always uses browser/system default.
+      window.localStorage.removeItem('ts-locale');
 
       let chosen = '';
-      if (saved && enabledSet.has(saved)) {
-        chosen = saved;
-      } else {
-        // Auto-detect browser default language against enabled packs
-        const browserPrefs =
-          Array.isArray(navigator.languages) && navigator.languages.length > 0
-            ? navigator.languages
-            : [navigator.language || ''];
-        for (const rawPref of browserPrefs) {
-          const pref = (rawPref || '').toLowerCase();
-          const base = pref.split('-')[0] ?? '';
-          if (pref && enabledSet.has(pref)) {
-            chosen = pref;
-            break;
-          }
-          if (base && enabledSet.has(base)) {
-            chosen = base;
-            break;
-          }
+      // Auto-detect browser/system default language against enabled packs
+      const browserPrefs =
+        Array.isArray(navigator.languages) && navigator.languages.length > 0
+          ? navigator.languages
+          : [navigator.language || ''];
+      for (const rawPref of browserPrefs) {
+        const pref = (rawPref || '').toLowerCase();
+        const base = pref.split('-')[0] ?? '';
+        if (pref && enabledSet.has(pref)) {
+          chosen = pref;
+          break;
+        }
+        if (base && enabledSet.has(base)) {
+          chosen = base;
+          break;
         }
       }
       if (!chosen) {
