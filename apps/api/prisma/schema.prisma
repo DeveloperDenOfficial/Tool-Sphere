@@ -878,6 +878,34 @@ model EmailDeliveryLog {
   @@map("email_delivery_logs")
 }
 
+model LanguagePack {
+  id         String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code       String             @unique @db.VarChar(16)
+  name       String             @db.VarChar(80)
+  nativeName String             @map("native_name") @db.VarChar(80)
+  isDefault  Boolean            @default(false) @map("is_default")
+  isEnabled  Boolean            @default(true) @map("is_enabled")
+  direction  String             @default("ltr") @db.VarChar(8)
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime           @updatedAt @map("updated_at") @db.Timestamptz()
+  entries    TranslationEntry[]
+
+  @@map("language_packs")
+}
+
+model TranslationEntry {
+  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  packId    String       @map("pack_id") @db.Uuid
+  key       String       @db.VarChar(160)
+  value     String       @db.Text
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
+  pack      LanguagePack @relation(fields: [packId], references: [id], onDelete: Cascade)
+
+  @@unique([packId, key])
+  @@index([packId])
+  @@map("translation_entries")
+}
+
 model AiKnowledgeItem {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   toolSlug   String?  @map("tool_slug")

@@ -1,141 +1,326 @@
 'use client';
 
-import { Button, Notice } from '@toolsphere/ui';
-import Link from 'next/link';
+import { ADMIN_MAX_PAGE_SIZE, PaginationBar } from '@toolsphere/ui';
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/adminApi';
 import { pushAdminToast } from './AdminToastHost';
 
-const ALL_LOCALES = [
-  { code: 'en', label: 'English' },
-  { code: 'es', label: 'Español (Spanish)' },
-  { code: 'fr', label: 'Français (French)' },
-  { code: 'de', label: 'Deutsch (German)' },
-  { code: 'hi', label: 'हिन्दी (Hindi)' },
-] as const;
+interface LanguagePackRow {
+  id: string;
+  code: string;
+  name: string;
+  nativeName: string;
+  isDefault: boolean;
+  isEnabled: boolean;
+  direction: 'ltr' | 'rtl';
+  entryCount: number;
+}
 
-type LocaleCode = (typeof ALL_LOCALES)[number]['code'];
-
-interface LanguagesConfig {
-  defaultLocale: LocaleCode;
-  enabledLocales: LocaleCode[];
-  allowUserSwitch: boolean;
+interface TranslationEntryRow {
+  id: string;
+  key: string;
+  value: string;
+  updatedAt: string;
 }
 
 export function AdminLanguagesClient() {
-  const [cfg, setCfg] = useState<LanguagesConfig>({
-    defaultLocale: 'en',
-    enabledLocales: ['en', 'es', 'fr', 'de', 'hi'],
-    allowUserSwitch: true,
-  });
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [unauth, setUnauth] = useState(false);
+  const [packs, setPacks] = useState<LanguagePackRow[]>([]);
+  const [selectedCode, setSelectedCode] = useState<string>('');
+  const [entries, setEntries] = useState<TranslationEntryRow[]>([]);
+  const [entrySearch, setEntrySearch] = useState('');
+  const [entryPage, setEntryPage] = useState(1);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [nativeName, setNativeName] = useState('');
+  const [direction, setDirection] = useState<'ltr' | 'rtl'>('ltr');
+  const [isDefault, setIsDefault] = useState(false);
+
+  const [entryKey, setEntryKey] = useState('');
+  const [entryVal, setEntryVal] = useState('');
+
+  const loadPacks = useCallback(async () => {
     try {
-      const res = await adminFetch<LanguagesConfig>('/admin/settings/languages');
-      setCfg(res);
-    } catch (err) {
-      if ((err as { status?: number }).status === 401 || (err as { status?: number }).status === 403) {
-        setUnauth(true);
-      } else {
-        pushAdminToast('error', err instanceof Error ? err.message : 'Failed to load language settings.');
-      }
-    } finally {
-      setLoading(false);
+      const res = await adminFetch<{ languages: LanguagePackRow[] }>('/admin/i18n-packs');
+      const list = res.languages ?? [];
+      setPacks(list);
+      if (!selectedCode && list[0]) setSelectedCode(list[0].code);
+    } catch (e) {
+      pushAdminToast('error', e instanceof Error ? e.message : 'Failed to load language packs');
+    }
+  }, [selectedCode]);
+
+  const loadEntries = useCallback(async (locale: string) => {
+    if (!locale) {
+      setEntries([]);
+      return;
+    }
+    try {
+      const res = await adminFetch<{ entries: TranslationEntryRow[] }>(
+        `/admin/i18n-packs/${encodeURIComponent(locale)}/entries`,
+      );
+      setEntries(res.entries ?? []);
+      setEntryPage(1);
+    } catch {
+      setEntries([]);
     }
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void loadPacks();
+  }, [loadPacks]);
 
-  function toggleLocale(code: LocaleCode) {
-    setCfg((prev) => {
-      const exists = prev.enabledLocales.includes(code);
-      if (exists && prev.enabledLocales.length === 1) return prev;
-      const next = exists ? prev.enabledLocales.filter((c) => c !== code) : [...prev.enabledLocales, code];
-      const nextDefault = next.includes(prev.defaultLocale) ? prev.defaultLocale : next[0]!;
-      return { ...prev, enabledLocales: next, defaultLocale: nextDefault };
-    });
-  }
+  useEffect(() => {
+    void loadEntries(selectedCode);
+  }, [selectedCode, loadEntries]);
 
-  async function save(e: React.FormEvent) {
+  const handleSavePack = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     try {
-      const saved = await adminFetch<LanguagesConfig>('/admin/settings/languages', {
+      const clean = code.trim().toLowerCase();
+      await adminFetch(`/admin/i18n-packs/${encodeURIComponent(clean)}`, {
         method: 'PUT',
-        body: JSON.stringify(cfg),
+        body: JSON.stringify({ name, nativeName, direction, isDefault, isEnabled: true }),
       });
-      setCfg(saved);
-      pushAdminToast('success', 'Language settings saved to live runtime.');
+      setCode('');
+      setName('');
+      setNativeName('');
+      setIsDefault(false);
+      pushAdminToast('success', `Saved language pack "${clean}"`);
+      setSelectedCode(clean);
+      await loadPacks();
     } catch (err) {
-      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to save languages.');
-    } finally {
-      setSaving(false);
+      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to save language pack');
     }
-  }
+  };
 
-  if (unauth) {
-    return (
-      <Notice tone="info" title="Sign in required" action={<Link href="/login"><Button size="sm" variant="primary">Sign In</Button></Link>}>
-        Sign in with an authorized admin account to manage platform languages.
-      </Notice>
-    );
-  }
+  const handleToggle = async (pack: LanguagePackRow) => {
+    try {
+      await adminFetch(`/admin/i18n-packs/${encodeURIComponent(pack.code)}/toggle`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isEnabled: !pack.isEnabled }),
+      });
+      pushAdminToast('success', `${pack.code} ${pack.isEnabled ? 'disabled' : 'enabled'}`);
+      await loadPacks();
+    } catch (err) {
+      pushAdminToast('error', err instanceof Error ? err.message : 'Toggle failed');
+    }
+  };
 
-  if (loading) return <div className="h-56 animate-pulse rounded-2xl border border-hairline bg-surface" />;
+  const handleDeletePack = async (pack: LanguagePackRow) => {
+    try {
+      await adminFetch(`/admin/i18n-packs/${encodeURIComponent(pack.code)}`, { method: 'DELETE' });
+      pushAdminToast('success', `Deleted ${pack.code}`);
+      if (selectedCode === pack.code) setSelectedCode('');
+      await loadPacks();
+    } catch (err) {
+      pushAdminToast('error', err instanceof Error ? err.message : 'Delete failed');
+    }
+  };
+
+  const handleSaveEntry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCode) return;
+    try {
+      await adminFetch(`/admin/i18n-packs/${encodeURIComponent(selectedCode)}/entries`, {
+        method: 'PUT',
+        body: JSON.stringify({ key: entryKey, value: entryVal }),
+      });
+      setEntryKey('');
+      setEntryVal('');
+      pushAdminToast('success', 'Translation entry saved');
+      await Promise.all([loadEntries(selectedCode), loadPacks()]);
+    } catch (err) {
+      pushAdminToast('error', err instanceof Error ? err.message : 'Failed to save entry');
+    }
+  };
+
+  const filteredEntries = entries.filter(
+    (e) =>
+      !entrySearch.trim() ||
+      e.key.toLowerCase().includes(entrySearch.trim().toLowerCase()) ||
+      e.value.toLowerCase().includes(entrySearch.trim().toLowerCase()),
+  );
+  const entrySlice = filteredEntries.slice(
+    (entryPage - 1) * ADMIN_MAX_PAGE_SIZE,
+    entryPage * ADMIN_MAX_PAGE_SIZE,
+  );
 
   return (
-    <form onSubmit={save} className="space-y-5 rounded-2xl border border-hairline bg-surface p-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <label className="block space-y-1 text-xs">
-          <span className="font-semibold text-ink-muted">Default Locale</span>
-          <select
-            value={cfg.defaultLocale}
-            onChange={(e) => setCfg({ ...cfg, defaultLocale: e.target.value as LocaleCode })}
-            className="w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-sm"
-          >
-            {ALL_LOCALES.filter((l) => cfg.enabledLocales.includes(l.code)).map((l) => (
-              <option key={l.code} value={l.code}>{l.label}</option>
-            ))}
-          </select>
-        </label>
-        <label className="flex items-center gap-2 pt-5 text-sm">
+    <div className="space-y-6">
+      <form
+        onSubmit={(e) => void handleSavePack(e)}
+        className="rounded-2xl border border-hairline bg-surface p-5 grid grid-cols-1 md:grid-cols-6 gap-3 items-center"
+      >
+        <input
+          required
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          placeholder="en, es, hi, ar"
+          className="rounded-xl border border-hairline bg-inset px-3 py-2 text-xs font-mono text-ink-primary"
+        />
+        <input
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="English"
+          className="rounded-xl border border-hairline bg-inset px-3 py-2 text-xs text-ink-primary"
+        />
+        <input
+          required
+          value={nativeName}
+          onChange={(e) => setNativeName(e.target.value)}
+          placeholder="Native name"
+          className="rounded-xl border border-hairline bg-inset px-3 py-2 text-xs text-ink-primary"
+        />
+        <select
+          value={direction}
+          onChange={(e) => setDirection(e.target.value === 'rtl' ? 'rtl' : 'ltr')}
+          className="rounded-xl border border-hairline bg-inset px-3 py-2 text-xs text-ink-primary"
+        >
+          <option value="ltr">LTR</option>
+          <option value="rtl">RTL</option>
+        </select>
+        <label className="inline-flex items-center gap-2 text-xs text-ink-primary">
           <input
             type="checkbox"
-            checked={cfg.allowUserSwitch}
-            onChange={(e) => setCfg({ ...cfg, allowUserSwitch: e.target.checked })}
+            checked={isDefault}
+            onChange={(e) => setIsDefault(e.target.checked)}
           />
-          <span>Show language switcher in public header</span>
+          Default
         </label>
-      </div>
+        <button
+          type="submit"
+          className="rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white"
+        >
+          + Save Pack
+        </button>
+      </form>
 
-      <div className="space-y-2">
-        <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Enabled Languages</div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {ALL_LOCALES.map((loc) => (
-            <label
-              key={loc.code}
-              className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-hairline bg-inset px-3.5 py-2.5 text-sm"
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <section className="lg:col-span-4 rounded-2xl border border-hairline bg-surface p-5 space-y-2.5">
+          <h2 className="text-sm font-bold text-ink-primary">Language Packs ({packs.length})</h2>
+          {packs.length === 0 ? (
+            <p className="py-4 text-xs text-ink-muted">No language packs configured yet.</p>
+          ) : (
+            packs.map((p) => (
+              <div
+                key={p.id}
+                className={`rounded-xl border p-3 text-xs ${
+                  selectedCode === p.code
+                    ? 'border-[#2563EB] bg-inset'
+                    : 'border-hairline bg-surface'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCode(p.code)}
+                    className="text-left flex-1"
+                  >
+                    <div className="font-bold text-ink-primary">
+                      {p.name} ({p.code}){p.isDefault ? ' ★' : ''}
+                    </div>
+                    <div className="text-[11px] text-ink-muted">
+                      {p.nativeName} · {p.direction.toUpperCase()} · {p.entryCount} keys
+                    </div>
+                  </button>
+                </div>
+                <div className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleToggle(p)}
+                    className="rounded-lg border border-hairline bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink-primary"
+                  >
+                    {p.isEnabled ? 'Disable' : 'Enable'}
+                  </button>
+                  {!p.isDefault ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleDeletePack(p)}
+                      className="rounded-lg bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-600"
+                    >
+                      Delete
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ))
+          )}
+        </section>
+
+        <section className="lg:col-span-8 rounded-2xl border border-hairline bg-surface p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-ink-primary">
+              Translation Entries {selectedCode ? `— ${selectedCode.toUpperCase()}` : ''} ({filteredEntries.length})
+            </h2>
+            <input
+              value={entrySearch}
+              onChange={(e) => {
+                setEntrySearch(e.target.value);
+                setEntryPage(1);
+              }}
+              placeholder="Search key or value…"
+              className="rounded-xl border border-hairline bg-inset px-3 py-1.5 text-xs text-ink-primary"
+            />
+          </div>
+
+          <form onSubmit={(e) => void handleSaveEntry(e)} className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <input
+              required
+              disabled={!selectedCode}
+              value={entryKey}
+              onChange={(e) => setEntryKey(e.target.value)}
+              placeholder="hero.headline"
+              className="rounded-xl border border-hairline bg-inset px-3 py-2 text-xs font-mono text-ink-primary"
+            />
+            <input
+              required
+              disabled={!selectedCode}
+              value={entryVal}
+              onChange={(e) => setEntryVal(e.target.value)}
+              placeholder="Translated value"
+              className="rounded-xl border border-hairline bg-inset px-3 py-2 text-xs text-ink-primary"
+            />
+            <button
+              type="submit"
+              disabled={!selectedCode}
+              className="rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40"
             >
-              <input
-                type="checkbox"
-                checked={cfg.enabledLocales.includes(loc.code)}
-                onChange={() => toggleLocale(loc.code)}
-              />
-              <span>{loc.label}</span>
-            </label>
-          ))}
-        </div>
-      </div>
+              Save Translation
+            </button>
+          </form>
 
-      <Button size="sm" variant="primary" type="submit" disabled={saving}>
-        {saving ? 'Saving...' : 'Save Language Settings'}
-      </Button>
-    </form>
+          <div className="space-y-2">
+            {entrySlice.length === 0 ? (
+              <p className="py-6 text-center text-xs text-ink-muted">
+                {selectedCode ? 'No translation keys yet for this locale.' : 'Select or create a language pack.'}
+              </p>
+            ) : (
+              entrySlice.map((entry) => (
+                <button
+                  key={entry.id}
+                  type="button"
+                  onClick={() => {
+                    setEntryKey(entry.key);
+                    setEntryVal(entry.value);
+                  }}
+                  className="w-full text-left flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-inset px-3.5 py-2 text-xs"
+                >
+                  <span className="font-mono font-semibold text-ink-primary">{entry.key}</span>
+                  <span className="text-ink-muted truncate max-w-[360px]">{entry.value}</span>
+                </button>
+              ))
+            )}
+          </div>
+          <PaginationBar
+            page={entryPage}
+            pageSize={ADMIN_MAX_PAGE_SIZE}
+            totalCount={filteredEntries.length}
+            onPageChange={setEntryPage}
+          />
+        </section>
+      </div>
+    </div>
   );
 }
