@@ -128,6 +128,7 @@ export function CmsBrandingStudioClient() {
   const [form, setForm] = useState<SiteBrandingState>(DEFAULT_STATE);
   const [hasDraft, setHasDraft] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [previewViewport, setPreviewViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
 
   const handleUploadAsset = async (
@@ -449,7 +450,35 @@ export function CmsBrandingStudioClient() {
           </div>
 
           {/* Live Light / Dark Brand & Logo Preview (GCS Parity) */}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[var(--fg)]">Live Storefront Header Preview</span>
+              <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5 text-[11px] font-semibold">
+                {(['desktop', 'tablet', 'mobile'] as const).map((vp) => (
+                  <button
+                    key={vp}
+                    type="button"
+                    onClick={() => setPreviewViewport(vp)}
+                    className={`cursor-pointer rounded-full px-3 py-1 capitalize ${
+                      previewViewport === vp
+                        ? 'bg-[var(--bg-surface)] text-[var(--ui-primary)] shadow-sm'
+                        : 'text-[var(--fg-muted)]'
+                    }`}
+                  >
+                    {vp}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div
+              className={`mx-auto grid grid-cols-1 gap-3 transition-all ${
+                previewViewport === 'mobile'
+                  ? 'max-w-[360px]'
+                  : previewViewport === 'tablet'
+                    ? 'max-w-[768px] md:grid-cols-2'
+                    : 'md:grid-cols-2'
+              }`}
+            >
             <div className="rounded-xl border border-slate-200 bg-white p-4 text-slate-900">
               <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 Light Header Preview
@@ -525,6 +554,7 @@ export function CmsBrandingStudioClient() {
                 </span>
               </div>
             </div>
+          </div>
           </div>
 
           {/* Logo Sizing Controls (GCS Parity) */}

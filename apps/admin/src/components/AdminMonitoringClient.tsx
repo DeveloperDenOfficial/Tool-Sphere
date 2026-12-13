@@ -116,6 +116,10 @@ export function AdminMonitoringClient() {
   const [recName, setRecName] = useState('');
   const [recEmail, setRecEmail] = useState('');
   const [saving, setSaving] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(false);
+  const [incStatusFilter, setIncStatusFilter] = useState<'ALL' | 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED'>('ALL');
+  const [incSeverityFilter, setIncSeverityFilter] = useState<'ALL' | 'INFO' | 'WARNING' | 'CRITICAL'>('ALL');
+  const [logStatusFilter, setLogStatusFilter] = useState<'ALL' | 'SENT' | 'FAILED'>('ALL');
 
   const loadAll = useCallback(async () => {
     try {
@@ -228,7 +232,26 @@ export function AdminMonitoringClient() {
     }
   };
 
-  const logSlice = logs.slice((logPage - 1) * ADMIN_MAX_PAGE_SIZE, logPage * ADMIN_MAX_PAGE_SIZE);
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const id = window.setInterval(() => {
+      void loadAll();
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, [autoRefresh, loadAll]);
+
+  const filteredIncidents = incidents.filter((inc) => {
+    if (incStatusFilter !== 'ALL' && inc.status !== incStatusFilter) return false;
+    if (incSeverityFilter !== 'ALL' && inc.severity !== incSeverityFilter) return false;
+    return true;
+  });
+  const filteredLogs = logs.filter((l) =>
+    logStatusFilter === 'ALL' ? true : l.status.toUpperCase() === logStatusFilter,
+  );
+  const logSlice = filteredLogs.slice(
+    (logPage - 1) * ADMIN_MAX_PAGE_SIZE,
+    logPage * ADMIN_MAX_PAGE_SIZE,
+  );
 
   return (
     <div className="space-y-6">
@@ -239,13 +262,24 @@ export function AdminMonitoringClient() {
             Live infrastructure diagnostics, incident triage, alert routing, and delivery logs.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadAll()}
-          className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--fg)]"
-        >
-          Refresh Telemetry
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--fg-muted)]">
+            <input
+              type="checkbox"
+              checked={autoRefresh}
+              onChange={(e) => setAutoRefresh(e.target.checked)}
+              className="h-3.5 w-3.5 accent-[#0071e7]"
+            />
+            Live 30s
+          </label>
+          <button
+            type="button"
+            onClick={() => void loadAll()}
+            className="btn-sovereign px-4 py-2 text-xs"
+          >
+            Refresh Telemetry
+          </button>
+        </div>
       </div>
 
       <nav
@@ -364,8 +398,32 @@ export function AdminMonitoringClient() {
             <div className="flex justify-between">
               <span className="text-[var(--fg-muted)]">Heap Used / Total</span>
               <span className="font-mono text-[var(--fg)]">
-                {health.process.heapUsedMb} / {health.process.heapTotalMb} MB
+                {health.process.heapUsedMb} / {health.process.heapTotalMb} MB (
+                {health.process.heapTotalMb > 0
+                  ? Math.round((health.process.heapUsedMb / health.process.heapTotalMb) * 100)
+                  : 0}
+                %)
               </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  health.process.heapTotalMb > 0 &&
+                  health.process.heapUsedMb / health.process.heapTotalMb > 0.85
+                    ? 'bg-rose-500'
+                    : health.process.heapTotalMb > 0 &&
+                        health.process.heapUsedMb / health.process.heapTotalMb > 0.65
+                      ? 'bg-amber-500'
+                      : 'bg-emerald-500'
+                }`}
+                style={{
+                  width: `${
+                    health.process.heapTotalMb > 0
+                      ? Math.min(100, Math.round((health.process.heapUsedMb / health.process.heapTotalMb) * 100))
+                      : 0
+                  }%`,
+                }}
+              />
             </div>
           </section>
           <section className="pearl-card p-5 space-y-2 text-xs">
@@ -433,49 +491,90 @@ export function AdminMonitoringClient() {
           </form>
 
           <section className="pearl-card p-5 space-y-3">
-            {incidents.map((inc) => (
-              <div
-                key={inc.id}
-                className="flex flex-wrap items-center justify-between gap-2 glass-inset-panel px-3.5 py-2.5 text-xs"
-              >
-                <div>
-                  <div className="font-semibold text-[var(--fg)]">
-                    [{inc.severity}] {inc.title}
-                  </div>
-                  <div className="text-[11px] text-[var(--fg-muted)]">
-                    {inc.source} · {inc.status} · {new Date(inc.createdAt).toLocaleString()}
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  {inc.status !== 'ACKNOWLEDGED' ? (
-                    <button
-                      type="button"
-                      onClick={() => void handleIncidentStatus(inc.id, 'ACKNOWLEDGED')}
-                      className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--fg)]"
-                    >
-                      Acknowledge
-                    </button>
-                  ) : null}
-                  {inc.status !== 'RESOLVED' ? (
-                    <button
-                      type="button"
-                      onClick={() => void handleIncidentStatus(inc.id, 'RESOLVED')}
-                      className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white"
-                    >
-                      Resolve
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => void handleIncidentStatus(inc.id, 'OPEN')}
-                      className="rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white"
-                    >
-                      Reopen
-                    </button>
-                  )}
-                </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(['ALL', 'OPEN', 'ACKNOWLEDGED', 'RESOLVED'] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setIncStatusFilter(st)}
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                      incStatusFilter === st
+                        ? 'bg-[#0071e7] text-white'
+                        : 'glass-inset-panel text-[var(--fg-muted)] hover:text-[var(--fg)]'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
               </div>
-            ))}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(['ALL', 'INFO', 'WARNING', 'CRITICAL'] as const).map((sev) => (
+                  <button
+                    key={sev}
+                    type="button"
+                    onClick={() => setIncSeverityFilter(sev)}
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                      incSeverityFilter === sev
+                        ? 'bg-[#0071e7] text-white'
+                        : 'glass-inset-panel text-[var(--fg-muted)] hover:text-[var(--fg)]'
+                    }`}
+                  >
+                    {sev}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredIncidents.length === 0 ? (
+              <p className="glass-inset-panel px-4 py-6 text-center text-xs text-[var(--fg-muted)]">
+                No incidents match the selected filters.
+              </p>
+            ) : (
+              filteredIncidents.map((inc) => (
+                <div
+                  key={inc.id}
+                  className="flex flex-wrap items-center justify-between gap-2 glass-inset-panel px-3.5 py-2.5 text-xs"
+                >
+                  <div>
+                    <div className="font-semibold text-[var(--fg)]">
+                      [{inc.severity}] {inc.title}
+                    </div>
+                    <div className="text-[11px] text-[var(--fg-muted)]">
+                      {inc.source} · {inc.status} · {new Date(inc.createdAt).toLocaleString()}
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    {inc.status !== 'ACKNOWLEDGED' ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleIncidentStatus(inc.id, 'ACKNOWLEDGED')}
+                        className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--fg)]"
+                      >
+                        Acknowledge
+                      </button>
+                    ) : null}
+                    {inc.status !== 'RESOLVED' ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleIncidentStatus(inc.id, 'RESOLVED')}
+                        className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+                      >
+                        Resolve
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void handleIncidentStatus(inc.id, 'OPEN')}
+                        className="rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+                      >
+                        Reopen
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
             <PaginationBar
               page={incPage}
               pageSize={ADMIN_MAX_PAGE_SIZE}
@@ -638,8 +737,31 @@ export function AdminMonitoringClient() {
 
       {activeTab === 'DELIVERY_LOG' && (
         <section className="pearl-card p-5 space-y-3 overflow-x-auto">
-          <h2 className="text-sm font-bold text-[var(--fg)]">Alert Delivery Log ({logs.length})</h2>
-          <table className="w-full text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-[var(--fg)]">
+              Alert Delivery Log ({filteredLogs.length})
+            </h2>
+            <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5 text-xs">
+              {(['ALL', 'SENT', 'FAILED'] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => {
+                    setLogStatusFilter(s);
+                    setLogPage(1);
+                  }}
+                  className={`cursor-pointer rounded-full px-3 py-1 font-semibold ${
+                    logStatusFilter === s
+                      ? 'bg-[var(--bg-surface)] text-[var(--ui-primary)] shadow-sm'
+                      : 'text-[var(--fg-muted)]'
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+          <table className="glass-table w-full text-xs">
             <thead>
               <tr className="border-b border-[var(--border)] text-left text-[var(--fg-muted)]">
                 <th className="py-2 pr-3">Channel</th>
